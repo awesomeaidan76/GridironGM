@@ -414,6 +414,10 @@ class PlayerPage(DetailPage):
             fav = reputation.fan_favourite(p)
             rows.append(("With the club", f"{yrs} season{'s' if yrs != 1 else ''}" + (" · fan favourite" if fav else ""),
                          dict(RATING_DESC)["Fan standing"] + f" His standing with these fans: {reputation.fan_standing(p)}/100."))
+            club = lg.teams.get(p.team)
+            if club is not None:
+                import locker_room as lr
+                rows.append(("In the room", lr.role(club, p), dict(RATING_DESC)["Room roles"]))
         role, rv = p.best_role
         rows.append(("Best role", f"{role} {rv}", dict(RATING_DESC)["Role ratings"]))
         best = sorted(((p.ovr_at(pos), pos) for pos in POSITIONS if pos not in ("K", "P")
@@ -956,7 +960,8 @@ def front_office_html(lg, team):
 
 class TeamPage(DetailPage):
     TABS = [("_roster_tab", "Roster"), ("_units_tab", "Unit Ratings"), ("_coach_tab", "Head Coach"),
-            ("_office_tab", "Front Office"), ("_past_tab", "History")]
+            ("_office_tab", "Front Office"), ("_room_tab", "Locker Room"),
+            ("_past_tab", "History")]
 
     def find(self):
         self.team = self.lg.teams.get(self.key)
@@ -1057,6 +1062,10 @@ class TeamPage(DetailPage):
         fl.addStretch(1)
         fo_w.setWidget(fo_inner)
         return fo_w
+
+    def _room_tab(self):
+        from ui_locker import LockerRoomView
+        return LockerRoomView(self.main, self.team, editable=self.team.abbr == self.lg.user_abbr)
 
     def _past_tab(self):
         team = self.team

@@ -49,6 +49,8 @@ def team_appeal(lg, team, p):
     amb = p.hidden.get("ambition", 50) / 100.0
     appeal = 0.92 + contender * 0.12 * (0.5 + amb) + (0.08 if would_start else -0.04)
     appeal += (team.coach.reputation - 50) / 500.0 + (team.fan_support - 60) / 800.0
+    import locker_room
+    appeal += locker_room.fa_appeal(team)                # players hear what a room is like
     return max(0.8, min(1.2, appeal))
 
 
@@ -105,6 +107,8 @@ def sign(lg, team, p, salary, years, quiet=False, bonus=None, guaranteed=None):
 
 
 def release(lg, team, p, quiet=False):
+    import locker_room
+    locker_room.on_departure(lg, team, p, "releasing")
     if p.contract:
         team.dead_cap += nego.dead_money(p.contract, lg.phase in ("regular", "playoffs"))
     p.holdout = False

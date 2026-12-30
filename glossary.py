@@ -70,7 +70,8 @@ ATTRIBUTE_DESC = {
     "progression_reads": "Working through reads 1-2-3 to find the open receiver instead of locking on.",
     "pocket_presence": "Feeling pressure and sliding away from it instead of taking sacks.",
     "composure": "Staying calm in big moments — clutch kicks, late-game drives.",
-    "leadership": "Respect in the locker room. Leaders lift team morale and settle the team when momentum turns.",
+    "leadership": "Respect in the locker room. Leaders lift team morale and chemistry, settle the team when momentum "
+                  "turns and make the best captains.",
     "play_recognition": "Diagnosing run or pass quickly; seeing through play-action and misdirection.",
     "anticipation": "Breaking on the ball before it's thrown — leads to interceptions and pass breakups.",
     "gap_awareness": "Defensive linemen and linebackers staying disciplined in their run gaps.",
@@ -79,7 +80,7 @@ ATTRIBUTE_DESC = {
 TRAIT_DESC = {
     "consistency": "How close to his ability he plays each week. Inconsistent players have big highs and lows.",
     "work_rate": "Effort in practice and the weight room. The biggest driver of development and of how slowly he declines.",
-    "temperament": "Discipline and composure. Low temperament means more penalties and bigger momentum swings.",
+    "temperament": "Discipline and composure. Low temperament means more penalties, bigger momentum swings and friction in the locker room.",
     "adaptability": "How quickly he learns a new scheme, team or role.",
     "ambition": "Drive to be great. Speeds up development and raises contract demands; ambitious players dislike long losing spells.",
     "big_game": "Rises (or shrinks) in the playoffs.",
@@ -221,6 +222,48 @@ RATING_DESC = [
                        "year to year and they break out or bust more often. Polished players are easier to "
                        "project — a higher floor and a lower ceiling — and change less. Most players sit in "
                        "between and are not tagged."),
+    ("Team chemistry", "How well a club's players pull together, 0-100: Tight-knit (76+), Together, Steady, "
+     "Restless, Divided and Toxic (under 26). Every week it moves part of the way toward the level its parts deserve: "
+     "the players' mood (the loudest voices count most), the leadership of the strongest voices, how many starters "
+     "were here last season, results, the head coach's motivation, friction from short-fused players and recent "
+     "events. A tight-knit room plays about a point a game better than an average one and a toxic one about a point "
+     "worse; it also keeps its composure after bad plays, draws fewer penalties, lifts its players' morale, helps "
+     "young players grow and appeals to free agents. Every summer a new room forms: about half of last season's "
+     "chemistry carries over."),
+    ("Chemistry: Players' mood", "The squad's morale, weighted by each player's voice in the room. A sulking "
+     "practice-squad rookie goes unnoticed; an unhappy captain is felt by everyone."),
+    ("Chemistry: Leadership", "The leadership of the three loudest voices in the room. Strong leaders also soften "
+     "the friction short-fused teammates bring."),
+    ("Chemistry: Continuity", "The share of this week's starters who were with the club last season, against the league's usual. Rooms, and "
+     "lines, take time to form; a club that turns over half its starters starts again."),
+    ("Chemistry: Results", "The last four games and the season so far. Winning cures most things; a long slide "
+     "tests a room."),
+    ("Chemistry: Head coach", "The head coach's motivation rating. His discipline rating counts under Friction."),
+    ("Chemistry: Friction", "Players with a short fuse (low temperament) bring friction, more when they are "
+     "unhappy and when their ego is big (ambition and fame). A disciplined head coach and strong leaders soften it. "
+     "Against the usual room's level, so a calm room reads as a plus."),
+    ("Chemistry: Recent events", "What has happened lately, fading week by week: an incident off the field, a "
+     "captain traded or released in season, a star who lost his job or went public, a players-only meeting."),
+    ("Captains", "Five players wear the patch: two on offense, two on defense and one on special teams. The head "
+     "coach names them each summer from leadership, experience, fame and a starting job, and avoids troublemakers. "
+     "You can name your own on the Locker Room screen (up to six). A captain's voice carries further, and trading or "
+     "releasing one in season shakes the room."),
+    ("Voice in the room", "How far a player's mood and words carry: Loud, Heard or Quiet. Leadership, years in the "
+     "league, fame, a starting job and the captain's patch all add to it; the practice squad is barely heard."),
+    ("Room roles", "His part in the locker room. Captain; Leader (strong leadership and three or more seasons); "
+     "Mentor (a respected, hard-working veteran); Professional (works hard and keeps his head); Team player; "
+     "Newcomer; Short fuse (some friction); Disruptive (a lot of friction: a short fuse with a big ego, worse when he "
+     "is unhappy). Unhappy means morale under 35. A disruptive star who loses his job or has had enough may go public "
+     "and ask for a change of scenery; CPU clubs then try to move him, and other clubs pay a little less for "
+     "trouble and a little more for leaders."),
+    ("Partnerships", "Games a quarterback has thrown to each receiver, and games the offensive linemen have "
+     "played beside each other. Timing takes time: a quarterback and a receiver in their first games together "
+     "complete a little less often than a pair with two seasons behind them, and a line that has played together "
+     "for two seasons blocks a little better than a new one. Partnerships go with the players if they move together."),
+    ("Players-only meeting", "After three or more defeats in a row a respected captain may call the players "
+     "together without the coaches. It lifts everyone's morale a little and steadies the room, once a season."),
+    ("Playing out the string", "A club that is out of the playoff race with a divided room (chemistry under 38) "
+     "can stop playing for its coach: its form drops until the season ends."),
 ]
 
 STATS_DESC = [
@@ -1176,6 +1219,9 @@ def setting_entries(lg=None):
 
 # The Depth Chart's Game Day tab (game-day inactives)
 COLUMN_DESC.update({
+    "Room role": "His part in the locker room (Captain, Leader, Mentor, Professional, Short fuse, Disruptive...).",
+    "Voice": "How far his mood and words carry in the room: Loud, Heard or Quiet.",
+    "With club": "Seasons with this club, this one included.",
     "Game Day": "Whether he dresses for the next game: Active, Inactive (hurt, holding out or a healthy "
                 "scratch) or Emergency QB (inactive, doesn't count against the 48, and plays only if both "
                 "active quarterbacks go down).",

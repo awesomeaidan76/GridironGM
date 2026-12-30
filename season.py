@@ -28,6 +28,7 @@ import position_fit as fit
 import substitutions as sub
 import benching
 import reputation
+import locker_room
 from coach import hire_from_tree, generate_coach
 from development import develop, retirement_chance
 from engine import simulate_game
@@ -157,6 +158,7 @@ def start_new_season(lg, first=False):
     fo.ensure(lg)
     fo.offseason_training(lg)
     fo.weekly_depth_all(lg, news=not first)
+    locker_room.season_start(lg)        # captains, a new room, partnerships
     if not first:
         for team in lg.teams.values():
             fit.training_camp(team, lg.year)
@@ -373,6 +375,7 @@ def _post_week(lg, results):
             lg.add_news("Awards", f"{award} (week {wk + 1}): {name} ({pos}, {abbr}) — {text}", abbr)
     reputation.weekly(lg, results, potw)          # fame from this week's games
     reputation.weekly_incidents(lg)
+    locker_room.weekly(lg, results)               # the room's mood, lost jobs, events
     if lg.week + 1 == 9:
         _midseason_development(lg)
     staff_mod.weekly_scouting(lg)

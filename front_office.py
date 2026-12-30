@@ -1045,6 +1045,8 @@ def player_mult(lg, team, p):
     if p.is_injured:
         m *= 1.0 + (g.t("risk") - 0.5) * 0.4
     m *= max(0.80, 1.0 + FIT_TRADE * scheme_weight(team) * scheme_ovr.delta(p, team))
+    import locker_room
+    m *= locker_room.trade_mult(lg, team, p)         # character: leaders, disruptors, asked out
     if team.power == "Coach-led":
         rec = lg.standings.get(team.abbr)
         if team.coach.team_seasons >= 2 and rec is not None and rec.games >= 4 and rec.pct < 0.5:
@@ -1552,6 +1554,12 @@ def game_week_prep(lg, playing, playoff=False):
                 lg.add_news("Injury", f"{p.name} ({pos}, {abbr}) is playing through his "
                                       f"{inj['name'].lower()}.", abbr)
         gameday_inactives(lg, t, stakes)
+        import locker_room
+        was = t.room_quit
+        locker_room.set_form(lg, t, gone=abbr in gone)
+        if t.room_quit and not was:
+            lg.add_news("Locker Room", f"Out of the race and divided, the {t.name} look like a team playing out "
+                                       f"the string.", abbr)
 
 
 # ── Game-day inactives ────────────────────────────────────────────────────────
