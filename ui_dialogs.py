@@ -560,3 +560,96 @@ class JobOffersDialog(QDialog):
         staff_mod.take_job(self.main.lg, abbr)
         self.choice = abbr
         self.accept()
+
+
+# ── Vacation mode: the staff runs the club during a multi-week sim ────────────
+
+class VacationDialog(BaseDialog):
+    """Before a multi-week sim: does the staff run the club, and what happens to trade offers?"""
+
+    def __init__(self, main, label, season=False):
+        super().__init__(main, "While You're Away", 620, 320)
+        import vacation
+        lg = main.lg
+        self.root.addWidget(h_label(label, "h2"))
+        pick = vacation.prefs(lg, settings["sim_stop_offer"])
+        self.staff = QCheckBox("Let my head coach and staff run the club")
+        self.staff.setChecked(bool(pick["staff"]))
+        self.root.addWidget(self.staff)
+        note = QLabel("They set the depth chart each week (injuries, form on tape, players coming back), pick "
+                      "the game-day inactives, use injured reserve and the practice squad, and sign a "
+                      "replacement when a starter is out for weeks and the street has someone clearly "
+                      "better than the backup, releasing a depth player if they need the spot. Your game plan, tactics, injury policy, contracts and plans "
+                      "stay yours, and players you locked on the depth chart keep their places. When you come back you get a summary, and you can go back to your own "
+                      "depth chart.")
+        note.setWordWrap(True)
+        note.setObjectName("sub")
+        self.root.addWidget(note)
+        row = QHBoxLayout()
+        row.addWidget(QLabel("Trade offers:"))
+        self.trades = QComboBox()
+        for key, text in vacation.TRADE_CHOICES.items():
+            if season and key == "stop":
+                continue                     # a season sim never stops for an offer
+            self.trades.addItem(text, key)
+        want = pick["trades"] if not (season and pick["trades"] == "stop") else "reject"
+        self.trades.setCurrentIndex(max(0, self.trades.findData(want)))
+        row.addWidget(self.trades, 1)
+        self.root.addLayout(row)
+        tnote = QLabel("Your staff accept only offers that bring back clearly more value than they give up "
+                       "(more still for a starter), never one for your starting quarterback.")
+        tnote.setWordWrap(True)
+        tnote.setObjectName("muted")
+        self.root.addWidget(tnote)
+        self.root.addStretch(1)
+        btns = QHBoxLayout()
+        btns.addStretch(1)
+        cancel = QPushButton("Cancel")
+        cancel.clicked.connect(self.reject)
+        btns.addWidget(cancel)
+        go = QPushButton("Start Sim")
+        go.setObjectName("primary")
+        go.clicked.connect(self.accept)
+        btns.addWidget(go)
+        self.root.addLayout(btns)
+
+    def choice(self):
+        return {"staff": self.staff.isChecked(), "trades": self.trades.currentData() or "reject"}
+
+
+class VacationSummaryDialog(BaseDialog):
+    """Back from a multi-week sim: what the staff did, and the way back to your own depth chart."""
+
+    def __init__(self, main, summary):
+        super().__init__(main, "Welcome Back", 680, 560)
+        import vacation
+        self.lg = main.lg
+        self.root.addWidget(h_label("While you were away", "h2"))
+        body = QLabel("<br>".join(line.replace("  ", "&nbsp;&nbsp;&nbsp;&nbsp;", 1) if line.startswith("  ")
+                                  else f"<b>{line}</b>" if line.endswith(":") else line
+                                  for line in vacation.summary_text(summary)))
+        body.setTextFormat(Qt.TextFormat.RichText)
+        body.setWordWrap(True)
+        body.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setWidget(body)
+        self.root.addWidget(scroll, 1)
+        btns = QHBoxLayout()
+        self.restore = QPushButton("Go Back to My Depth Chart")
+        self.restore.setToolTip("Your depth chart and inactive list as they were when the sim started. "
+                                "Otherwise the staff's chart stays.")
+        self.restore.setVisible(bool(summary.get("saved")))
+        self.restore.clicked.connect(self._restore)
+        btns.addWidget(self.restore)
+        btns.addStretch(1)
+        ok = QPushButton("Keep the Staff's Chart" if summary.get("saved") else "OK")
+        ok.setObjectName("primary")
+        ok.clicked.connect(self.accept)
+        btns.addWidget(ok)
+        self.root.addLayout(btns)
+
+    def _restore(self):
+        import vacation
+        vacation.restore_chart(self.lg)
+        self.accept()

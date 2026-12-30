@@ -632,12 +632,24 @@ class MainWindow(QMainWindow):
         if self.busy:
             return
         lg = self.lg
-        if target in ("season", "season5"):
+        import vacation
+        from ui_dialogs import VacationDialog
+        season = target in ("season", "season5")
+        plays = season or lg.phase == "regular" or (target == "playoffs" and lg.phase == "playoffs")
+        if season:
             n = 5 if target == "season5" else 1
-            if not confirm(self, "Auto offseason", f"Simulate {'5 seasons' if n == 5 else 'to the next season'}? "
-                                                   "Re-signings, draft picks and roster cuts will be "
-                                                   "handled automatically for your team."):
+            label = (f"Simulate {'5 seasons' if n == 5 else 'to the next season'}? Re-signings, draft picks "
+                     f"and roster cuts will be handled automatically for your team.")
+        else:
+            label = {"regular": "Sim to the end of the regular season", "playoffs": "Sim through the playoffs",
+                     "weeks4": "Sim 4 weeks", "deadline": "Sim to the trade deadline"}.get(target, "Sim")
+        if plays and lg.user_team is not None:
+            dlg = VacationDialog(self, label, season=season)
+            if not dlg.exec():
                 return
+            pick = dlg.choice()
+            vacation.begin(lg, staff=pick["staff"], trades=pick["trades"])
+        self._vac_summary = None
 
         def step():
             """One week; returns a stop message if something needs the user."""
@@ -646,6 +658,12 @@ class MainWindow(QMainWindow):
             return season_mod.sim_stop_reason(lg, snap)
 
         def work(emit):
+            try:
+                return _work(emit)
+            finally:
+                self._vac_summary = vacation.end(lg) if vacation.active(lg) else None
+
+        def _work(emit):
             if target == "regular":
                 while lg.phase == "regular":
                     emit(f"Simulating week {lg.week + 1}…")
@@ -687,6 +705,7 @@ class MainWindow(QMainWindow):
                         self._auto_resign()
                     emit(f"Season {i + 1}/{seasons}: {lg.year} {lg.week_label}…")
                     season_mod.advance(lg)
+                    vacation.after_step(lg)          # trade offers: turned down or judged by the staff
                     if getattr(lg, "gm", {}).get("fired"):
                         return "You have been fired."
                     if lg.phase == "regular" and lg.week == 0 and lg.year > start:
@@ -750,6 +769,14 @@ class MainWindow(QMainWindow):
         if settings["autosave"]:
             try:
                 save_manager.autosave(self.lg, keep=settings["autosave_slots"])
+            except Exception:
+                log_error(traceback.format_exc())
+        vac = getattr(self, "_vac_summary", None)
+        self._vac_summary = None
+        if vac is not None and (vac["staff"] or vac["offers"]) and (worker is None or not worker.error):
+            from ui_dialogs import VacationSummaryDialog
+            try:
+                VacationSummaryDialog(self, vac).exec()
             except Exception:
                 log_error(traceback.format_exc())
         self.refresh_all()

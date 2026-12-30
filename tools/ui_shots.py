@@ -195,6 +195,22 @@ def main():
         dlg.show()
         shoot(dlg, "settings")
         dlg.close()
+    if wanted("vacation"):
+        import season
+        import vacation
+        dlg = ui_dialogs.VacationDialog(win, "Sim to the end of the regular season")
+        dlg.show()
+        shoot(dlg, "vacation")
+        dlg.close()
+        if lg.phase == "regular":
+            vacation.begin(lg, staff=True, trades="accept")
+            for _ in range(6):
+                season.advance(lg)
+                vacation.after_step(lg)
+            dlg = ui_dialogs.VacationSummaryDialog(win, vacation.end(lg))
+            dlg.show()
+            shoot(dlg, "vacation_summary")
+            dlg.close()
     if wanted("live"):
         res = user_result(lg, has_live_data)
         if res is not None:

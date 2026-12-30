@@ -99,6 +99,8 @@ def select_key(table, key):
 
 
 NEGOTIATIONS = []
+VACATIONS, SUMMARIES = [], []                          # vacation mode: the start and welcome-back windows
+VAC_CHOICE = {"staff": False, "trades": "stop"}
 MOVE = {"slot": None}          # the position a PositionChangeDialog should move its player to
 from ui_depth import DEPTH_SLOTS  # noqa: E402
 import position_fit as fit  # noqa: E402
@@ -164,6 +166,17 @@ def on_exec(dlg):
         dlg.table.selectRow(0)
         dlg._take()
         return dlg.result()
+    if name == "VacationDialog":
+        VACATIONS.append(dlg.trades.count())
+        want = VAC_CHOICE["trades"]
+        dlg.trades.setCurrentIndex(max(0, dlg.trades.findData(want)))
+        dlg.staff.setChecked(VAC_CHOICE["staff"])
+        return 1
+    if name == "VacationSummaryDialog":
+        SUMMARIES.append(dlg)
+        if len(SUMMARIES) % 2:
+            dlg._restore()
+        return 1
     if name == "SettingsDialog":
         for key, spec in dlg.controls.items():
             if spec[0] == "slider":
@@ -933,9 +946,11 @@ def main():
     win.trade_for(other)
     step("trade_for")
 
-    # Sim to the deadline (stops on injuries / offers), then the rest without stops
+    # Sim to the deadline (stops on injuries / offers), then the rest with the staff in charge
     win.sim("deadline")
     step(f"sim to deadline: {lg.week_label}")
+    assert VACATIONS and not SUMMARIES, "a sim without the staff asks first and has no summary"
+    VAC_CHOICE.update(staff=True, trades="accept")
     settings_mod.settings.set("sim_stop_injury", False)
     settings_mod.settings.set("sim_stop_offer", False)
     # Sim rest of the regular season and playoffs
@@ -1026,8 +1041,11 @@ def main():
     step("fired and rehired")
 
     # Auto-sim a full season
+    n = len(SUMMARIES)
     win.sim("season")
     step("sim season")
+    assert len(SUMMARIES) == n + 1 and n >= 2, "each sim with the staff in charge ends with a summary"
+    assert lg.vacation is None and not lg.user_team.vacation, "the club is handed back after a sim"
     visit_all("after auto season")
 
     # Theme + save/load

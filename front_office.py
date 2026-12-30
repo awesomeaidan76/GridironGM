@@ -1399,9 +1399,14 @@ def oop_margin(team, p):
     return max(7.0, m)
 
 
+def staff_runs(lg, team):
+    """A CPU club, or the user's club while he is away (vacation.py): its staff makes the weekly calls."""
+    return team.abbr != lg.user_abbr or bool(team.vacation)
+
+
 def weekly_depth(lg, team, news=True):
     """A CPU staff's out-of-position starters for this week (team.cpu_oop), with news when it changes."""
-    if team.abbr == lg.user_abbr:
+    if not staff_runs(lg, team):
         team.cpu_oop = None
         team.cpu_starters = None
         return
@@ -1822,7 +1827,7 @@ def injury_cover(lg, team):
     import free_agency as fa
     from contracts import min_salary
     from position_fit import STARTERS
-    if team.abbr == lg.user_abbr:
+    if not staff_runs(lg, team):
         return
     for p in list(team.roster):
         inj = p.injury

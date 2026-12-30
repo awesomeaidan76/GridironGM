@@ -182,6 +182,12 @@ RATING_DESC = [
      "ten or more a big one. Offense and defense are rated separately, so a club can be strong on one side and "
      "weak on the other. The spread follows how far apart the league's clubs really are, so in a season of real "
      "parity the gaps look smaller. The quarterback counts inside the offense rating."),
+    ("Vacation mode", "When you sim several weeks at once you can let your head coach and staff run the club. They "
+     "set the depth chart each week for injuries and form (players you locked keep their places), pick the "
+     "inactives, use injured reserve and the practice squad, sign cover for long injuries and cut a player when "
+     "they need the spot. Contracts, tactics and long-term plans stay yours. You also choose whether trade offers "
+     "stop the sim, are turned down, or are left to your staff, who accept only a clear gain and never trade the "
+     "starting quarterback. You get a summary at the end and can go back to your own depth chart."),
     ("Reputation", "Fame around the league, 0-100: Household name 85+, Star 70-84, Well known 55-69, Known around "
      "the league 40-54, Known to his fans 25-39, Little known under 25. Every game adds a little when he plays well "
      "and takes a little away when he does not, more at the positions people watch (a quarterback's every throw is "
@@ -1109,8 +1115,10 @@ SETTING_DESC = {
     "holdout_rate": "How often underpaid stars hold out for a new deal (normally 0-3 a season).",
     # Game
     "watch_games": "Open the live viewer for your games when you press Continue.",
-    "sim_stop_injury": "Multi-week sims stop when one of your starters is hurt for 3+ weeks.",
-    "sim_stop_offer": "Multi-week sims stop when a club makes you a trade offer.",
+    "sim_stop_injury": "Multi-week sims stop when one of your starters is hurt for 3+ weeks. Only when your staff "
+                       "isn't running the club: when it is, it covers the injury and plays on.",
+    "sim_stop_offer": "You choose what happens to trade offers each time you start a multi-week sim, and the game "
+                      "remembers it. This sets what is picked the first time: stop the sim, or turn them down.",
     "watch_speed": "Speed of the live game viewer: from about 9 seconds a play at 1, through 5 seconds at 5, "
                    "to about 2 at 10.",
     "auto_roster_moves": "Your staff handle injured reserve and the practice squad for you.",

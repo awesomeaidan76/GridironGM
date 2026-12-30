@@ -392,7 +392,7 @@ def _post_week(lg, results):
     import market
     market.weekly(lg)
     for team in lg.teams.values():
-        if team.abbr == lg.user_abbr:
+        if not fo.staff_runs(lg, team):
             continue
         if fa.active_count(team) > settings["roster_size"]:
             fa.ai_cutdown(lg, team, settings["roster_size"])
@@ -1168,7 +1168,13 @@ def sim_stop_reason(lg, snap):
     team = lg.user_team
     if team is None:
         return None
-    if settings["sim_stop_offer"] and len(getattr(lg, "trade_offers", []) or []) > snap["offers"]:
+    import vacation
+    if vacation.active(lg):
+        # away: the choice made at the start of the sim decides offers, and the staff covers injuries
+        why = vacation.after_step(lg)
+        if why or lg.vacation.get("staff"):
+            return why
+    elif settings["sim_stop_offer"] and len(getattr(lg, "trade_offers", []) or []) > snap["offers"]:
         o = lg.trade_offers[-1]
         return f"Stopped: {lg.teams[o['from']].full_name} have made you a trade offer (see Trades)."
     if settings["sim_stop_injury"]:

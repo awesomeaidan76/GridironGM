@@ -96,6 +96,8 @@ class Team:
     chemistry = None         # the locker room's chemistry, 0-100 (locker_room.py)
     captains = None          # [player ids] wearing the captain's patch
     user_captains = False    # the user named his own captains
+    vacation = False         # the user is away (vacation.py): his staff runs the depth chart and roster moves
+    vac_places = None        # ...{slot: [player ids]} his own lists then, which keep his locked players in place
     room_log = None          # [(season, week, kind, text, effect, player id)] recent locker room events
     room_shock = 0.0         # chemistry points from recent events, fading week by week
     room_form = 0.0          # game-day form from the room (read by the engine)
@@ -219,12 +221,17 @@ class Team:
     # own position it is plus anyone the user (or a CPU staff) has put there;
     # the list order is the user's, with unlisted players after them by rating.
 
+    @property
+    def staff_run(self):
+        """A CPU club, or the user's club while he is away: the staff sets the depth chart."""
+        return self.tactics is None or self.vacation
+
     def depth_score(self, p, slot):
         """How auto sort ranks a player at a slot: his rating there, a small bonus at his own position."""
         v = p.rating_at(slot)
         if p.position == packages.base_of(slot):
             v += NATURAL_BONUS
-        if self.tactics is None:
+        if self.staff_run:
             # a coach at odds with his GM gives a rebuild's kids fewer snaps; one coaching for his job fewer still
             boost = self.youth_boost * coaching.plan_follow(self) - coaching.youth_pressure(self)
             yt = getattr(self.coach, "youth_trust", None)
@@ -247,13 +254,13 @@ class Team:
 
     def _listed(self, slot):
         ids = list(self.depth_overrides.get(slot, []))
-        if self.tactics is None and self.cpu_oop:
+        if self.staff_run and self.cpu_oop:
             ids += [pid for pid in self.cpu_oop.get(slot, []) if pid not in ids]
         return ids
 
     def _role(self, slot):
         """(player id, place) of a CPU two-way player's role at this slot, or None."""
-        if self.tactics is None and self.cpu_role:
+        if self.staff_run and self.cpu_role:
             return self.cpu_role.get(slot)
         return None
 
@@ -278,7 +285,7 @@ class Team:
         locks = (self.depth_locks or {}).get(slot)
         if not locks:
             return auto
-        cur = self.depth_overrides.get(slot, [])
+        cur = ((self.vac_places if self.vacation else self.depth_overrides) or {}).get(slot, [])
         ids = {p.id for p in auto}
         fixed = {}
         for pid in locks:
@@ -302,7 +309,7 @@ class Team:
     def full_depth(self, slot):
         """A slot's whole list, injured players included, in game-day order."""
         pool = self.slot_pool(slot)
-        if self.depth_auto and self.tactics is not None:
+        if self.depth_auto and not self.staff_run:
             auto = self._package_last(slot, sorted(pool, key=lambda p: -self.depth_score(p, slot)))
             return self._locked_order(slot, auto)
         rank = {pid: i for i, pid in enumerate(self._listed(slot))}
@@ -315,6 +322,8 @@ class Team:
             if p is not None:
                 out.remove(p)
                 out.insert(min(role[1], len(out)), p)
+        if self.vacation and self.vac_places:
+            out = self._locked_order(slot, out)       # the staff leaves the user's locked players alone
         return out
 
     def _package_last(self, slot, order):
@@ -434,7 +443,7 @@ class Team:
             if p.ca >= 160:
                 return p.return_rating - 12
             # a CPU staff gives a known return man the job in a close call
-            return p.return_rating + (sub.REP_RETURN * sub.rep_edge(p.reputation) if self.tactics is None else 0.0)
+            return p.return_rating + (sub.REP_RETURN * sub.rep_edge(p.reputation) if self.staff_run else 0.0)
         cands.sort(key=score, reverse=True)
         if kind == "PR" and len(cands) > 1:
             return cands[1] if cands[1].return_rating >= cands[0].return_rating - 3 \
