@@ -1,7 +1,7 @@
 # Gridiron GM — architecture and porting notes
 
 This document explains how the game is put together, so that the simulation
-can later be rebuilt in C++ inside Unreal Engine. The Python code is the
+can later be rebuilt in C# inside Unity. The Python code is the
 working design prototype. Every rule below already exists and is tested
 there, so porting is a matter of translating it, not inventing it.
 
@@ -9,7 +9,7 @@ there, so porting is a matter of translating it, not inventing it.
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
-│ UI (PyQt6 today, Unreal UMG later)                           │
+│ UI (PyQt6 today, Unity UI Toolkit later)                     │
 │   ui_main.py, ui_shell.py, ui_home.py, ui_screens_*.py,      │
 │   ui_profile.py, ui_dialogs.py, ui_live.py, ui_menu.py,      │
 │   ui_depth.py, ui_tactics.py, ui_card.py, ui_art.py,         │
@@ -38,9 +38,11 @@ there, so porting is a matter of translating it, not inventing it.
 └──────────────────────────────────────────────────────────────┘
 ```
 
-Rule of thumb: nothing below the UI line imports PyQt. In Unreal, the
-bottom four layers become a C++ module (a `UGameInstanceSubsystem` or plain
-C++ classes). Widgets read from it and call its commands.
+Rule of thumb: nothing below the UI line imports PyQt. In Unity, the
+bottom four layers become a plain C# assembly (an assembly definition with no
+`UnityEngine` references, so it also builds and tests outside the editor).
+A thin `MonoBehaviour` or service owns the league; UI Toolkit screens read
+from it and call its commands.
 
 **The look.** `ui_theme.py` holds every color, the spacing constants (`PAGE`, `ROW`, `GAP`, `PAD`) and the
 stylesheet; screens never write their own color or gap numbers. Two palettes, dark (default) and light, share
@@ -513,7 +515,7 @@ targets are checked by `tools/calibrate.py` (league averages),
 (full leaderboards, team usage and league rates against `nfl_history.py`:
 NFL 1999-2025 per 17 games, each figure a mean with the lowest and highest
 season, rebuilt from nflverse data by `tools/nfl_history_build.py`). Port
-those harnesses first. If the C++ engine reproduces their numbers, the port
+those harnesses first. If the C# engine reproduces their numbers, the port
 is correct.
 
 **Plays.** For a pass, the engine:
@@ -825,16 +827,18 @@ emergency signings stay as the floor. CPU depth charts ease a returning starter 
 - `committee.review` changes rules (downfield contact, QB protection, holding, kickoff touchbacks, the dynamic kickoff) when scoring dries up, quarterbacks keep getting hurt or kickoff returns die out (the dynamic kickoff comes in when under 45% of kickoffs are returned, plus a small player-safety chance each year; step 2 moves the touchback to the 35 if returns stay under 55%).
 - Coaching trees: successful coaches' assistants get hired elsewhere and take their mentor's tendencies with them. Innovators counter the trend.
 
-## 6. Suggested porting order for Unreal
+## 6. Suggested porting order for Unity
 
 1. Data model and ratings, with unit tests that compare against the Python outputs.
 2. `engine.py` with `playbook.py`, `defense.py`, `specialteams.py` and `advanced.py` (all plain data
    tables plus small selection functions), then validate it with the calibration harness, running
-   headless in a commandlet. Re-fit the EP table with `tools/fit_ep.py` if the engine changes.
+   headless (a `dotnet test` project, or Unity in `-batchmode`). Re-fit the EP table with `tools/fit_ep.py` if the engine changes.
 3. `season.py` and the league systems.
 4. Save and load. A JSON schema mirroring `save_manager.export_json` is the easiest path; it is also what a local AI model can read.
-5. UI. Keep the screen structure (sidebar plus screens). UMG `ListView`s with sortable headers replace the Qt tables.
+5. UI. Keep the screen structure (sidebar plus screens). UI Toolkit `MultiColumnListView`s with sortable headers replace the Qt tables, and USS style sheets take the
+   colors and spacing from `ui_theme.py`.
 
 Random numbers: the Python code uses `random`. For deterministic replays in
-C++, give the league one seeded RNG stream (for example PCG32) and pass it
-explicitly.
+C#, give the league one seeded RNG stream of its own (for example PCG32, not
+`System.Random` or `UnityEngine.Random`, whose sequences are not guaranteed to
+stay the same) and pass it explicitly.
