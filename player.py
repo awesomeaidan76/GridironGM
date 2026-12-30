@@ -339,6 +339,7 @@ class Player:
     cond = None             # conditioning 1-100, rolled each camp
     inj_clock = None        # years his body clock runs ahead (-) or behind (+) his decline age
     lasting = None          # [(season, injury, [(attr, change)])]
+    overlooked = 0          # CA points the whole league underrates his ceiling by as a prospect (draft.sleepers)
     dev_speed_rate = None   # development speed (dev_rate); derived from his id when missing
 
     def __init__(self, name, position, age):
@@ -632,7 +633,9 @@ class Player:
         if self.years_pro >= 1:
             return self._ca
         err = max(2.0, 16 - scouting * 0.7)
-        return int(max(1, min(200, self._ca + self.scout_noise[0] * err)))
+        from staff import DOUBT_NOW
+        seen = self._ca - self.overlooked * DOUBT_NOW          # a sleeper is underrated today as well
+        return int(max(1, min(200, seen + self.scout_noise[0] * err)))
 
     def scouted_pa_range(self, scouting=10):
         """
@@ -652,7 +655,9 @@ class Player:
         err = (2.5 + years * 2.6) * (1.3 - scouting / 20.0 * 0.6) * DEV_RANGE[prof]
         if self.years_pro == 0:
             err *= 1.15
-        mid = self.pa + self.scout_noise[1] * err * 0.45
+        # a sleeper: the league still doubts him as a rookie, less once he has a year of film
+        doubt = self.overlooked * (1.0 if self.years_pro == 0 else 0.4 if self.years_pro == 1 else 0.0)
+        mid = self.pa - doubt + self.scout_noise[1] * err * 0.45
         lo = int(max(self._ca, mid - err))
         hi = int(min(200, max(lo + 2, mid + err)))
         return (lo, hi)

@@ -27,6 +27,9 @@ stay UI-free (see `docs/ARCHITECTURE.md`).
 - Careers over many seasons (what potential says about a peak, outcomes against draft-day potential, development speeds,
   what drives growth, what clubs pay for potential): `python tools/career_probe.py [seasons] [seed] [--save f.pkl]`, then
   `--report f1.pkl f2.pkl` to pool leagues (~22 s a season; run seeds in parallel); tests `python -m pytest tests/test_development.py`.
+- Rookies who become regular starters by draft round, against the NFL (rounds 5 to undrafted, sleepers, talent):
+  `python tools/rookie_probe.py [seasons] [seed] [--save f.pkl]`, then `--report f1.pkl f2.pkl` (~20 s a season; run
+  seeds in parallel); tests `python -m pytest tests/test_sleepers.py`.
 - Substitutions over one season (snap shares by depth place and coach rotation style, backup QB snaps,
   injuries and knocks, questionable players who played, workloads): `python tools/subs_probe.py [seed]` (~20 s).
 - Game-day inactives (CPU choices, injuries, positional coverage, emergency QB, never on the field, old saves):
