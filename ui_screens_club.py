@@ -21,7 +21,7 @@ import injuries as inj_mod
 from coach import COACH_RATINGS, COACH_RATING_LABELS, OFFENSIVE_SCHEMES, DEFENSIVE_SCHEMES
 from contracts import market_value
 from ratings import (POSITIONS, POSITION_NAMES, key_attributes, attr_abbr, ROSTER_TEMPLATE)
-from season import PHASE_TITLES, continue_label
+from season import continue_label
 from settings import settings
 from stats import summary_line, total_tackles
 from position_fit import DEPTH_SLOTS, RETURN_SLOTS, STARTERS
@@ -29,7 +29,7 @@ from team import TACTIC_SLIDERS
 from ui_theme import GAP, PAGE, ROW, T, accent, attr_color, ca_color, morale_color, ovr_color, result_color, team_color
 from ui_widgets import (AttrBar, Card, Chip, DataTable, DragTable, StatTile, TeamBadge, attr_cell, ovr_cell,
                         fit_cell, pot_cell, speed_cell, trend_cell, cell, clear_layout, confirm, divider,
-                        filter_chips, form_cell, h_label, info, money, pot_text, personality, screen_header,
+                        filter_chips, form_cell, h_label, info, money, pot_text, personality,
                         USER_ROLE)
 
 POS_GROUP_FILTERS = [("ALL", "All"), ("QB", "QB"), ("RB", "RB/FB"), ("WR", "WR"), ("TE", "TE"),
@@ -56,7 +56,6 @@ def pos_matches(p, f):
 
 
 class Screen(QWidget):
-    title = ""
     subtitle = ""
 
     def __init__(self, main):
@@ -66,8 +65,7 @@ class Screen(QWidget):
         self.outer = QVBoxLayout(self)
         self.outer.setContentsMargins(*PAGE)
         self.outer.setSpacing(ROW)
-        self.header = screen_header(self.title, self.subtitle)
-        self.outer.addWidget(self.header)
+        self.subline = self.subtitle          # shown beside the tabs at the top of the window
 
     @property
     def lg(self):
@@ -78,7 +76,8 @@ class Screen(QWidget):
         return self.main.lg.user_team
 
     def set_subtitle(self, text):
-        self.header.sub_label.setText(text)
+        self.subline = text
+        self.main.show_note(self)
 
     def refresh(self):
         pass
@@ -87,7 +86,6 @@ class Screen(QWidget):
 # ── Home ──────────────────────────────────────────────────────────────────────
 
 class HomeScreen(Screen):
-    title = "Home"
 
     def __init__(self, main):
         super().__init__(main)
@@ -106,9 +104,6 @@ class HomeScreen(Screen):
         clear_layout(self.lay)
         rec = lg.standings[team.abbr]
         conf, div = lg.division_of(team.abbr)
-        self.header.title_label.setText(team.full_name)
-        self.set_subtitle(f"{lg.name} · {lg.year} · {PHASE_TITLES.get(lg.phase, '')} · "
-                          f"{lg.week_label}")
 
         # Guidance banner
         banner = Card()
@@ -141,34 +136,25 @@ class HomeScreen(Screen):
         # Tiles
         tiles = QHBoxLayout()
         tiles.setSpacing(GAP)
-        ds = lg.division_standings(conf, div)
-        div_rank = [r.abbr for r in ds].index(team.abbr) + 1
-        t = StatTile("Record", rec.wlt(), f"{_ordinal(div_rank)} in {conf} {div}")
-        tiles.addWidget(t)
         g = max(1, rec.games)
-        tiles.addWidget(StatTile("Points / Game", f"{rec.pf / g:.1f}" if rec.games else "—",
-                                 f"Allowed {rec.pa / g:.1f}" if rec.games else "Season not started"))
-        ranks = sorted(lg.teams.values(), key=lambda x: -x.overall)
-        ovr_rank = ranks.index(team) + 1
-        tov = lg.team_rating(team)
-        t = StatTile("Team Overall", tov, f"#{ovr_rank} of 32")
-        t.set(tov, color=team_color(tov))
-        tiles.addWidget(t)
-        space = team.cap_space(lg.salary_cap)
-        t = StatTile("Cap Space", money(space), f"Payroll {money(team.payroll)}")
-        t.set(money(space), color=T("good") if space > 0 else T("bad"))
-        tiles.addWidget(t)
+        tiles.addWidget(StatTile("Points a game", f"{rec.pf / g:.1f}" if rec.games else "—",
+                                 "Scored" if rec.games else "Season not started"))
+        tiles.addWidget(StatTile("Points allowed", f"{rec.pa / g:.1f}" if rec.games else "—",
+                                 "A game" if rec.games else "Season not started"))
+        for k, name in (("OFF", "Offense"), ("DEF", "Defense")):
+            v = lg.team_rating(team, k)
+            rank = sum(1 for x in lg.teams.values() if lg.team_rating(x, k) > v) + 1
+            t = StatTile(name, v, f"#{rank} of {len(lg.teams)}")
+            t.set(v, color=team_color(v))
+            tiles.addWidget(t)
+        tiles.addWidget(StatTile("Payroll", money(team.payroll), f"Cap {money(lg.salary_cap)}"))
         m = int(team.team_morale)
         t = StatTile("Morale", m, _morale_word(m))
         t.set(m, color=morale_color(m))
         tiles.addWidget(t)
         g = getattr(lg, "gm", None)
-        if g:
-            oconf = int(g["confidence"])
-            exp = (g.get("expectation") or {}).get("label", "")
-            t = StatTile("Owner Confidence", f"{oconf}%", exp)
-            t.set(f"{oconf}%", color=T("good") if oconf >= 60 else T("warn") if oconf >= 35 else T("bad"))
-            tiles.addWidget(t)
+        if g and (g.get("expectation") or {}).get("label"):
+            tiles.addWidget(StatTile("Owner's goal", g["expectation"]["label"], "This season"))
         self.lay.addLayout(tiles)
 
         grid = QGridLayout()
@@ -479,7 +465,6 @@ def inbox_card(main, items, limit=None, title="Needs a Decision"):
 
 
 class InboxScreen(Screen):
-    title = "Inbox"
     subtitle = "Decisions waiting on you. News stays on the News screen."
 
     def __init__(self, main):
@@ -512,7 +497,6 @@ class InboxScreen(Screen):
 # ── Roster ────────────────────────────────────────────────────────────────────
 
 class RosterScreen(Screen):
-    title = "Roster"
 
     def __init__(self, main):
         super().__init__(main)
@@ -654,7 +638,7 @@ class RosterScreen(Screen):
         self.table.set_rows(rows, keys)
         n = len(team.roster)
         active = fa.active_count(team)
-        self.set_subtitle(f"{team.full_name} · {n} players ({active} active, limit "
+        self.set_subtitle(f"{n} players ({active} active, limit "
                           f"{fa.roster_limit(lg)}) · Double-click a player for his full profile")
         avg_age = sum(p.age for p in team.roster) / max(1, n)
         self.summary.setText(f"Average age {avg_age:.1f} · Practice squad {len(rr.practice_squad(team))}/"
@@ -669,9 +653,7 @@ FIT_COLORS = {"Natural": None, "Accomplished": "good", "Competent": None, "Learn
 
 
 class DepthChartScreen(Screen):
-    title = "Depth Chart"
-    subtitle = ("Anyone can play anywhere: a player's rating is recalculated for the slot from his own "
-                "attributes, his size and how well he knows the position. Injured players are skipped on game day.")
+    subtitle = "Ratings are for the slot shown: skills, size and experience there. Injured players sit out."
 
     def __init__(self, main):
         super().__init__(main)
@@ -1473,7 +1455,6 @@ class DepthChartScreen(Screen):
 # ── Tactics ───────────────────────────────────────────────────────────────────
 
 class TacticsScreen(Screen):
-    title = "Tactics"
     subtitle = ("Sliders shift your team away from the head coach's natural tendencies. "
                 "50 = follow the coach.")
 
@@ -1703,7 +1684,6 @@ def _word(v, words):
 # ── Staff ─────────────────────────────────────────────────────────────────────
 
 class StaffScreen(Screen):
-    title = "Staff"
     subtitle = ("Coordinators call the plays, position coaches develop players, scouts learn the "
                 "draft class and the owner judges you.")
 
@@ -1983,7 +1963,6 @@ class StaffScreen(Screen):
 # ── Finances ──────────────────────────────────────────────────────────────────
 
 class FinancesScreen(Screen):
-    title = "Finances & Contracts"
 
     def __init__(self, main):
         super().__init__(main)
@@ -2081,7 +2060,7 @@ class FinancesScreen(Screen):
         else:
             self.note.setText("Players with one year left can be extended. Value / Cost compares "
                               "market value to salary — above 1.0x is a bargain.")
-        self.set_subtitle(f"{team.full_name} · {len(team.roster)} contracts")
+        self.set_subtitle(f"{len(team.roster)} contracts")
 
     def _selected(self):
         pid = self.table.selected_key()
@@ -2115,7 +2094,6 @@ PLAN_YEARS = 5
 
 
 class CapPlannerScreen(Screen):
-    title = "Cap Planner"
     subtitle = "Committed money, dead money and expiring deals for the next five seasons."
 
     def __init__(self, main):
@@ -2213,7 +2191,7 @@ class CapPlannerScreen(Screen):
             keys.append(p.id)
         self.table.set_rows(prows, keys)
         self._fill_who()
-        self.set_subtitle(f"{team.full_name} · cap grows {settings['cap_growth'] * 100:.0f}% a season · "
+        self.set_subtitle(f"Cap grows {settings['cap_growth'] * 100:.0f}% a season · "
                           f"amber = final year of a deal · double-click a player for his profile")
 
     def _fill_who(self):
@@ -2274,7 +2252,6 @@ class CapPlannerScreen(Screen):
 # ── Game plan ─────────────────────────────────────────────────────────────────
 
 class GamePlanScreen(Screen):
-    title = "Game Plan"
     subtitle = "Scout this week's opponent, set your defensive plan, and see which calls are working."
 
     def __init__(self, main):
@@ -2309,7 +2286,15 @@ class GamePlanScreen(Screen):
         self.plan_card.add(self.dc_text)
         left.addWidget(self.plan_card)
         left.addStretch(1)
-        body.addLayout(left, 2)
+        left.setContentsMargins(0, 0, 0, 0)
+        inner = QWidget()
+        inner.setObjectName("screen")
+        inner.setLayout(left)
+        side = QScrollArea()                 # scroll rather than squash the choices in a short window
+        side.setWidgetResizable(True)
+        side.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        side.setWidget(inner)
+        body.addWidget(side, 2)
 
         right = QVBoxLayout()
         self.rep_card = Card("How Your Calls Are Working (this season)")

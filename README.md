@@ -17,7 +17,9 @@ On other systems: `pip install PyQt6` then `python main.py`.
 
 ## Controls
 - Continue = Ctrl+Space, Save = Ctrl+S. The Sim menu jumps further ahead.
-- Back / Forward through the screens you visited = Alt+Left / Alt+Right (or the ◀ ▶ buttons).
+- Search for any player, club, coach, screen or glossary term = Ctrl+K. A position and a club work too: `wr buf`.
+- Back / Forward through the pages you visited = Alt+Left / Alt+Right (or the arrow buttons).
+- Shrink the sidebar to icons = Ctrl+B.
 - Tables remember how you sorted them and filter chips remember your choice (`ui_state.json`).
 - The main menu shows the news, scores, leaders and next match of your latest career. Its links open that
   career on the matching screen. Game -> Main Menu brings you back to it.

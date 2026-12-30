@@ -242,10 +242,35 @@ def stylesheet():
                          padding: 4px 8px; }}
     QPushButton#ghost:hover {{ color: {p['text']}; background: {p['hover']}; }}
     QPushButton#nav {{ background: transparent; border: none; border-radius: 0;
-                       text-align: left; padding: 4px 14px; color: {p['text2']}; }}
+                       text-align: left; padding: 4px 8px 4px 37px; color: {p['text2']}; }}
     QPushButton#nav:hover {{ background: {p['hover']}; color: {p['text']}; }}
     QPushButton#nav:checked {{ background: {_rgba(a, 0.2)}; color: {p['text']};
-                               font-weight: 700; border-left: 3px solid {a}; padding-left: 11px; }}
+                               font-weight: 700; border-left: 3px solid {a}; padding-left: 34px; }}
+    QPushButton#navhead {{ background: transparent; border: none; border-radius: 0; text-align: left;
+                           padding: 6px 10px 3px 10px; font-family: {disp}; font-weight: 700; }}
+    QPushButton#navhead:hover {{ color: {a}; }}
+    QPushButton#navfoot {{ background: transparent; border: none; border-radius: 0; text-align: right;
+                           padding: 6px 12px; color: {p['text2']}; }}
+    QPushButton#navfoot:hover, QPushButton#navfoot:checked {{ color: {p['text']}; }}
+    QToolButton#rail {{ background: transparent; border: none; border-radius: 4px; padding: 4px 0 2px 0;
+                        color: {p['text2']}; font-size: {f - 2}px; }}
+    QToolButton#rail:hover {{ background: {p['hover']}; }}
+    QToolButton#rail:checked {{ background: {_rgba(a, 0.2)}; color: {p['text']}; font-weight: 700; }}
+    QLabel#count {{ background: #c94742; color: #ffffff; border-radius: 7px; padding: 0 5px;
+                    font-size: {f - 2}px; font-weight: 700; }}
+    QPushButton#bandtab {{ background: transparent; border: none; border-radius: 0; color: {p['text2']};
+                           padding: 5px 12px; font-weight: 600; }}
+    QPushButton#bandtab:hover {{ background: {_rgba(p['text'], 0.07)}; color: {p['text']}; }}
+    QPushButton#bandtab:checked {{ background: {_rgba(p['text'], 0.14)}; color: {p['text']}; }}
+    QLabel#bandname {{ font-family: {disp}; font-size: {f + 9}px; font-weight: 800; }}
+    QLabel#bandvalue {{ font-family: {disp}; font-size: {f + 7}px; font-weight: 800; }}
+    QLabel#bandcap, QLabel#bandnote {{ color: {p['text2']}; font-size: {f - 1}px; }}
+    QPushButton#crumb {{ background: transparent; border: none; color: {p['text2']}; padding: 2px 0; }}
+    QPushButton#crumb:hover {{ color: {a}; }}
+    QFrame#results {{ background: {p['bg2']}; border: 1px solid {p['border']}; border-radius: 4px; }}
+    QPushButton#result {{ background: transparent; border: none; border-radius: 3px; padding: 0; }}
+    QPushButton#result:hover {{ background: {p['hover']}; }}
+    QPushButton#result:checked {{ background: {_rgba(a, 0.24)}; }}
     QPushButton#chipbtn {{ background: {p['chip']}; border: 1px solid {p['border']};
                            border-radius: 4px; padding: 3px 9px; color: {p['text2']};
                            font-size: {f - 1}px; }}

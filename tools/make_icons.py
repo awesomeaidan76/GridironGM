@@ -5,6 +5,7 @@ Draws the game icon and the small interface icons into assets/icons (needs the r
 
 Only needed when an icon changes; the pictures are committed.
 """
+import math
 import os
 import sys
 
@@ -17,6 +18,15 @@ from PyQt6.QtGui import (QColor, QGuiApplication, QImage, QLinearGradient, QPain
 OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "icons")
 GRAY, WHITE, BLUE = "#8f9bab", "#ffffff", "#7fb2f5"
 # name -> (color, box size, open or closed lines on that box)
+
+
+def ring(x, y, r, start=0, end=360):
+    """An arc as points; 0 is to the right, angles run clockwise."""
+    n = max(6, int(abs(end - start) / 12))
+    return [(x + r * math.cos(math.radians(start + (end - start) * i / n)),
+             y + r * math.sin(math.radians(start + (end - start) * i / n))) for i in range(n + 1)]
+
+
 LINES = {
     "chevron-down": (GRAY, 12, [[(2, 4), (6, 8), (10, 4)]]),
     "sort-up": (GRAY, 12, [[(2, 8), (6, 4), (10, 8)]]),
@@ -27,6 +37,19 @@ LINES = {
                            (10, 6), (12.2, 3.7)], [(2.5, 14), (5.5, 14)], [(10, 14), (17.5, 14)],
                            [(7.7, 11.7), (10, 14), (7.7, 16.3), (5.5, 14), (7.7, 11.7)]]),
     "exit": (BLUE, 20, [[(8, 3), (3, 3), (3, 17), (8, 17)], [(7.5, 10), (17, 10)], [(13, 6), (17, 10), (13, 14)]]),
+    "home": (BLUE, 20, [[(2.5, 9.5), (10, 3), (17.5, 9.5)], [(4.5, 8), (4.5, 17), (15.5, 17), (15.5, 8)],
+                        [(8, 17), (8, 11.5), (12, 11.5), (12, 17)]]),
+    "users": (BLUE, 20, [ring(7.5, 6.5, 3), [*ring(7.5, 17.2, 5.3, 180, 360)], ring(13, 6.5, 3, -80, 80),
+                         ring(13, 17.2, 5, -65, 0)]),
+    "swap": (BLUE, 20, [[(3, 7), (17, 7)], [(13.5, 3.5), (17, 7), (13.5, 10.5)], [(17, 13.5), (3, 13.5)],
+                        [(6.5, 10), (3, 13.5), (6.5, 17)]]),
+    "cash": (BLUE, 20, [[(2, 5), (18, 5), (18, 15), (2, 15), (2, 5)], ring(10, 10, 2.4)]),
+    "trophy": (BLUE, 20, [[(6, 3), (14, 3), (14, 8), *ring(10, 8, 4, 0, 180), (6, 3)], ring(5.8, 5.8, 2.6, 260, 90)[::-1],
+                          ring(14.2, 5.8, 2.6, -80, 90), [(10, 12), (10, 16.5)], [(6.5, 16.8), (13.5, 16.8)]]),
+    "book": (BLUE, 20, [[(4, 16), (4, 3), (16, 3), (16, 14), (5.5, 14), (4, 15.5), (5.5, 17), (16, 17)]]),
+    "search": (GRAY, 16, [ring(7, 7, 4.3), [(10.2, 10.2), (13.6, 13.6)]]),
+    "back": (GRAY, 16, [[(10, 3.5), (5.5, 8), (10, 12.5)]]),
+    "forward": (GRAY, 16, [[(6, 3.5), (10.5, 8), (6, 12.5)]]),
     "desktop": (BLUE, 20, [[(2.5, 3.5), (17.5, 3.5), (17.5, 13.5), (2.5, 13.5), (2.5, 3.5)],
                            [(10, 13.5), (10, 17)], [(6.5, 17), (13.5, 17)]]),
 }
