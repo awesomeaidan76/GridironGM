@@ -163,6 +163,7 @@ class Coach:
     rotation_style = None    # substitutions.ROTATION_STYLES key (front_office.coach_rotation)
     tape_trust = None        # 0-1: how much he goes by recent tape over name and rating (benching.coach_tape_trust)
     star_lean = None         # 0-1: how much he favours the big name in a close call (benching.coach_star_lean)
+    loyalty = None           # 0-1: how much he sticks with veterans he has coached for years (reputation.coach_loyalty)
     protect = None           # 0-1: how protective he is with hurt or worn players (front_office.coach_protect)
 
     def __init__(self, name=None, age=None):

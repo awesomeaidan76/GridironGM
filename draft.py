@@ -124,6 +124,8 @@ def generate_class(lg):
     for i, p in enumerate(ranked):
         p.proj_rank = i + 1
         p.proj_round = min(8, i // 32 + 1)
+    import reputation
+    reputation.prospect_hype(lg, ranked)           # draft-board talk and college stars
     lg.draft_class = ranked
     staff_mod.reset_scouting(lg)
     return ranked

@@ -15,6 +15,7 @@ import front_office as fo
 import grades
 import injuries as inj_mod
 import position_fit as fit
+import reputation
 import scheme_ovr
 import season as season_mod
 import ui_stats
@@ -404,16 +405,23 @@ class PlayerPage(DetailPage):
         elif not p.retired:
             rows.append(("Asking", money(asking_salary(p, lg.salary_cap)), column_tip("Asking")))
         rows += [("Market value", money(market_value(p, lg.salary_cap)), column_tip("Market Value")),
-                 ("Morale", f"{p.morale}", column_tip("Morale")), ("Reputation", f"{p.reputation}", column_tip("Rep")),
+                 ("Morale", f"{p.morale}", column_tip("Morale")),
+                 ("Reputation", f"{p.reputation} · {reputation.label(p.reputation)}", column_tip("Rep")),
                  ("Durability", str(p.attrs["injury_resistance"]), "How well he resists injuries."),
                  ("Condition", inj_mod.conditioning_label(inj_mod.conditioning(p)), "How fit he is to play now.")]
+        if p.team and not p.retired:
+            yrs = reputation.tenure(p)
+            fav = reputation.fan_favourite(p)
+            rows.append(("With the club", f"{yrs} season{'s' if yrs != 1 else ''}" + (" · fan favourite" if fav else ""),
+                         dict(RATING_DESC)["Fan standing"] + f" His standing with these fans: {reputation.fan_standing(p)}/100."))
         role, rv = p.best_role
         rows.append(("Best role", f"{role} {rv}", dict(RATING_DESC)["Role ratings"]))
         best = sorted(((p.ovr_at(pos), pos) for pos in POSITIONS if pos not in ("K", "P")
                        or pos == p.position), reverse=True)[:3]
         rows.append(("Also plays", ", ".join(f"{pos} {v}" for v, pos in best if pos != p.position), ""))
-        if p.awards:
-            rows.append(("Honours", str(len(p.awards)), "\n".join(f"{y} {a}" for y, a in p.awards[-12:])))
+        if p.awards or p.college_honour:
+            lines = ([f"College: {p.college_honour}"] if p.college_honour else []) + [f"{y} {a}" for y, a in p.awards[-12:]]
+            rows.append(("Honours", str(len(p.awards)) if p.awards else p.college_honour, "\n".join(lines)))
         colors = {"Morale": morale_color(p.morale)}
         for name, value, tip in rows:
             line = QHBoxLayout()

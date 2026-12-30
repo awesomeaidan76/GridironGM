@@ -181,14 +181,27 @@ RATING_DESC = [
      "ten or more a big one. Offense and defense are rated separately, so a club can be strong on one side and "
      "weak on the other. The spread follows how far apart the league's clubs really are, so in a season of real "
      "parity the gaps look smaller. The quarterback counts inside the offense rating."),
-    ("Reputation", "Fame and respect around the league, 0-100. It rises with good seasons and awards and fades "
-     "slowly when a player declines. Name players cost more and draw more interest, and they get a slight edge "
-     "in close playing-time calls: a CPU staff lists a well-known veteran a place higher when there is little to "
-     "choose between two players, the quarterback looks his way a little more often, his coach gives him a few "
-     "more snaps when rotating, and a famous lead back keeps a slightly bigger share of the carries. Never "
-     "enough to bench a clearly better player. How much a name counts depends on the club: some head coaches "
-     "play their stars, some play the best man whatever his name, and a Showman or Meddler owner pushes for "
-     "the stars."),
+    ("Reputation", "Fame around the league, 0-100: Household name 85+, Star 70-84, Well known 55-69, Known around "
+     "the league 40-54, Known to his fans 25-39, Little known under 25. Every game adds a little when he plays well "
+     "and takes a little away when he does not, more at the positions people watch (a quarterback's every throw is "
+     "seen, a guard's block is not) and more for a Player of the Week. After the season his year is ranked against "
+     "everyone at his position: the best few become household names, and starters on winning clubs, playoff wins "
+     "and titles get noticed. Fame rises quickly after a breakout season and fades slowly, but each further poor "
+     "season in a row costs more than the last; honours such as All-Pro and MVP leave a floor. Rookies arrive with "
+     "what the draft boards said about them, and a few college stars (the College Player of the Year and some "
+     "All-Americans, mostly quarterbacks, backs and receivers) arrive famous whether or not they can play in this "
+     "league. A short-tempered player sometimes makes the news off the field, and it costs the famous more.\n\n"
+     "Name players cost more and draw more interest, and they get a slight edge in close playing-time calls: a CPU "
+     "staff lists a well-known player a place higher when there is little to choose between two players, the "
+     "quarterback looks his way a little more often, his coach gives him a few more snaps when rotating, and a "
+     "famous lead back keeps a slightly bigger share of the carries. How much a name counts depends on the club: "
+     "some head coaches play their stars, some play the best man whatever his name, a Showman or Meddler owner "
+     "pushes for the stars (harder when the stands are emptying), and the benefit of the doubt runs out as his "
+     "recent games turn against him. Never enough to keep a clearly better player on the bench for long."),
+    ("Fan standing", "How his own club's fans see him: his fame, his years with the club, whether the club drafted "
+     "him and the titles he won there. A player with four or more seasons and a high standing is a fan favourite. "
+     "Some head coaches stay loyal to the veterans they have coached for years and give a fan favourite the nod in "
+     "a close call; a Meddler or Owner-run club will not trade a star or a fan favourite cheaply."),
     ("Who gets the ball, and who makes the tackle", "Nothing in the game limits a player's totals. A lead back's "
      "share of the carries comes from his coach (a one-back staff or a committee), how much better he is than the "
      "next man, his stamina and style, and how worn down he is from recent weeks; a coach who protects his players "
@@ -658,6 +671,8 @@ COLUMN_DESC = {
     "Morale": "Happiness, 1-100. Low morale hurts performance and makes contract talks harder.",
     "Rep": "Reputation around the league, 0-100. Famous players cost more, draw more interest and get a slight "
            "edge in close playing-time calls.",
+    "Hype": "How famous he is before he plays a down: draft-board talk, and national fame for a College Player of "
+            "the Year or an All-American. Fame from college fades if he does not play well.",
     "Personality": "How the staff read his character: work ethic, temperament and ambition.",
     "Archetype": "The kind of player he is at his position (for example Power Back or Slot Receiver).",
     "Arch": "The kind of player he is at his position (for example Power Back or Slot Receiver).",

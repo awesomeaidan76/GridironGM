@@ -180,6 +180,8 @@ def new_league(name="Gridiron Football League", user_abbr=None, seed=None, year=
     staff_mod.ensure_league(lg)
     if user_abbr:
         lg.user_abbr = user_abbr
+    import reputation
+    reputation.seed_league(lg)
     from season import start_new_season
     start_new_season(lg, first=True)
     return lg

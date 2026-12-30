@@ -1139,8 +1139,9 @@ class GameSim:
         if not line:
             return
         diff = side.score - self.other(side).score
+        import reputation
         ch = benching.pull_chance(qb, backup, line, self.quarter, diff, side.team.coach,
-                                  benching.star_mult(side.team))
+                                  reputation.name_weight(side.team, qb))
         if ch <= 0 or random.random() >= ch:
             return
         side.pulled.add(qb.id)

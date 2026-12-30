@@ -343,6 +343,11 @@ class Player:
     tape_w = 0.0            # how many full games of evidence that read holds
     overlooked = 0          # CA points the whole league underrates his ceiling by as a prospect (draft.sleepers)
     dev_speed_rate = None   # development speed (dev_rate); derived from his id when missing
+    rep_carry = 0.0         # fraction of a reputation point built up this season (reputation._add)
+    rep_slump = 0           # seasons in a row he played well under his fame (reputation.season_end)
+    club_before = None      # (club, seasons there before the league's records began): new leagues only
+    college_honour = None   # "College Player of the Year" / "All-American" (reputation.prospect_hype)
+    incidents = None        # [season] off-field incidents (reputation.weekly_incidents)
 
     def __init__(self, name, position, age):
         self.id = next_player_id()

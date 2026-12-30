@@ -361,8 +361,9 @@ def coach_style(c):
         extra.append("trusts veterans")
     import substitutions as sub
     import benching
+    import reputation
     for note in (sub.STYLE_NOTES.get(coach_rotation(c), ""), sub.protect_label(coach_protect(c)),
-                 benching.label(c), benching.star_label(c)):
+                 benching.label(c), benching.star_label(c), reputation.loyalty_label(c)):
         if note:
             extra.append(note)
     return style + (f" ({', '.join(extra)})" if extra else "")
@@ -1021,8 +1022,11 @@ def player_mult(lg, team, p):
         m *= 1.0 - (g.t("stars") - 0.5) * 0.30
     if p.team == team.abbr:
         m *= 1.0 + (g.t("loyalty") - 0.5) * 0.40
-        if team.power == "Owner-run" and p.reputation >= 65:
-            m *= 1.30                      # the owner won't let a fan favourite go cheaply
+        if team.power == "Owner-run" or (getattr(team, "owner", None) is not None
+                                         and owner_type(team.owner) == "Meddler"):
+            import reputation
+            if p.reputation >= 75 or reputation.fan_favourite(p):
+                m *= 1.30                  # the owner won't let a star or a fan favourite go cheaply
     focus = focus_of(team)
     if p.position == "QB" and "Find a franchise QB" in focus and p.grade >= 76:
         m *= 1.30
@@ -1334,6 +1338,8 @@ def board_value(lg, team, p, needs, est_ca, est_pa):
         v -= 22
     if p.position == "FB":
         v -= 12
+    import reputation
+    v += reputation.board_hype(team, p)    # an owner who sells tickets wants the famous college star
     if g is not None:
         v *= _noise(g, p.id, lg.year) ** 0.35
     return v

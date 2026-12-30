@@ -144,8 +144,8 @@ A slot's pool is the players whose own position it is plus anyone listed there
 (`Team.depth_overrides[slot]`, the user's order) or chosen by a CPU staff
 (`Team.cpu_oop`). `Team.depth(slot)` returns the pool in order: listed players
 first, then the rest by `depth_score` (rating at the slot, `NATURAL_BONUS` = 8
-CA at his own position, plus for CPU clubs the youth boost and a reputation credit of up to
-`substitutions.REP_DEPTH` = 4 CA at reputation 100, from `REP_FLOOR` 45).
+CA at his own position, plus for CPU clubs the youth boost and a name credit,
+`reputation.depth_credit`: `substitutions.REP_DEPTH` (4 CA) × `name_weight`, at most 10 CA; see §2f).
 `Team.depth_auto` keeps every slot sorted by that score; `depth_locks[slot]`
 holds players at their place whenever a slot is sorted. `auto_order` adds a
 player from another position only when he beats the weakest natural starter by
@@ -380,7 +380,8 @@ CPU staffs judge what they see. Plain tables and small functions:
   league 1.0/0.75/0.45/0.2, 0.6 if he was traded for; Keefer 2017 found cap value buys starts beyond performance).
 - **Stars.** The reputation edge (`substitutions.REP_DEPTH`) is multiplied by `star_mult(team)`: twice the coach's
   `coach_star_lean` (0-1, mean 0.5) plus an owner push (`STAR_OWNERS`: Showman, Meddler up; Win-at-All-Costs down).
-  The reputation system can build on this.
+  `reputation.name_weight` builds on it (fan favourites, the coach's loyalty, patience; §2f) and the in-game pull
+  reads the same weight.
 - **News.** `front_office.tape_jobs` reports a healthy starter who lost his job since last week when, without the
   tape, he would still be starting (`changes`): always at QB, otherwise when either man rates `TAPE_NEWS_OVR`+.
 - **In-game.** `GameSim._pull_check` runs at the end of every drive for a CPU offense: `pull_chance(qb, backup,
@@ -392,6 +393,55 @@ CPU staffs judge what they see. Plain tables and small functions:
   pulls and 75 job changes on tape a season (5 at QB; NFL about 5 performance QB changes). The extra snaps for young
   players would raise league talent through growth from playing time, so `development.PT_BASE` (0.73, was 0.76) and
   `PT_DRIFT_MID` (0.45, was 0.40) were re-centred: 90+ players 55 before, 56 after (6 seeds, 8 seasons).
+
+## 2f. Reputation and fame: `reputation.py`
+
+`Player.reputation` (0-100) is national fame; `reputation.label` names the bands (Household name 85+, Star 70+, Well
+known 55+, Known around the league 40+, Known to his fans 25+, Little known). Read by contracts (`contracts.py`, up
+to +15% pay), free agency, trades, the talent pipeline (`eras.measure_prestige`) and small playing-time edges
+(`substitutions.REP_*`, `engine.RUSH_HELP`).
+
+- **Weekly** (`weekly`, from `season._post_week` after Player of the Week): every player with 15+ graded snaps gets
+  `BUZZ` (0.5) × `VISIBILITY[pos]` × (game grade − `GAME_PAR` 66) / 15 × his share of a full game; rises shrink as
+  fame grows (× 1.6 × (1 − rep/120)); a Player of the Week adds `POTW` (2) × visibility. Fractions build up in
+  `Player.rep_carry`. `VISIBILITY`: QB 1.15, RB/WR 1.05, EDGE 1.0, CB 0.97, TE 0.95, LB/S 0.92, DT 0.9, OT 0.85,
+  IOL 0.78, K 0.72, FB 0.7, P 0.62.
+- **Season end** (`season_end`, from `season._update_reputations` after the awards): players are ranked at their
+  position by `awards.position_score`. `season_target(rank, n, pos)` = visibility × min(`TARGET_CAP` 90,
+  12 − 19 ln((rank − 0.5)/n)): the best few ~90, the top 8% ~60, the median ~25. Starters (8+ GS) add visibility ×
+  (10 × (win% − 0.5) + 2 per playoff win + 4 for the title). Fame moves `UP_RATE` 0.5 of the way up, `DOWN_RATE`
+  0.22 down, plus `SLUMP_RATE` 0.12 for each earlier season in a row that ended 8+ under his fame
+  (`Player.rep_slump`), at most 0.6. Honours leave a floor (`HONOUR_FLOOR`: All-Pro 6, MVP 12, OPOY/DPOY 9 each,
+  at most 65). Fewer than 4 games: × 0.92; free agents × 0.85. Award bumps (`awards.REPUTATION_BUMP`) and the
+  champion's +3 come first.
+- **Prospects** (`prospect_hype`, from `draft.generate_class` after the consensus board): media fame visibility ×
+  (45 − 0.33 per board place), at most 60; then 5-9 college stars are chosen by `COLLEGE_POS` weight (QB 6, RB 3,
+  WR 2, others 0.02-0.5) × exp((POT grade − 75)/7 + N(0, 1)) from the top 160: the first is the College Player of
+  the Year (70-84), the rest All-Americans (52-72), kept in `Player.college_honour`. A Showman or Meddler owner's
+  draft board adds `board_hype` (24 × owner push × the reputation edge). Uses its own random numbers (seeded by
+  the year), so the class itself is the same as without it.
+- **Off the field** (`weekly_incidents`): a player with temperament under 45 has a weekly chance of
+  0.0008 × ((45 − temperament)/15)² (× 1.5 at morale under 40) of an incident: − (3 + 10% of his fame)
+  reputation, − 4 morale, `Player.incidents`, news. Own random numbers.
+- **Fans** (`tenure`, `fan_standing`, `fan_favourite`): tenure is the unbroken run of archived seasons with his
+  current club plus the current one (new leagues: `Player.club_before`, set by `seed_league`). Fan standing =
+  0.6 × reputation + 5 per season (up to 8) + 8 if drafted there (2+ seasons) + 6 per title there (up to 2).
+  Fan favourite: 4+ seasons and standing 65+.
+- **Depth chart** (`name_weight`, × `REP_DEPTH` in `Team.depth_score` for CPU clubs, and the in-game QB pull's
+  patience `benching.PULL_REP`): rep_edge × `star_mult` (coach star lean, owner push `benching.STAR_OWNERS`, which
+  grows by up to half when `fan_support` is under 60) + `FAV_DEPTH` 0.75 × fan edge (standing over 50) ×
+  `loyal_mult` (twice `coach_loyalty`, a hidden 0-1 trait seeded from his name, scaled by the seasons the coach has
+  had him, up to 4; owner `FAV_OWNERS`: Meddler +0.25, Traditionalist +0.1). Capped at `NAME_MAX` 2.5 (10 CA,
+  about 5 OVR) and multiplied by `patience` = 1 / (1 + (bad tape / `PATIENCE` 3)²), so the benefit of the doubt
+  runs out as his recent games turn against him.
+- **Fan support** (`fan_support_season`, after the season's fame update): each club moves 30% of the way toward
+  its market (`Team.fan_base`, the starting value) + 40 × (three-season win% − 0.5) + 3 for the playoffs + 2 per
+  playoff win + 4 for the title + 0.2 × (its top three names' fame − 70).
+- **Trades:** an Owner-run club or a Meddler owner values a star (75+) or a fan favourite of its own at 1.3×.
+- **New leagues** (`seed_league`): fame from rank by CA at the position × (0.35 + 0.13 a season in the league), 65%
+  of it with 35% of the generator's value.
+- Check with `tools/rep_probe.py [seasons] [seed]` (players at each band, by position group, rookies, age, rating,
+  winning and losing clubs, the top names) and `tests/test_reputation.py`.
 
 ## 3. A game: `engine.GameSim`
 

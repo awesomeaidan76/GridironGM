@@ -602,7 +602,8 @@ class StaffScreen(Screen):
                 ("Scouting department", team.scouting * 5, f"{team.scouting}/20",
                  "How much every scout learns each week."),
                 ("Fan support", team.fan_support, f"{team.fan_support}/100",
-                 "Makes free agents more willing to sign."),
+                 "Rises with winning and star players, falls back toward the market's own level. Makes free agents "
+                 "more willing to sign, and a Showman owner pushes harder for stars when it sags."),
                 ("Offensive play-calling", staff_mod.off_calling(team) * 5, f"{staff_mod.off_calling(team):.1f}/20",
                  "Head coach and coordinator combined."),
                 ("Defensive play-calling", staff_mod.def_calling(team) * 5, f"{staff_mod.def_calling(team):.1f}/20",

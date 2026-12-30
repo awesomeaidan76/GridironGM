@@ -5,6 +5,7 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QFrame, QHBoxLayout, QPushButton, QScrollArea, QVBoxLayout, QWidget
 
 import free_agency as fa
+import reputation
 import season as season_mod
 import staff as staff_mod
 from contracts import market_value
@@ -195,7 +196,7 @@ class PlayerCard(QFrame):
         rows.append(("Archetype", p.archetype or "—") if rookie else ("Best role", f"{role} {rating}"))
         speed, trend = speed_cell(p, user), trend_cell(p, lg.year)
         rows += [("Development", speed["text"], speed["color"]), ("Trend", trend["text"], trend["color"]),
-                 ("Reputation", p.reputation)]
+                 ("Reputation", f"{p.reputation} · {reputation.label(p.reputation)}")]
         if p.injury:
             rows.append(("Injury", f"{p.injury['name']} ({max(0, p.injury['weeks'])}w)", T("bad")))
         self._facts(rows)
@@ -214,7 +215,10 @@ class PlayerCard(QFrame):
         rows = [("Projected", f"Round {p.proj_round}" if p.proj_round and p.proj_round <= 7 else "Undrafted"),
                 ("Board rank", f"#{p.proj_rank}"), ("Scouted", known["text"], known["color"]),
                 ("Region", staff_mod.college_region(p.college)), ("Archetype", p.archetype or "—"),
-                ("Personality", personality(p)), ("Development", speed["text"], speed["color"])]
+                ("Personality", personality(p)), ("Development", speed["text"], speed["color"]),
+                ("Hype", f"{p.reputation}")]
+        if p.college_honour:
+            rows.append(("College honour", p.college_honour.replace("College ", "")))
         c = combine(lg, p)
         if c:
             rows += [("40-yard dash", f"{c.get('forty', 0):.2f} s"), ("Bench press", f"{c.get('bench', 0)} reps"),

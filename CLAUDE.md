@@ -24,6 +24,9 @@ stay UI-free (see `docs/ARCHITECTURE.md`).
 - Benching on tape (CPU staffs' read on recent game grades, draft-pick investment, in-game QB pulls):
   `python -m pytest tests/test_benching.py`; starting jobs by years in the league against NFL snap counts, starters
   kept from season to season, QB pulls and tape job changes: `python tools/jobs_probe.py [seasons] [seed]` (~20 s a season).
+- Reputation and fame (weekly buzz, season ranks, famous rookies, fan favourites, what a name buys on a CPU depth
+  chart): `python -m pytest tests/test_reputation.py` (~25 s); how fame is spread over seasons:
+  `python tools/rep_probe.py [seasons] [seed]` (~25 s a season).
 - Search ranking (players, clubs, screens, glossary): `python -m pytest tests/test_search.py`.
 - Glossary coverage (every table header, setting and slider reading explained): `python -m pytest tests/test_glossary.py`.
 - Sim calibration vs NFL averages: `python tools/calibrate.py [games] [seed]`.
