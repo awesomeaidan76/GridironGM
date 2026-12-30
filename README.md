@@ -13,6 +13,11 @@ play-by-play simulation built to behave like real NFL football — for one seaso
 4. For an icon on your desktop, choose **Add desktop icon** in the main menu. From then on, double-click
    the icon to play, with no black console window.
 
+**As an app, without Python:** on GitHub open **Actions → Windows app**, click the newest run with a green tick and
+download "Gridiron GM for Windows" at the bottom (you must be signed in). Unzip it anywhere and double-click
+`Gridiron GM`. Or double-click `Build App.bat` to build the same app yourself in `dist`. To bring your careers
+along, copy `saves`, `graphics`, `settings.json` and `ui_state.json` into the app's folder.
+
 On other systems: `pip install PyQt6` then `python main.py`.
 
 ## Controls
@@ -23,6 +28,9 @@ On other systems: `pip install PyQt6` then `python main.py`.
 - Tables remember how you sorted them and filter chips remember your choice (`ui_state.json`).
 - The main menu shows the news, scores, leaders and next match of your latest career. Its links open that
   career on the matching screen. Game -> Main Menu brings you back to it.
+- Game -> Customize: club names, colors and logos, your own game logo and main menu picture. Names and colors are
+  saved with the career; pictures are used by every career.
+- Settings -> Display -> Good and bad colors: blue to orange instead of green to red, for color blindness.
 - Game menu: Save As, Load, Export League to JSON, Settings.
 
 ## Latest changes (version 7)

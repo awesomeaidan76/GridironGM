@@ -1,0 +1,55 @@
+# Builds the Windows app, starts it on a real Windows computer and opens every screen.
+# The finished app is under "Artifacts" on the run's page (GitHub > Actions > Windows app).
+name: Windows app
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+    paths: ["app_paths.py", "app_check.py", "main.py", "shortcut.py", "gridiron.spec", "tools/build_app.py",
+            ".github/workflows/windows-app.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install PyQt6 pyinstaller
+      - name: Desktop icon
+        shell: python
+        run: |
+          import sys
+          sys.path.insert(0, ".")
+          import shortcut
+          problem = shortcut.create()
+          assert not problem, problem
+          assert shortcut.exists(), "no icon on the desktop"
+      - run: python tools/build_app.py
+      - name: Start the app and open every screen
+        shell: pwsh
+        run: |
+          $p = Start-Process "dist\Gridiron GM\Gridiron GM.exe" -ArgumentList "--check", "$pwd\check" -PassThru
+          if (-not $p.WaitForExit(300000)) { $p.Kill(); Write-Output "It did not finish in 5 minutes." }
+          if (Test-Path check\check.txt) { Get-Content check\check.txt }
+          if ($p.ExitCode -ne 0) { exit 1 }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: check
+          path: |
+            check/*.png
+            check/check.txt
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Gridiron GM for Windows
+          path: dist/Gridiron GM
+          retention-days: 60

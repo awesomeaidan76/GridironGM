@@ -3,7 +3,7 @@ ui_screens_club.py — My Club screens: Inbox, Roster,
 Staff, Finances and Cap Planner.
 """
 from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import (QComboBox, QDoubleSpinBox, QHBoxLayout, QLabel,
+from PyQt6.QtWidgets import (QComboBox, QDoubleSpinBox, QFrame, QHBoxLayout, QLabel, QProgressBar,
                              QPushButton, QScrollArea, QSpinBox,
                              QTabWidget, QVBoxLayout, QWidget)
 
@@ -13,16 +13,18 @@ import grades
 import inbox
 import roster_rules as rr
 import injuries as inj_mod
-from coach import COACH_RATINGS, COACH_RATING_LABELS, OFFENSIVE_SCHEMES, DEFENSIVE_SCHEMES
+import menu_summary
+from coach import COACH_RATINGS, COACH_RATING_LABELS
 from contracts import market_value
-from ratings import (POSITIONS, key_attributes, attr_abbr, ROSTER_TEMPLATE)
+from ratings import (POSITIONS, key_attributes, attr_abbr)
 from settings import settings
 from stats import summary_line
-from ui_art import face_icon
-from ui_theme import GAP, PAGE, ROW, T, accent, attr_color, ca_color, morale_color
-from ui_widgets import (AttrBar, Card, Chip, DataTable, StatTile, attr_cell, ovr_cell,
-                        fit_cell, pot_cell, speed_cell, trend_cell, cell, clear_layout, confirm, divider,
-                        filter_chips, form_cell, h_label, info, money, pot_text, personality)
+from ui_art import Face, face_icon
+from ui_menu import ShortLabel, label, panel
+from ui_theme import GAP, PAGE, ROW, T, accent, attr_color, morale_color
+from ui_widgets import (ALIGN_RIGHT, AttrBar, Card, DataTable, StatTile, TeamBadge, attr_cell, ovr_cell, fit_cell,
+                        pot_cell, speed_cell, trend_cell, cell, clear_layout, confirm, divider, filter_chips,
+                        form_cell, info, money)
 
 POS_GROUP_FILTERS = [("ALL", "All"), ("QB", "QB"), ("RB", "RB/FB"), ("WR", "WR"), ("TE", "TE"),
                      ("OL", "OL"), ("DL", "DL"), ("LB", "LB"), ("DB", "DB"), ("ST", "K/P"),
@@ -83,17 +85,34 @@ NEWS_COLORS = {"Injury": "bad", "Championship": "gold", "Awards": "gold", "Hall 
                "Front Office": "warn"}
 
 
-def news_html(items):
-    rows = []
-    for year, wk, cat, text, team in items:
-        col = T(NEWS_COLORS.get(cat, "text2"))
-        rows.append(f"<div style='margin:0 0 9px 0'><span style='color:{col}; font-weight:700'>"
-                    f"{cat.upper()}</span> <span style='color:{T('muted')}'>· {year} {wk}"
-                    f"{' · ' + team if team else ''}</span><br>"
-                    f"<span style='color:{T('text')}'>{text}</span></div>")
-    if not rows:
-        rows.append(f"<span style='color:{T('muted')}'>Nothing yet.</span>")
-    return "".join(rows)
+def story_row(main, item, club=True):
+    """One news item: the club's badge, what kind of story, its headline and a line of detail."""
+    year, wk, cat, text, abbr = item
+    title, detail = menu_summary.headline(cat, text)
+    row = QFrame()
+    row.setObjectName("feedrow")
+    lay = QHBoxLayout(row)
+    lay.setContentsMargins(2, 5, 2, 6)
+    lay.setSpacing(10)
+    team = main.lg.teams.get(abbr) if abbr else None
+    if club:
+        if team is not None:
+            lay.addWidget(TeamBadge(team, 28), 0, Qt.AlignmentFlag.AlignTop)
+        else:
+            lay.addSpacing(38)
+    col = QVBoxLayout()
+    col.setSpacing(0)
+    col.addWidget(label(f"{cat}  <span style='color:{T('muted')}'>{year} · {wk}</span>", "kind",
+                        T(NEWS_COLORS.get(cat, "text2"))))
+    head = label(title, "strong")
+    head.setWordWrap(True)
+    col.addWidget(head)
+    if detail:
+        more = label(detail, "sub")
+        more.setWordWrap(True)
+        col.addWidget(more)
+    lay.addLayout(col, 1)
+    return row
 
 
 # ── Inbox ─────────────────────────────────────────────────────────────────────
@@ -133,69 +152,90 @@ def run_inbox_action(main, item, action):
     main.refresh_all()
 
 
-def inbox_row(main, item):
-    row = QWidget()
-    lay = QHBoxLayout(row)
-    lay.setContentsMargins(0, 2, 0, 2)
-    lay.setSpacing(ROW)
-    col = T(PRIORITY_COLORS[item["priority"]])
-    text = QLabel(f"<span style='color:{col}; font-weight:800'>{PRIORITY_WORDS[item['priority']]}</span>"
-                  f"&nbsp; <b>{item['title']}</b><br><span style='color:{T('text2')}'>{item['detail']}</span>")
-    text.setTextFormat(Qt.TextFormat.RichText)
-    text.setWordWrap(True)
-    lay.addWidget(text, 1)
-    for i, (action, label) in enumerate(item["actions"]):
-        b = QPushButton(label)
-        if i > 0:
-            b.setObjectName("ghost")
-        b.clicked.connect(lambda _c=False, a=action, it=item: run_inbox_action(main, it, a))
-        lay.addWidget(b)
-    return row
+KIND_NAMES = {"offer": "Trade offer", "holdout": "Holdout", "expiring": "Contract", "extension": "Contract",
+              "ir": "Injury", "depth": "Depth chart", "roster": "Roster", "cap": "Salary cap", "draft": "Draft"}
 
 
-def inbox_card(main, items, limit=None, title="Needs a Decision"):
-    shown = items if limit is None else items[:limit]
-    right = None
-    if limit is not None and len(items) > limit:
-        right = QPushButton(f"All {len(items)} ▸")
-        right.setObjectName("ghost")
-        right.clicked.connect(lambda: main.goto("inbox"))
-    card = Card(title, right=right)
-    for i, it in enumerate(shown):
-        if i:
-            card.add(divider())
-        card.add(inbox_row(main, it))
+def decision_card(main, item):
+    """One thing waiting on you: what it is, why, and buttons that settle it."""
+    card = QFrame()
+    card.setObjectName("decision")
+    color = T(PRIORITY_COLORS[item["priority"]])
+    card.setStyleSheet(f"QFrame#decision {{ background: {T('bg2')}; border: none; border-radius: 3px; "
+                       f"border-left: 3px solid {color}; }}")
+    col = QVBoxLayout(card)
+    col.setContentsMargins(10, 6, 8, 7)
+    col.setSpacing(1)
+    col.addWidget(label(KIND_NAMES.get(item["kind"], "To do"), "kind", color))
+    title = label(item["title"], "strong")
+    title.setWordWrap(True)
+    col.addWidget(title)
+    detail = ShortLabel(item["detail"], "muted")
+    detail.setToolTip(item["detail"])
+    col.addWidget(detail)
+    row = QHBoxLayout()
+    row.setContentsMargins(0, 4, 0, 0)
+    row.setSpacing(5)
+    for action, name in item["actions"]:
+        b = QPushButton(name)
+        b.setObjectName("chipbtn")
+        b.clicked.connect(lambda _c=False, a=action, i=item: run_inbox_action(main, i, a))
+        row.addWidget(b)
+    row.addStretch(1)
+    col.addLayout(row)
     return card
 
 
+def scrolled(widget):
+    """The widget in a page that scrolls up and down."""
+    scroll = QScrollArea()
+    scroll.setWidgetResizable(True)
+    scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+    scroll.setWidget(widget)
+    return scroll
+
+
 class InboxScreen(Screen):
-    subtitle = "Decisions waiting on you. News stays on the News screen."
+    """What waits on you, beside the latest news about your club."""
 
     def __init__(self, main):
         super().__init__(main)
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        self.inner = QWidget()
-        self.inner.setObjectName("screen")
-        self.lay = QVBoxLayout(self.inner)
-        self.lay.setContentsMargins(0, 0, 0, 0)
-        self.lay.setSpacing(GAP)
-        scroll.setWidget(self.inner)
-        self.outer.addWidget(scroll, 1)
+        body = QHBoxLayout()
+        body.setSpacing(GAP)
+        self.todo_box, self.todo = self._column(body, "Needs a decision")
+        self.news_box, self.news = self._column(body, "Your club's news", "News ›", lambda: main.goto("news"))
+        self.outer.addLayout(body, 1)
+
+    def _column(self, body, title, link="", on_link=None):
+        box, lay = panel(title, link, on_link)
+        inner = QWidget()
+        inner.setObjectName("feed")
+        col = QVBoxLayout(inner)
+        col.setContentsMargins(0, 0, 4, 0)
+        col.setSpacing(5)
+        lay.addWidget(scrolled(inner), 1)
+        body.addWidget(box, 1)
+        return box, col
 
     def refresh(self):
-        clear_layout(self.lay)
+        clear_layout(self.todo)
+        clear_layout(self.news)
         items = inbox.action_items(self.lg)
         n1 = sum(1 for it in items if it["priority"] == 1)
         self.set_subtitle(f"{len(items)} item{'s' if len(items) != 1 else ''}"
-                          f"{f', {n1} need action now' if n1 else ''}. News stays on the News screen.")
+                          f"{f', {n1} need action now' if n1 else ''}")
+        for it in items:
+            self.todo.addWidget(decision_card(self.main, it))
         if not items:
-            lbl = QLabel("Nothing needs a decision right now.")
-            lbl.setObjectName("muted")
-            self.lay.addWidget(lbl)
-        else:
-            self.lay.addWidget(inbox_card(self.main, items, title="To Do"))
-        self.lay.addStretch(1)
+            self.todo.addWidget(label("Nothing needs a decision right now. You can play on.", "muted"))
+        self.todo.addStretch(1)
+        me = self.lg.user_abbr
+        mine = [n for n in reversed(self.lg.news) if n[4] == me][:25]
+        for n in mine:
+            self.news.addWidget(story_row(self.main, n, club=False))
+        if not mine:
+            self.news.addWidget(label("No news about your club yet.", "muted"))
+        self.news.addStretch(1)
 
 
 # ── Roster ────────────────────────────────────────────────────────────────────
@@ -384,6 +424,21 @@ class RosterScreen(Screen):
 
 # ── Staff ─────────────────────────────────────────────────────────────────────
 
+COACH_SHORT = {"offense": "Offensive calls", "defense": "Defensive calls", "game_management": "Game mgmt",
+               "development": "Development"}
+
+
+def _drop(layout, index):
+    """Take one item out of a layout, with everything in it."""
+    item = layout.takeAt(index)
+    w = item.widget()
+    if w is not None:
+        w.setParent(None)
+        w.deleteLater()
+    elif item.layout() is not None:
+        clear_layout(item.layout())
+
+
 class StaffScreen(Screen):
     subtitle = ("Coordinators call the plays, position coaches develop players, scouts learn the "
                 "draft class and the owner judges you.")
@@ -393,34 +448,43 @@ class StaffScreen(Screen):
         self.tabs = QTabWidget()
         self.outer.addWidget(self.tabs, 1)
 
-        # Head coach
+        # Head coach: yours, the men who are available, and the one you click beside yours
         hc = QWidget()
         body = QHBoxLayout(hc)
         body.setContentsMargins(0, ROW, 0, 0)
         body.setSpacing(GAP)
-        self.coach_card = Card("Head Coach")
-        self.coach_box = QVBoxLayout()
-        self.coach_card.body.addLayout(self.coach_box)
-        self.coach_card.body.addStretch(1)
-        self.coach_card.setMinimumWidth(380)
-        body.addWidget(self.coach_card, 2)
-        right = QVBoxLayout()
-        pool_card = Card("Available Head Coaches")
+        left = QVBoxLayout()
+        left.setSpacing(GAP)
+        box, self.coach_box = panel("Your head coach")
+        left.addWidget(box)
+        box, self.club_box = panel("Club facilities")
+        self.club_box.addStretch(1)
+        left.addWidget(box, 1)
+        inner = QWidget()
+        inner.setObjectName("feed")
+        inner.setLayout(left)
+        left.setContentsMargins(0, 0, 0, 0)
+        left_scroll = scrolled(inner)
+        left_scroll.setMinimumWidth(270)
+        body.addWidget(left_scroll, 2)
+        pool_box, lay = panel("Available head coaches")
         self.pool = DataTable(["Name", "Age", "Overall", "Offense", "Defense", "Dev", "Record",
                                "Scheme"], stretch=0)
-        pool_card.add(self.pool)
+        self.pool.optional = (("Record",), ("Dev",), ("Age",), ("Offense", "Defense"))
+        self.pool.itemSelectionChanged.connect(self._compare)
+        lay.addWidget(self.pool, 1)
+        body.addWidget(pool_box, 4)
+        box, lay = panel("Compared with your coach")
+        self.pick_box = QVBoxLayout()
+        self.pick_box.setSpacing(4)
+        lay.addLayout(self.pick_box)
+        lay.addStretch(1)
         hire = QPushButton("Hire Selected Coach")
         hire.setObjectName("primary")
         hire.clicked.connect(self._hire)
-        pool_card.add(hire)
-        right.addWidget(pool_card, 1)
-        self.club_card = Card("Club Facilities")
-        self.club_text = QLabel()
-        self.club_text.setTextFormat(Qt.TextFormat.RichText)
-        self.club_text.setWordWrap(True)
-        self.club_card.add(self.club_text)
-        right.addWidget(self.club_card)
-        body.addLayout(right, 3)
+        lay.addWidget(hire)
+        box.setMinimumWidth(270)
+        body.addWidget(box, 2)
         self.tabs.addTab(hc, "Head Coach")
 
         # Assistants
@@ -431,6 +495,7 @@ class StaffScreen(Screen):
         mine = Card("Your Coaching Staff")
         self.staff_table = DataTable(["Role", "Name", "Age", "Overall", "Teaching", "Tactics",
                                       "Motivation", "Seasons"], stretch=1, sortable=False)
+        self.staff_table.optional = (("Seasons",), ("Age",))
         self.staff_table.itemSelectionChanged.connect(self._staff_selected)
         mine.add(self.staff_table)
         note = QLabel("Coordinators' tactics drive play-calling; teaching drives development at "
@@ -442,6 +507,7 @@ class StaffScreen(Screen):
         avail = Card("Available")
         self.avail_table = DataTable(["Name", "Role", "Age", "Overall", "Teaching", "Tactics",
                                       "Motivation"], stretch=0)
+        self.avail_table.optional = (("Age",),)
         avail.add(self.avail_table)
         hire_s = QPushButton("Hire for Selected Role")
         hire_s.setObjectName("primary")
@@ -491,21 +557,22 @@ class StaffScreen(Screen):
 
         # Owner
         ow = QWidget()
-        ol = QVBoxLayout(ow)
+        ol = QHBoxLayout(ow)
         ol.setContentsMargins(0, ROW, 0, 0)
-        self.owner_card = Card("Owner")
-        self.owner_text = QLabel()
-        self.owner_text.setTextFormat(Qt.TextFormat.RichText)
-        self.owner_text.setWordWrap(True)
-        self.owner_card.add(self.owner_text)
-        self.conf_bar = AttrBar("Owner confidence in you", 50)
-        self.owner_card.add(self.conf_bar)
-        ol.addWidget(self.owner_card)
-        hist_card = Card("Your Record as General Manager")
+        ol.setSpacing(GAP)
+        box, lay = panel("Owner")
+        self.owner_box = QVBoxLayout()
+        self.owner_box.setSpacing(4)
+        lay.addLayout(self.owner_box)
+        self.conf_bar = AttrBar("Confidence in you", 50)
+        lay.addWidget(self.conf_bar)
+        lay.addStretch(1)
+        ol.addWidget(box, 2)
+        box, lay = panel("Your record as general manager")
         self.gm_table = DataTable(["Year", "Team", "Record", "Goal", "Met", "Confidence"],
                                   stretch=3, sortable=False)
-        hist_card.add(self.gm_table)
-        ol.addWidget(hist_card, 1)
+        lay.addWidget(self.gm_table, 1)
+        ol.addWidget(box, 3)
         self.tabs.addTab(ow, "Owner")
 
     # ── Refresh ─────────────────────────────────────────────────────────────
@@ -515,37 +582,46 @@ class StaffScreen(Screen):
         staff_mod.ensure_league(self.lg)
         team = self.user
         c = team.coach
-        clear_layout(self.coach_box)
-        self.coach_box.addWidget(h_label(f"{c.name}", "h2"))
-        meta = QLabel(f"Age {c.age} · {c.record_str} career ({c.win_pct:.3f}) · {c.titles} titles · "
-                      f"Reputation {c.reputation}"
-                      + (f"<br>Coaching tree: learned under {c.mentor} ({c.tree_origin})" if c.mentor else ""))
-        meta.setTextFormat(Qt.TextFormat.RichText)
-        meta.setWordWrap(True)
-        meta.setObjectName("sub")
-        self.coach_box.addWidget(meta)
-        self.coach_box.addWidget(QLabel(f"<b>{c.off_scheme}</b> offense · <b>{c.def_scheme}</b> defense"))
-        for r in COACH_RATINGS:
-            self.coach_box.addWidget(AttrBar(COACH_RATING_LABELS[r], c.ratings[r] * 5,
-                                             tip=f"{c.ratings[r]}/20"))
+        while self.coach_box.count() > 1:          # keep the panel's title
+            _drop(self.coach_box, 1)
+        self._coach_card(self.coach_box, c)
         rows, keys = [], []
         for pc in sorted(self.lg.coach_pool, key=lambda x: -x.overall):
-            rows.append([pc.name, pc.age, cell(f"{pc.overall:.1f}", pc.overall, bold=True),
+            rows.append([cell(pc.name, icon=face_icon(pc, team, coach=True)), pc.age, cell(f"{pc.overall:.1f}", pc.overall, bold=True),
                          pc.ratings["offense"], pc.ratings["defense"], pc.ratings["development"],
                          pc.record_str, f"{pc.off_scheme} / {pc.def_scheme}"])
             keys.append(id(pc))
         self.pool.set_rows(rows, keys)
-        self.club_text.setText(
-            f"Training facilities: <b>{team.facilities}/20</b> — speeds up player development.<br>"
-            f"Scouting department: <b>{team.scouting}/20</b> — how much every scout learns each week.<br>"
-            f"Fan support: <b>{team.fan_support}/100</b> — makes free agents more willing to sign.<br>"
-            f"Play-calling: offense <b>{staff_mod.off_calling(team):.1f}</b>, defense "
-            f"<b>{staff_mod.def_calling(team):.1f}</b> (head coach and coordinators combined).")
+        if self.pool.selected_key() is None and keys:
+            self.pool.selectRow(0)
+        self._compare()
+        while self.club_box.count() > 1:
+            _drop(self.club_box, 1)
+        for name, value, shown, why in (
+                ("Training", team.facilities * 5, f"{team.facilities}/20", "Speeds up player development."),
+                ("Scouting department", team.scouting * 5, f"{team.scouting}/20",
+                 "How much every scout learns each week."),
+                ("Fan support", team.fan_support, f"{team.fan_support}/100",
+                 "Makes free agents more willing to sign."),
+                ("Offensive play-calling", staff_mod.off_calling(team) * 5, f"{staff_mod.off_calling(team):.1f}/20",
+                 "Head coach and coordinator combined."),
+                ("Defensive play-calling", staff_mod.def_calling(team) * 5, f"{staff_mod.def_calling(team):.1f}/20",
+                 "Head coach and coordinator combined.")):
+            row = QHBoxLayout()
+            row.addWidget(label(name, "strong"))
+            row.addStretch(1)
+            row.addWidget(label(shown, "strong", attr_color(value)))
+            self.club_box.addLayout(row)
+            self.club_box.addWidget(_bar(value / 100, attr_color(value)))
+            note = label(why, "muted")
+            note.setWordWrap(True)
+            self.club_box.addWidget(note)
+        self.club_box.addStretch(1)
         # Staff
         rows, keys = [], []
         for role, (title, poss, _) in staff_mod.STAFF_ROLES.items():
             m = team.staff[role]
-            rows.append([cell(title, bold=role in ("OC", "DC")), m.name, m.age,
+            rows.append([cell(title, bold=role in ("OC", "DC")), cell(m.name, icon=face_icon(m, team, coach=True)), m.age,
                          cell(f"{m.overall:.1f}", m.overall, bold=True), m.r("teaching"),
                          m.r("tactics"), m.r("motivation"), m.seasons])
             keys.append(role)
@@ -554,7 +630,7 @@ class StaffScreen(Screen):
         # Scouts
         rows, keys = [], []
         for s in team.scouts:
-            rows.append([s.name, s.age, s.region, s.ability, s.potential])
+            rows.append([cell(s.name, icon=face_icon(s, team, coach=True)), s.age, s.region, s.ability, s.potential])
             keys.append(id(s))
         self.scout_table.set_rows(rows, keys)
         covered = sorted({s.region for s in team.scouts})
@@ -564,7 +640,7 @@ class StaffScreen(Screen):
                                    f"known from film." if missing else "Every region is covered."))
         rows, keys = [], []
         for s in sorted(self.lg.scout_pool, key=lambda x: -x.overall):
-            rows.append([s.name, s.age, s.region, s.ability, s.potential])
+            rows.append([cell(s.name, icon=face_icon(s, team, coach=True)), s.age, s.region, s.ability, s.potential])
             keys.append(id(s))
         self.scout_pool.set_rows(rows, keys)
         # Owner
@@ -576,13 +652,30 @@ class StaffScreen(Screen):
         import front_office as fo
         fo.owner_traits(o)
         otype = fo.owner_type(o)
-        self.owner_text.setText(
-            f"<b>{o.name}</b> · {patience} · ambition {o.ambition}/20 · spending {o.spending}/20 · "
-            f"meddling {o.meddling}/20<br>"
-            f"<b>{otype}</b>: {fo.OWNER_TYPES[otype]}<br>"
-            f"Goal for {exp.get('year', self.lg.year)}: <b>{exp.get('label', '—')}</b>"
-            f" (around {exp.get('wins', '?')} wins)<br>"
-            f"Your reputation around the league: <b>{g['reputation']}</b>/100")
+        clear_layout(self.owner_box)
+        head = QHBoxLayout()
+        head.setSpacing(12)
+        head.addWidget(Face(o, team, 64, coach=True))
+        words = QVBoxLayout()
+        words.setSpacing(0)
+        words.addWidget(label(o.name, "h2"))
+        words.addWidget(label(f"{otype} · {patience}", "sub"))
+        head.addLayout(words, 1)
+        self.owner_box.addLayout(head)
+        kind = label(fo.OWNER_TYPES[otype], "sub")
+        kind.setWordWrap(True)
+        self.owner_box.addWidget(kind)
+        for name, value in (("Ambition", o.ambition), ("Spending", o.spending), ("Meddling", o.meddling)):
+            self.owner_box.addWidget(AttrBar(name, value * 5, tip=f"{value}/20"))
+        self.owner_box.addWidget(divider())
+        for name, value in ((f"Goal for {exp.get('year', self.lg.year)}", exp.get("label", "—")),
+                            ("That is around", f"{exp.get('wins', '?')} wins"),
+                            ("Your reputation in the league", f"{g['reputation']}/100")):
+            row = QHBoxLayout()
+            row.addWidget(label(name, "sub"))
+            row.addStretch(1)
+            row.addWidget(label(str(value), "strong"))
+            self.owner_box.addLayout(row)
         self.conf_bar.value = int(g["confidence"])
         self.conf_bar.update()
         self.gm_table.set_rows([[h["year"], h["team"], h["record"], h["expectation"],
@@ -590,12 +683,48 @@ class StaffScreen(Screen):
                                       color=T("good") if h["met"] else T("bad")), h["confidence"]]
                                 for h in reversed(g["history"])])
 
+    def _coach_card(self, lay, c, rival=None):
+        """A coach's face, record and ratings. With a rival, each rating shows how far he is ahead."""
+        head = QHBoxLayout()
+        head.setSpacing(12)
+        head.addWidget(Face(c, self.user, 64, coach=True))
+        words = QVBoxLayout()
+        words.setSpacing(0)
+        words.addWidget(ShortLabel(c.name, "h2"))
+        words.addWidget(ShortLabel(f"Age {c.age} · {c.record_str} career · {c.titles} titles", "sub"))
+        words.addWidget(ShortLabel(f"{c.off_scheme} / {c.def_scheme}", "sub"))
+        head.addLayout(words, 1)
+        lay.addLayout(head)
+        for r in COACH_RATINGS:
+            row = QHBoxLayout()
+            row.addWidget(AttrBar(COACH_SHORT.get(r, COACH_RATING_LABELS[r]), c.ratings[r] * 5, tip=f"{c.ratings[r]}/20"), 1)
+            if rival is not None:
+                gap = (c.ratings[r] - rival.ratings[r]) * 5
+                mark = label(f"{gap:+d}" if gap else "=", "strong",
+                             T("good") if gap > 0 else T("bad") if gap < 0 else T("muted"), ALIGN_RIGHT)
+                mark.setFixedWidth(34)
+                row.addWidget(mark)
+            lay.addLayout(row)
+        note = f"Reputation {c.reputation}."
+        if c.mentor:
+            note += f" Learned under {c.mentor} ({c.tree_origin})."
+        lay.addWidget(ShortLabel(note, "muted"))
+
+    def _compare(self):
+        clear_layout(self.pick_box)
+        key = self.pool.selected_key()
+        pick = next((c for c in self.lg.coach_pool if id(c) == key), None)
+        if pick is None:
+            self.pick_box.addWidget(label("Click a coach to compare him.", "muted"))
+            return
+        self._coach_card(self.pick_box, pick, rival=self.user.coach)
+
     def _staff_selected(self):
         role = self.staff_table.selected_key()
         pool = [m for m in self.lg.staff_pool if role is None or m.role == role]
         rows, keys = [], []
         for m in sorted(pool, key=lambda x: -x.overall):
-            rows.append([m.name, m.title, m.age, cell(f"{m.overall:.1f}", m.overall, bold=True),
+            rows.append([cell(m.name, icon=face_icon(m, self.user, coach=True)), m.title, m.age, cell(f"{m.overall:.1f}", m.overall, bold=True),
                          m.r("teaching"), m.r("tactics"), m.r("motivation")])
             keys.append(id(m))
         self.avail_table.set_rows(rows, keys)
@@ -663,6 +792,23 @@ class StaffScreen(Screen):
 
 # ── Finances ──────────────────────────────────────────────────────────────────
 
+SPENDING_GROUPS = [("QB", "Quarterback"), ("RB", "Running backs"), ("WR", "Wide receivers"), ("TE", "Tight ends"),
+                   ("OL", "Offensive line"), ("DL", "Defensive line"), ("LB", "Linebackers"),
+                   ("DB", "Secondary"), ("ST", "Kickers")]
+
+
+def _bar(share, color, height=5):
+    """A thin bar filled to `share` (0 to 1)."""
+    bar = QProgressBar()
+    bar.setRange(0, 1000)
+    bar.setValue(round(1000 * min(1.0, max(0.0, share))))
+    bar.setTextVisible(False)
+    bar.setFixedHeight(height)
+    bar.setStyleSheet(f"QProgressBar {{ background: {T('bg2')}; border: none; border-radius: 2px; }} "
+                      f"QProgressBar::chunk {{ background: {color}; border-radius: 2px; }}")
+    return bar
+
+
 class FinancesScreen(Screen):
 
     def __init__(self, main):
@@ -683,8 +829,21 @@ class FinancesScreen(Screen):
         self.outer.addWidget(chips)
         self.table = DataTable(["Name", "Pos", "Age", "OVR", "Salary", "Yrs", "Market Value",
                                 "Value / Cost", "Morale", "Status"], stretch=0)
+        self.table.optional = (("Morale",), ("Age",), ("Market Value",))
         self.table.on_activate = self.main.open_player
-        self.outer.addWidget(self.table, 1)
+        body = QHBoxLayout()
+        body.setSpacing(GAP)
+        body.addWidget(self.table, 1)
+        spend_box, lay = panel("Spending by position", "share of the cap")
+        spend_box.setFixedWidth(300)
+        inner = QWidget()
+        inner.setObjectName("feed")
+        self.spending = QVBoxLayout(inner)
+        self.spending.setContentsMargins(0, 0, 6, 0)
+        self.spending.setSpacing(5)
+        lay.addWidget(scrolled(inner), 1)
+        body.addWidget(spend_box)
+        self.outer.addLayout(body, 1)
         row = QHBoxLayout()
         self.note = QLabel("")
         self.note.setObjectName("sub")
@@ -745,8 +904,8 @@ class FinancesScreen(Screen):
             mv = market_value(p, cap)
             ratio = mv / max(1, p.salary)
             status = "HOLDOUT" if p.holdout else "EXPIRING" if expiring else ("Rookie" if p.on_rookie_deal else "")
-            rows.append([p.name, cell(p.position, POSITIONS.index(p.position)), p.age, ovr_cell(p.ovr),
-                         cell(money(p.salary), p.salary), p.contract_years,
+            rows.append([cell(p.name, icon=face_icon(p, team)), cell(p.position, POSITIONS.index(p.position)),
+                         p.age, ovr_cell(p.ovr), cell(money(p.salary), p.salary), p.contract_years,
                          cell(money(mv), mv),
                          cell(f"{ratio:.2f}x", ratio, color=T("good") if ratio >= 1.2 else
                               T("bad") if ratio < 0.8 else None),
@@ -754,6 +913,7 @@ class FinancesScreen(Screen):
                          cell(status, color=T("bad") if p.holdout else T("warn") if expiring else None)])
             keys.append(p.id)
         self.table.set_rows(rows, keys)
+        self._spending()
         n_exp = sum(1 for p in team.roster if p.id in lg.expiring)
         if lg.phase in ("season_end", "resign"):
             self.note.setText(f"{n_exp} expiring contracts. Re-sign players before continuing past "
@@ -762,6 +922,33 @@ class FinancesScreen(Screen):
             self.note.setText("Players with one year left can be extended. Value / Cost compares "
                               "market value to salary — above 1.0x is a bargain.")
         self.set_subtitle(f"{len(team.roster)} contracts")
+
+    def _spending(self):
+        """Your money by position group against what the average club spends there."""
+        clear_layout(self.spending)
+        lg = self.lg
+        group_of = {pos: g for g, poss in FILTER_POSITIONS.items() for pos in poss}
+        mine, league = {}, {}
+        for t in lg.teams.values():
+            for p in t.roster:
+                g = group_of.get(p.position, "ST")
+                league[g] = league.get(g, 0) + p.salary
+                if t is self.user:
+                    mine[g] = mine.get(g, 0) + p.salary
+        cap = lg.salary_cap
+        top = max([v / cap for v in mine.values()] + [v / cap / len(lg.teams) for v in league.values()] + [0.01])
+        for g, title in SPENDING_GROUPS:
+            me, avg = mine.get(g, 0) / cap, league.get(g, 0) / cap / len(lg.teams)
+            row = QHBoxLayout()
+            row.addWidget(label(title, "strong"))
+            row.addStretch(1)
+            row.addWidget(label(money(mine.get(g, 0)), "strong"))
+            row.addWidget(label(f"{me * 100:.0f}%", "muted"))
+            self.spending.addLayout(row)
+            self.spending.addWidget(_bar(me / top, accent()))
+            self.spending.addWidget(_bar(avg / top, T("muted")))
+            self.spending.addWidget(label(f"Average club {avg * 100:.0f}%", "muted"))
+        self.spending.addStretch(1)
 
     def _selected(self):
         pid = self.table.selected_key()
@@ -877,7 +1064,7 @@ class CapPlannerScreen(Screen):
         prows, keys = [], []
         for r in pl["players"]:
             p = r["player"]
-            line = [cell(p.name + ("  (preview)" if r["preview"] else ""),
+            line = [cell(p.name + ("  (preview)" if r["preview"] else ""), icon=face_icon(p, team),
                          color=accent() if r["preview"] else None),
                     cell(p.position, POSITIONS.index(p.position)), p.age, ovr_cell(p.ovr)]
             for k, h in enumerate(r["hits"]):

@@ -76,6 +76,9 @@ def main():
     app.setStyle("Fusion")
     app.setWindowIcon(ui_art.game_icon())
     apply_palette(app)
+    if "--check" in sys.argv:                     # an automatic test of this copy of the game: see app_check.py
+        import app_check
+        return app_check.run(app, sys.argv[-1] if sys.argv[-1] != "--check" else os.path.join(HOME, "check"))
     sys.excepthook = _excepthook
     app.setQuitOnLastWindowClosed(False)          # the menu closes before the game window opens
     lg, screen = choose_league()

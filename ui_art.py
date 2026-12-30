@@ -227,7 +227,11 @@ def face(person, colors, size, ratio=1.0, coach=False):
     def make():
         path = own("coaches" if coach else "players", *names)
         return (path and _own_pixmap(path, size, ratio, True)) or _portrait(person, colors, size, ratio, coach)
-    return _cached(("face", faces.seed_of(person), names[0], colors, person.age, size, ratio, T("bg2")), make)
+    return _cached(("face", faces.seed_of(person), names[0], colors, _age(person), size, ratio, T("bg2")), make)
+
+
+def _age(person):
+    return getattr(person, "age", 62)         # owners have no age
 
 
 def _portrait(person, colors, size, ratio, coach):
@@ -243,7 +247,7 @@ def _portrait(person, colors, size, ratio, coach):
     g.setColorAt(1, QColor(T("bg2")))
     q.fillRect(box, QBrush(g))
     if QSvgRenderer is not None:
-        text = faces.svg(faces.seed_of(person), colors, person.age, faces.bulk_of(person), coach)
+        text = faces.svg(faces.seed_of(person), colors, _age(person), faces.bulk_of(person), coach)
         QSvgRenderer(QByteArray(text.encode("utf-8"))).render(q, box)
     else:
         q.setPen(Qt.PenStyle.NoPen)
@@ -255,11 +259,11 @@ def _portrait(person, colors, size, ratio, coach):
     return pm
 
 
-def face_icon(person, team=None, size=20):
+def face_icon(person, team=None, size=20, coach=False):
     """A person's picture for a table row."""
     colors = team.colors if team else None
-    return _cached(("faceicon", faces.seed_of(person), person.name, person.age, tuple(colors or ()), size, T("bg2")),
-                   lambda: QIcon(face(person, colors, size, 2.0)))
+    return _cached(("faceicon", faces.seed_of(person), person.name, _age(person), tuple(colors or ()), size, coach,
+                    T("bg2")), lambda: QIcon(face(person, colors, size, 2.0, coach)))
 
 
 class Face(QLabel):

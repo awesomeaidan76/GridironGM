@@ -4,7 +4,7 @@ injuries, team leaders and news, on one page.
 """
 from PyQt6.QtCore import QRectF, Qt
 from PyQt6.QtGui import QBrush, QColor, QPainter
-from PyQt6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton, QScrollArea, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QPushButton, QScrollArea, QVBoxLayout, QWidget
 
 import free_agency as fa
 import inbox
@@ -14,13 +14,11 @@ from settings import settings
 from stats import fantasy_like_value, summary_line, total_tackles
 from ui_art import Face, badge_icon
 from ui_menu import ShortLabel, headline_rows, label, panel
-from ui_screens_club import PRIORITY_COLORS, Screen, run_inbox_action
+from ui_screens_club import Screen, decision_card
 from ui_shell import next_game
 from ui_theme import T, accent, ovr_color, result_color
 from ui_widgets import ALIGN_CENTER, ALIGN_RIGHT, DataTable, TeamBadge, cell, clear_layout, money
 
-KIND_NAMES = {"offer": "Trade offer", "holdout": "Holdout", "expiring": "Contract", "extension": "Contract",
-              "ir": "Injury", "depth": "Depth chart", "roster": "Roster", "cap": "Salary cap", "draft": "Draft"}
 TEAM_STATS = [("total_yds", "Total yards"), (("total_yds", "plays"), "Yards per play"),
               (("third_conv", "third_att"), "3rd down"), ("first_downs", "First downs"),
               ("pass_yds", "Passing yards"), ("rush_yds", "Rushing yards"), ("turnovers", "Turnovers"),
@@ -398,30 +396,7 @@ class HomeScreen(Screen):
         items = inbox.action_items(self.lg)
         box, lay = panel("Needs a decision", f"Inbox ({len(items)}) ›" if items else "", lambda: self.main.goto("inbox"))
         for it in items[:3 if self.roomy else 2]:
-            card = QFrame()
-            card.setObjectName("decision")
-            color = T(PRIORITY_COLORS[it["priority"]])
-            card.setStyleSheet(f"QFrame#decision {{ background: {T('bg2')}; border: none; border-radius: 3px; "
-                               f"border-left: 3px solid {color}; }}")
-            col = QVBoxLayout(card)
-            col.setContentsMargins(10, 6, 8, 7)
-            col.setSpacing(1)
-            col.addWidget(label(KIND_NAMES.get(it["kind"], "To do"), "kind", color))
-            title = label(it["title"], "strong")
-            title.setWordWrap(True)
-            col.addWidget(title)
-            col.addWidget(ShortLabel(it["detail"], "muted"))
-            row = QHBoxLayout()
-            row.setContentsMargins(0, 4, 0, 0)
-            row.setSpacing(5)
-            for action, name in it["actions"]:
-                b = QPushButton(name)
-                b.setObjectName("chipbtn")
-                b.clicked.connect(lambda _c=False, a=action, i=it: run_inbox_action(self.main, i, a))
-                row.addWidget(b)
-            row.addStretch(1)
-            col.addLayout(row)
-            lay.addWidget(card)
+            lay.addWidget(decision_card(self.main, it))
         if not items:
             lay.addWidget(label("Nothing is waiting on you.", "muted"))
         return box

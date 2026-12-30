@@ -13,6 +13,9 @@ stay UI-free (see `docs/ARCHITECTURE.md`).
   before and after pictures for every interface change, and look at them.
 - Look checks (contrast in both themes, bundled fonts and icons, settings upgrade): `python -m pytest tests/test_theme.py`.
   Colors and spacing come from `ui_theme.py` only.
+- Windows app: `python tools/build_app.py` on Windows (or `Build App.bat`, or GitHub > Actions > Windows app). Does this
+  copy work (new league, every screen, save and load, ms per screen): `python main.py --check FOLDER`. Player files are
+  found through `app_paths.HOME`, never `__file__`.
 - Main menu summaries of saves (every phase, old and damaged files, no effect on the league):
   `python -m pytest tests/test_menu_summary.py` (~10 s). Icons are drawn by `python tools/make_icons.py`.
 - Drawn faces (same person, same face; no effect on the sim's random numbers): `python -m pytest tests/test_faces.py`.

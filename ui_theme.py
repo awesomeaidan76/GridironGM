@@ -52,9 +52,9 @@ ATTR_BANDS_LIGHT = [(90, "#0369a1"), (75, "#047857"), (60, "#4d7c0f"), (45, "#b4
 # Blue to orange instead of green to red, for players who can't tell green from red. The steps also
 # differ in brightness, so they can be told apart without any color.
 SAFE = {"dark": {"good": "#74bdf5", "warn": "#ecd77a", "bad": "#ee9152", "gold": "#ecd77a"},
-        "light": {"good": "#0b5fa5", "warn": "#765900", "bad": "#a84300", "gold": "#765900"}}
+        "light": {"good": "#0b5fa5", "warn": "#765900", "bad": "#8a2f00", "gold": "#765900"}}
 SAFE_BANDS = {"dark": [(90, "#5cb3f5"), (75, "#8fcdf7"), (60, "#d3dde8"), (45, "#ecd77a"), (0, "#ee9152")],
-              "light": [(90, "#0a4f94"), (75, "#1f6fb8"), (60, "#56657a"), (45, "#806000"), (0, "#a84300")]}
+              "light": [(90, "#0a4f94"), (75, "#1f6fb8"), (60, "#56657a"), (45, "#806000"), (0, "#8a2f00")]}
 SAFE_PALETTES = {"dark": {**DARK, **SAFE["dark"]}, "light": {**LIGHT, **SAFE["light"]}}
 # Current Ability (1-200) bands
 CA_BANDS = [(180, 90), (140, 75), (100, 60), (70, 45), (0, 0)]

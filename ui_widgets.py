@@ -502,6 +502,11 @@ class DataTable(QTableWidget):
     # Groups of column headers that may be left out when space is short, first to go first
     optional = ()
 
+    def keep_names(self, width):
+        """Leave out `optional` columns before the names get narrower than this."""
+        self._name_floor = width
+        self._fit_names()
+
     def _hide_optional(self, hh):
         width = {i: max(self.sizeHintForColumn(i), hh.sectionSizeHint(i))
                  for i in range(self.columnCount()) if i != self._stretch}
