@@ -18,6 +18,7 @@ there, so porting is a matter of translating it, not inventing it.
 ├──────────────────────────────────────────────────────────────┤
 │ Game flow (no UI code at all)                                │
 │   season.py   — the Continue button: weeks, playoffs, phases │
+│   vacation.py — the staff runs the user's club during a sim  │
 │   inbox.py    — decisions waiting on the user (to-do list)   │
 │   save_manager.py — save / load / JSON export                │
 │   menu_summary.py — what the main menu shows about a save    │
@@ -564,6 +565,25 @@ saves. Random numbers for clashes and in-season firings are seeded by season and
 - UI: `ui_coaching.standing` (club Head Coach tab, Staff > Head Coach), Coach Seat / Buy-in / Coach & GM columns on
   Teams > Front Offices, news under "Coaching" and "Front Office". Check with `tools/coach_probe.py [seasons] [seed]`
   and `tests/test_coaching.py`.
+
+## 2i. Vacation mode: `vacation.py`
+
+Every multi-week sim asks whether the user's staff runs his club while he is away and what happens to trade offers.
+
+- `begin(lg, staff, trades)` saves the user's depth chart, inactive plan and starters in `lg.vacation` and sets
+  `Team.vacation`. `Team.staff_run` (a CPU club, or `vacation`) and `front_office.staff_runs(lg, team)` are the two
+  switches: while on, the club takes the CPU path in `Team.depth_score`, `weekly_depth`, `injury_cover`,
+  `free_agency.in_season_moves`, the roster limit in `season._post_week` and the in-game quarterback pull. The user's own
+  starters are the first incumbents, and his locked players keep their places (`Team.vac_places`).
+- Still the user's: contracts, holdouts, plans, training, tactics, game plan, rotation and injury policy. The staff never
+  proposes trades or shuts down veterans.
+- `after_step(lg)` runs after each step (from `season.sim_stop_reason`, or directly in season sims): results, then new
+  offers, which stop the sim, are declined, or go to `judge_offer` (value back at least 1.05 of value out, 1.10 for a
+  starter, never the starting quarterback). Offers he had already seen are left alone.
+- `end(lg)` returns the summary and hands the club back. The staff's order is kept in slots the user had ordered himself
+  or where its starters differ from the automatic chart; `restore_chart` goes back to his own.
+- Without the staff a sim plays exactly as it did before. Check with `tools/vacation_probe.py [seeds] [first seed]` and
+  `tests/test_vacation.py`.
 
 ## 3. A game: `engine.GameSim`
 

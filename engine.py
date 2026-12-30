@@ -1136,12 +1136,14 @@ class GameSim:
 
     def _pull_check(self, side):
         """A CPU staff decides at the end of a drive whether to bench a struggling quarterback."""
-        if side.team.tactics is not None or side.pulled or self.playoff and self.quarter < 4:
+        if not side.team.staff_run or side.pulled or self.playoff and self.quarter < 4:
             return
         qbs = side.lu["QB"]
         if len(qbs) < 2 or self._garbage(side):
             return
         qb, backup = qbs[0], qbs[1]
+        if side.team.vacation and qb.id in (side.team.depth_locks or {}).get("QB", ()):
+            return                          # the user locked him in before he went away
         if backup.position != "QB":
             return
         line = self.res.player_stats.get(qb.id)

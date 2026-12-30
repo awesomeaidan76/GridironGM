@@ -326,7 +326,7 @@ def in_season_moves(lg):
     auto_user = settings["auto_roster_moves"]
     gone = fo.eliminated(lg)
     for team in lg.teams.values():
-        user = team.abbr == lg.user_abbr
+        user = team.abbr == lg.user_abbr and not team.vacation     # away: his staff acts as a CPU staff
         if user and not auto_user:
             continue
         ir_moves(lg, team, allow_cuts=not user, gone=gone)

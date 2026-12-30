@@ -149,6 +149,9 @@ class League:
         self.history = []          # season summary dicts
         self.news = []             # [(year, week_label, category, text, team)]
         self.transactions = []     # [(year, week_label, text)]
+        self.vacation = None       # while the user's staff runs his club during a sim (vacation.py)
+        self.vacation_prefs = None  # his last choices for that: {"staff": bool, "trades": "stop"/"reject"/"accept"}
+        self.vacation_last = None  # what happened while he was last away, and his own depth chart from then
         self.coach_pool = []
         self.preseason_order = None   # strength order before the season: owners' expectations (coaching.py)
 

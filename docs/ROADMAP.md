@@ -118,6 +118,8 @@ The owner set the order of this work in October 2026.
 - 💡 Injury recovery shown as a range, and load-management choices (Madden 26's Wear & Tear).
 - ✅ **Coach and executive dynamics**: job security, in-season firings with interim coaches, players' buy-in, coach-GM
   working relationships and power struggles, your coach's trust in you, coaches who learn and age (`coaching.py`).
+- ✅ **Vacation mode**: your staff runs the club during a multi-week sim, handles trade offers the way you choose and
+  tells you what changed (`vacation.py`).
 - 💡 Emergent storylines: rivalries from close games and playoff rematches, revenge games, coaching
   trees, a weekly recap show.
 - 💡 Roles beyond GM: play as head coach or coordinator; apply for jobs; coordinators leaving for

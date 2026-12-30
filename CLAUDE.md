@@ -33,6 +33,9 @@ stay UI-free (see `docs/ARCHITECTURE.md`).
 - Coaches and executives (job security, in-season firings and interim coaches, buy-in, coach-GM working relationships,
   power struggles, coach growth, against NFL coaching changes): `python tools/coach_probe.py [seasons] [seed]`
   (~22 s a season); tests `python -m pytest tests/test_coaching.py`.
+- Vacation mode (the staff runs the user's club during multi-week sims: injuries, roster, trade offers, against the
+  average CPU club): `python tools/vacation_probe.py [seeds] [first seed]` (~1 min for 4 seeds on 4 cores); tests
+  `python -m pytest tests/test_vacation.py`.
 - Search ranking (players, clubs, screens, glossary): `python -m pytest tests/test_search.py`.
 - Glossary coverage (every table header, setting and slider reading explained): `python -m pytest tests/test_glossary.py`.
 - Sim calibration vs NFL averages: `python tools/calibrate.py [games] [seed]`.
