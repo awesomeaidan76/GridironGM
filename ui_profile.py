@@ -12,6 +12,7 @@ from PyQt6.QtWidgets import (QCheckBox, QComboBox, QDialog, QGridLayout, QHBoxLa
 import development as dev
 import free_agency as fa
 import front_office as fo
+import grades
 import injuries as inj_mod
 import position_fit as fit
 import scheme_ovr
@@ -21,22 +22,24 @@ from coach import COACH_RATING_LABELS, COACH_RATINGS
 from contracts import asking_salary, market_value
 from glossary import RATING_DESC, column_tip, group_label
 from ratings import (ATTRIBUTES, ATTRIBUTE_GROUPS, HIDDEN_TRAITS, POSITION_DISPLAY_GROUPS, POSITION_NAMES,
-                     POSITIONS, ovr_tier)
+                     POSITION_WEIGHTS, POSITIONS, ovr_tier)
 from settings import settings
-from stats import merge, summary_line
+from stats import merge, passer_rating, punt_avg, summary_line, total_tackles
 from ui_dialogs import CompareDialog, OfferDialog, PositionChangeDialog
-from ui_menu import ShortLabel
+from ui_art import Face, badge_icon
+from ui_menu import ShortLabel, label as text_label, panel
 from ui_shell import Band
-from ui_theme import GAP, PAGE, ROW, T, accent, morale_color, ovr_color, team_color
-from ui_widgets import (SPEED_COLORS, AttrBar, Card, Chip, DataTable, LineChart, PotentialBar, StatTile, TeamBadge,
-                        cell, clear_layout, confirm, fit_cell, h_label, money, ovr_cell, personality, pot_cell,
-                        pot_text, speed_cell, speed_word, trait_word, trend_cell)
+from ui_theme import GAP, PAGE, T, accent, morale_color, ovr_color, team_color
+from ui_widgets import (SPEED_COLORS, AttrBar, Card, Chip, DataTable, LineChart, PotentialBar, RadarChart, StatTile,
+                        TeamBadge, cell, clear_layout, confirm, fit_cell, h_label, money, ovr_cell, personality,
+                        pot_cell, pot_text, speed_cell, speed_word, trait_word, trend_cell)
 
 
 class DetailPage(QWidget):
     """A page about one player or club: a band with tabs, then the tab that is open. `key` says which one."""
 
     TABS = []           # [(method name, title)]
+    EDGE_TO_EDGE = ()   # tabs made of panels that fill the page
 
     def __init__(self, main):
         super().__init__()
@@ -51,13 +54,13 @@ class DetailPage(QWidget):
         self.band.tabs.set_tabs(self.TABS)
         lay.addWidget(self.band)
         self.root = QVBoxLayout()
-        self.root.setContentsMargins(*PAGE)
-        self.root.setSpacing(ROW)
+        self.root.setContentsMargins(0, 0, 0, 0)
+        self.root.setSpacing(0)
         lay.addLayout(self.root, 1)
-        self.above = QVBoxLayout()           # tiles that stay whichever tab is open
         self.body = QVBoxLayout()
         self.foot = QHBoxLayout()
-        self.root.addLayout(self.above)
+        self.foot.setSpacing(6)
+        self.foot.setContentsMargins(PAGE[0], 6, PAGE[2], 6)
         self.root.addLayout(self.body, 1)
         self.root.addLayout(self.foot)
         esc = QShortcut(QKeySequence("Escape"), self)
@@ -81,11 +84,11 @@ class DetailPage(QWidget):
         raise NotImplementedError
 
     def fill(self):
-        """Draw the band, tiles and buttons."""
+        """Draw the band and buttons."""
         raise NotImplementedError
 
     def refresh(self):
-        for lay in (self.band.top, self.above, self.body, self.foot):
+        for lay in (self.band.top, self.body, self.foot):
             clear_layout(lay)
         if self.find() is None:
             self.body.addWidget(h_label("No longer in the league.", "sub"))
@@ -98,14 +101,41 @@ class DetailPage(QWidget):
         self.tab = tab
         self.band.tabs.mark(tab)
         clear_layout(self.body)
+        self.body.setContentsMargins(*((0, 0, 0, 0) if tab in self.EDGE_TO_EDGE else PAGE))
         self.body.addWidget(getattr(self, tab)(), 1)
+
+
+# What a position is judged on, for the season tiles: (label, statistic or function)
+TILES = {
+    "QB": [("GP", "gp"), ("Yds", "pass_yds"), ("TD", "pass_td"), ("Int", "pass_int"), ("Rate", passer_rating)],
+    "RB": [("GP", "gp"), ("Att", "rush_att"), ("Yds", "rush_yds"), ("TD", "rush_td"), ("Rec", "rec")],
+    "WR": [("GP", "gp"), ("Tgt", "targets"), ("Rec", "rec"), ("Yds", "rec_yds"), ("TD", "rec_td")],
+    "OL": [("GP", "gp"), ("GS", "gs"), ("Off Snaps", "off_snaps"), ("Sacks Allowed", "sacks_allowed"),
+           ("Pancakes", "pancakes")],
+    "DL": [("GP", "gp"), ("Tkl", total_tackles), ("Sacks", "sacks"), ("TFL", "tfl"), ("QBH", "qb_hits")],
+    "DB": [("GP", "gp"), ("Tkl", total_tackles), ("Int", "def_int"), ("PD", "pd"), ("FF", "ff")],
+    "K": [("GP", "gp"), ("FGM", "fgm"), ("FGA", "fga"), ("Lng", "fg_long"), ("XPM", "xpm")],
+    "P": [("GP", "gp"), ("Punts", "punts"), ("Avg", punt_avg), ("In20", "punts_in20"), ("Lng", "punt_long")],
+}
+TILES.update({"FB": TILES["RB"], "TE": TILES["WR"], "OT": TILES["OL"], "IOL": TILES["OL"], "DT": TILES["DL"],
+              "EDGE": TILES["DL"], "LB": TILES["DL"], "CB": TILES["DB"], "S": TILES["DB"]})
+
+
+def season_tiles(position, st):
+    """[(label, text)]: the six numbers that sum up his season."""
+    out = []
+    for name, stat in TILES[position]:
+        v = st[stat] if isinstance(stat, str) else stat(st)
+        out.append((name, f"{v:.1f}" if isinstance(v, float) and v % 1 else f"{v:,.0f}"))
+    return out + [("Grade", f"{grades.grade_of(st):.1f}" if st["grade_n"] else "—")]
 
 
 # ── Player ────────────────────────────────────────────────────────────────────
 
 class PlayerPage(DetailPage):
-    TABS = [("_attributes_tab", "Attributes"), ("_stats_tab", "Career Stats"), ("_log_tab", "Game Log"),
+    TABS = [("_overview_tab", "Overview"), ("_attributes_tab", "Attributes"), ("_stats_tab", "Career Stats"), ("_log_tab", "Game Log"),
             ("_history_tab", "Development & History"), ("_positions_tab", "Positions")]
+    EDGE_TO_EDGE = ("_overview_tab",)
 
     def __init__(self, main):
         super().__init__(main)
@@ -121,7 +151,6 @@ class PlayerPage(DetailPage):
 
     def fill(self):
         self._band()
-        self._tiles()
         self._buttons()
 
     def _band(self):
@@ -130,8 +159,7 @@ class PlayerPage(DetailPage):
         scouting = user.scouting if user else 10
         band = self.band
         band.set_colors(team.colors if team else None)
-        if team:
-            band.top.addWidget(TeamBadge(team, 58))
+        band.top.addWidget(Face(p, team, 78))
         left = QVBoxLayout()
         left.setSpacing(1)
         left.addWidget(h_label(p.name, "bandname"))
@@ -222,36 +250,219 @@ class PlayerPage(DetailPage):
         right.addStretch(1)
         band.top.addLayout(right)
 
-    def _tiles(self):
+    # ── Overview ──────────────────────────────────────────────────────────────
+
+    def _overview_tab(self):
+        page = QWidget()
+        page.setObjectName("lines")
+        grid = QGridLayout(page)
+        grid.setContentsMargins(0, 0, 0, 0)
+        grid.setSpacing(1)
+        # Four groups of skills across the top (the shorter two share a column when there are four)
+        columns = self._skill_columns()
+        for c, groups in enumerate(columns):
+            grid.addWidget(self._skills(groups), 0, c)
+        grid.addWidget(self._ratings_history(), 1, 0, 1, 2)
+        grid.addWidget(self._this_season(), 1, 2)
+        grid.addWidget(self._career(), 2, 0, 1, 3)
+        side = QScrollArea()
+        side.setWidgetResizable(True)
+        side.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        side.setWidget(self._facts())
+        side.setFixedWidth(272)
+        grid.addWidget(side, 0, 3, 3, 1)
+        for c in range(3):
+            grid.setColumnStretch(c, 1)
+        grid.setRowStretch(2, 1)
+        page.setMinimumHeight(page.sizeHint().height())
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setWidget(page)
+        return scroll
+
+    def _skill_columns(self):
+        """The position's most important groups of skills in three columns of similar height."""
+        columns = [[g] for g in POSITION_DISPLAY_GROUPS[self.p.position][:3]]
+        for g in POSITION_DISPLAY_GROUPS[self.p.position][3:4]:
+            size = {i: sum(len(self._skill_rows(x)) for x in col) for i, col in enumerate(columns)}
+            columns[min(size, key=size.get)].append(g)
+        return columns
+
+    def _skill_rows(self, group):
+        """[(key, name)] shown on the overview: every skill, but only those a position leans on for Mental."""
+        rows = [(k, v[0]) for k, v in ATTRIBUTES.items() if v[2] == group]
+        if group == "Mental":
+            weights = POSITION_WEIGHTS[self.p.position]
+            rows = sorted(rows, key=lambda r: -weights.get(r[0], 0))[:3]
+        elif group not in ("Passing", "Physical", POSITION_DISPLAY_GROUPS[self.p.position][0]):
+            rows = sorted(rows, key=lambda r: -POSITION_WEIGHTS[self.p.position].get(r[0], 0))[:4]
+        return rows[:7]
+
+    def _skills(self, groups):
+        from glossary import ATTRIBUTE_DESC
+        box, lay = panel()
+        lay.setSpacing(0)
+        for i, group in enumerate(groups):
+            if i:
+                lay.addSpacing(6)
+            lay.addWidget(h_label(group, "h3"))
+            for key, name in self._skill_rows(group):
+                v = self.p.attrs[key]
+                lay.addWidget(AttrBar(name, v, tip=f"{name} {v} — {ATTRIBUTE_DESC.get(key, '')}"))
+        lay.addStretch(1)
+        return box
+
+    def _ratings_history(self):
+        p = self.p
+        box, lay = panel("Ratings history", "Development ›", lambda: self.open_tab("_history_tab"))
+        chart = LineChart(height=150)
+        past, ahead = self._rating_lines()
+        chart.set_series([("OVR", accent(), past)] + ahead)
+        lay.addWidget(chart, 1)
+        foot = QHBoxLayout()
+        foot.addWidget(ShortLabel(self._outlook_text(p).split("\n")[-1], "muted"), 1)
+        if ahead:
+            key = QLabel("  ".join(f"<span style='color:{col}'>●</span> {name}" for name, col, _ in ahead))
+            key.setObjectName("muted")
+            foot.addWidget(key)
+        lay.addLayout(foot)
+        return box
+
+    def _this_season(self):
         p, lg = self.p, self.lg
-        tiles = QHBoxLayout()
-        tiles.setSpacing(GAP)
-        t1 = StatTile("Morale", p.morale, "Happiness at the club")
-        t1.set(p.morale, color=morale_color(p.morale))
-        t1.setToolTip(column_tip("Morale"))
-        tiles.addWidget(t1)
-        t2 = StatTile("Reputation", p.reputation, "League-wide fame")
-        t2.setToolTip(column_tip("Rep"))
-        tiles.addWidget(t2)
+        live = p.season_stats["gp"] > 0
+        st, title = p.season_stats, f"{lg.year} season"
+        if not live and p.career:
+            year = max(p.career)
+            st, title = p.career[year]["stats"], f"{year} season"
+        box, lay = panel(title, "Game log ›", lambda: self.open_tab("_log_tab"))
+        grid = QGridLayout()
+        grid.setSpacing(GAP)
+        for i, (name, value) in enumerate(season_tiles(p.position, st)):
+            tile = StatTile(name, value)
+            tile.sub.hide()
+            tile.setToolTip(column_tip(name))
+            grid.addWidget(tile, i // 3, i % 3)
+        lay.addLayout(grid)
+        if p.game_log:
+            lay.addSpacing(2)
+            for _wk, opp, home, result, line in p.game_log[-3:][::-1]:
+                won = T("good") if result.startswith("W") else T("bad") if result.startswith("L") else T("text2")
+                row = QHBoxLayout()
+                row.setSpacing(6)
+                row.addWidget(text_label("▌", color=won))
+                row.addWidget(ShortLabel(f"{'vs' if home else 'at'} {opp}: {summary_line(line, p.position)}", "sub"), 1)
+                lay.addLayout(row)
+        lay.addStretch(1)
+        return box
+
+    def _career(self):
+        p, lg = self.p, self.lg
+        box, lay = panel("Career", "All stats ›", lambda: self.open_tab("_stats_tab"), margins=(0, 9, 0, 4))
+        lay.itemAt(0).layout().setContentsMargins(12, 0, 12, 0)
+        seasons = sorted(p.career.items(), reverse=True)
+        if lg.phase in ("regular", "playoffs") and p.season_stats["gp"]:
+            seasons.insert(0, (lg.year, {"team": p.team or "FA", "stats": p.season_stats}))
+        if not seasons:
+            note = h_label("No regular-season games played yet.", "muted")
+            note.setContentsMargins(12, 0, 0, 0)
+            lay.addWidget(note)
+            lay.addStretch(1)
+            return box
+        group = ui_stats.POSITION_GROUPS[p.position][0]
+        cols = ui_stats.columns(group)
+        table = DataTable(["Year", "Team", "GP", "GS"] + cols
+                          + ["Grade", "OVR"], stretch=1, sortable=False)
+        table.header_tips = {c: column_tip(c, group) for c in cols if column_tip(c, group)}
+        from ratings import ovr_from_ca
+        rows = []
+        for year, s in seasons:
+            t, st = lg.teams.get(s["team"]), s["stats"]
+            then = p.ca_history.get(year)
+            now = year == lg.year
+            ovr = (p.ovr if p.team == lg.user_abbr else self._seen_ovr()) if now else \
+                ovr_from_ca(then, p.position) if then else None
+            rows.append([year, cell(t.full_name if t else s["team"], icon=badge_icon(t) if t else None),
+                         st["gp"], st["gs"]] + ui_stats.values(group, st)
+                        + [f"{grades.grade_of(st):.1f}" if st["grade_n"] else "—", ovr_cell(ovr) if ovr else "—"])
+        table.set_rows(rows)
+        table.setMinimumHeight(min(len(rows), 4) * 28 + 32)
+        lay.addWidget(table, 1)
+        return box
+
+    def _facts(self):
+        """The column on the right: his shape, contract and standing at the club."""
+        p, lg = self.p, self.lg
+        box, lay = panel("Profile", margins=(12, 9, 12, 9))
+        lay.addWidget(RadarChart(self._spokes()))
+        rows = []
         if p.contract:
-            t3 = StatTile("Contract", money(p.salary), f"{p.contract_years} yr left"
-                          + (" · rookie deal" if p.on_rookie_deal else ""))
-            t3.setToolTip(f"{column_tip('Salary')} {column_tip('Yrs')}")
-        else:
-            t3 = StatTile("Asking", money(asking_salary(p, lg.salary_cap)),
-                          "Free agent" if not p.retired else "Retired")
-            t3.setToolTip(column_tip("Asking"))
-        tiles.addWidget(t3)
-        t4 = StatTile("Market Value", money(market_value(p, lg.salary_cap)), "Estimated per season")
-        t4.setToolTip(column_tip("Market Value"))
-        tiles.addWidget(t4)
+            rows += [("Salary", f"{money(p.salary)} · {p.contract_years} yr", column_tip("Salary")),
+                     ("Contract ends", str(lg.year + max(0, p.contract_years - 1)), "")]
+            if p.contract.get("guar_left"):
+                rows.append(("Guaranteed left", money(p.contract["guar_left"]), "Owed to him even if you release him."))
+        elif not p.retired:
+            rows.append(("Asking", money(asking_salary(p, lg.salary_cap)), column_tip("Asking")))
+        rows += [("Market value", money(market_value(p, lg.salary_cap)), column_tip("Market Value")),
+                 ("Morale", f"{p.morale}", column_tip("Morale")), ("Reputation", f"{p.reputation}", column_tip("Rep")),
+                 ("Durability", str(p.attrs["injury_resistance"]), "How well he resists injuries."),
+                 ("Condition", inj_mod.conditioning_label(inj_mod.conditioning(p)), "How fit he is to play now.")]
+        role, rv = p.best_role
+        rows.append(("Best role", f"{role} {rv}", dict(RATING_DESC)["Role ratings"]))
         best = sorted(((p.ovr_at(pos), pos) for pos in POSITIONS if pos not in ("K", "P")
                        or pos == p.position), reverse=True)[:3]
-        role, rv = p.best_role
-        t5 = StatTile("Best Role", f"{role} {rv}", "Also " + ", ".join(f"{pos} {v}" for v, pos in best[1:]))
-        t5.setToolTip(dict(RATING_DESC)["Role ratings"])
-        tiles.addWidget(t5)
-        self.above.addLayout(tiles)
+        rows.append(("Also plays", ", ".join(f"{pos} {v}" for v, pos in best if pos != p.position), ""))
+        if p.awards:
+            rows.append(("Honours", str(len(p.awards)), "\n".join(f"{y} {a}" for y, a in p.awards[-12:])))
+        colors = {"Morale": morale_color(p.morale)}
+        for name, value, tip in rows:
+            line = QHBoxLayout()
+            line.addWidget(text_label(name, "sub"))
+            line.addStretch(1)
+            line.addWidget(text_label(value, "strong", colors.get(name)))
+            w = QWidget()
+            line.setContentsMargins(0, 1, 0, 1)
+            w.setLayout(line)
+            w.setToolTip(tip)
+            lay.addWidget(w)
+        lay.addStretch(1)
+        return box
+
+    def _spokes(self):
+        """Up to six averages for the radar: his position's skills, then speed, power, durability and mind."""
+        a = self.p.attrs
+
+        def mean(keys):
+            return sum(a[k] for k in keys) / len(keys)
+        short = {"Ball Carrying": "Carrying", "Run Defense": "Run D", "Pass Rush": "Rush"}
+        groups = [g for g in POSITION_DISPLAY_GROUPS[self.p.position] if g not in ("Physical", "Mental")]
+        spokes = [(short.get(g, g), mean([k for k, v in ATTRIBUTES.items() if v[2] == g])) for g in groups[:2]]
+        spokes += [("Speed", mean(("speed", "acceleration", "agility"))), ("Power", a["strength"]),
+                   ("Durability", mean(("stamina", "injury_resistance"))),
+                   ("Mental", mean([k for k, _ in self._skill_rows("Mental")]))]
+        return spokes
+
+    def _seen_ovr(self):
+        user = self.user
+        return self.p.scouted_ovr(user.scouting if user else 10)
+
+    def _rating_lines(self):
+        """(rating by season so far, the staff's two projections for a player who can still grow)."""
+        from ratings import ovr_from_ca
+        p, lg = self.p, self.lg
+        past = sorted((float(y), float(ovr_from_ca(v, p.position))) for y, v in p.ca_history.items())
+        if not past or past[-1][0] != lg.year:
+            past.append((float(lg.year), float(ovr_from_ca(self._seen_ca(p), p.position))))
+        ahead = []
+        if p.years_to_peak() > 0 and settings["show_pa_number"] and not p.retired:
+            sc = self.user.scouting if self.user else 10
+            lo, hi = p.scouted_pa_range(sc)
+            rate = fo.seen_rate(self.user, p)
+            for name, pa, r, col in (("If it goes well", hi, max(1.25, rate * 1.25), T("good")),
+                                     ("If it doesn't", lo, rate * 0.6, T("warn"))):
+                ahead.append((name, col, [(float(lg.year + a - p.age), float(ovr_from_ca(v, p.position)))
+                                          for a, v in dev.projection_path(p, pa, r, self._seen_ca(p))]))
+        return past, ahead
 
     def _buttons(self):
         p, lg, row = self.p, self.lg, self.foot
@@ -466,21 +677,10 @@ class PlayerPage(DetailPage):
         lay.setContentsMargins(0, 0, 0, 0)
         left = Card("Ability over time")
         chart = LineChart(height=240)
-        from ratings import ovr_from_ca
-        pts = sorted((y, ovr_from_ca(v, p.position)) for y, v in p.ca_history.items())
-        if not pts or pts[-1][0] != self.lg.year:
-            pts.append((self.lg.year, ovr_from_ca(self._seen_ca(p), p.position)))
-        series = [("OVR", accent(), [(float(x), float(y)) for x, y in pts])]
+        past, ahead = self._rating_lines()
+        series = [("OVR", accent(), past)] + ahead
         left.body.addWidget(QLabel(self._outlook_text(p)))
-        if p.years_to_peak() > 0 and settings["show_pa_number"] and not p.retired:
-            # where your scouts and staff see him going: the two ends of the scouted range, year by year
-            sc = self.lg.user_team.scouting if self.lg.user_team else 10
-            lo, hi = p.scouted_pa_range(sc)
-            rate = fo.seen_rate(self.lg.user_team, p)
-            for name, pa, r, col in (("If it goes well", hi, max(1.25, rate * 1.25), T("good")),
-                                     ("If it doesn't", lo, rate * 0.6, T("warn"))):
-                series.append((name, col, [(float(self.lg.year + a - p.age), float(ovr_from_ca(v, p.position)))
-                                           for a, v in dev.projection_path(p, pa, r, self._seen_ca(p))]))
+        if ahead:                    # where your scouts and staff see him going
             key = QLabel(f"<span style='color:{accent()}'>● so far</span> &nbsp; "
                          f"<span style='color:{T('good')}'>● if it goes well</span> &nbsp; "
                          f"<span style='color:{T('warn')}'>● if it doesn't</span>")
@@ -818,13 +1018,19 @@ class TeamPage(DetailPage):
         cw = QWidget()
         cl = QVBoxLayout(cw)
         c = team.coach
-        cl.addWidget(h_label(f"{c.name}  ·  Age {c.age}", "h3"))
+        head = QHBoxLayout()
+        head.addWidget(Face(c, team, 64, coach=True))
+        words = QVBoxLayout()
+        words.setSpacing(2)
+        words.addWidget(h_label(f"{c.name}  ·  Age {c.age}", "h3"))
         meta = QLabel(f"Record {c.record_str} ({c.win_pct:.3f}) · {c.seasons} seasons · "
                       f"{c.titles} titles · Reputation {c.reputation}"
                       + (f" · Coaching tree: {c.mentor} ({c.tree_origin})" if c.mentor else ""))
         meta.setObjectName("sub")
         meta.setWordWrap(True)
-        cl.addWidget(meta)
+        words.addWidget(meta)
+        head.addLayout(words, 1)
+        cl.addLayout(head)
         for r in COACH_RATINGS:
             cl.addWidget(AttrBar(COACH_RATING_LABELS[r], c.ratings[r] * 5))
         cl.addStretch(1)

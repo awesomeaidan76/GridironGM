@@ -5,8 +5,8 @@ background simulation and autosave.
 import os
 import traceback
 
-from PyQt6.QtCore import Qt, QThread, pyqtSignal
-from PyQt6.QtGui import QColor, QFontDatabase, QKeySequence, QPalette, QShortcut
+from PyQt6.QtCore import Qt, QThread, QUrl, pyqtSignal
+from PyQt6.QtGui import QColor, QDesktopServices, QFontDatabase, QKeySequence, QPalette, QShortcut
 from PyQt6.QtWidgets import (QApplication, QDialog, QFrame, QHBoxLayout, QInputDialog, QLabel,
                              QMainWindow, QMenu, QMessageBox, QPushButton, QStackedWidget,
                              QToolButton, QVBoxLayout, QWidget)
@@ -15,12 +15,14 @@ import free_agency as fa
 import save_manager
 import search
 import season as season_mod
+import ui_art
 from settings import settings
 from ui_dialogs import SettingsDialog
+from ui_home import HomeScreen
 from ui_live import LiveGameDialog, has_live_data
 from ui_menu import LoadDialog, icon
 from ui_profile import PlayerPage, TeamPage
-from ui_screens_club import (CapPlannerScreen, DepthChartScreen, FinancesScreen, HomeScreen, InboxScreen,
+from ui_screens_club import (CapPlannerScreen, DepthChartScreen, FinancesScreen, InboxScreen,
                              RosterScreen, StaffScreen, TacticsScreen, GamePlanScreen)
 from ui_screens_league import (GameCenterScreen, HistoryScreen, NewsScreen, PlayersScreen,
                                PlayoffsScreen, ScheduleScreen, StandingsScreen, StatsScreen,
@@ -224,6 +226,8 @@ class MainWindow(QMainWindow):
         fm.addSeparator()
         fm.addAction("Settings…").triggered.connect(self.open_settings)
         fm.addAction("Toggle Light / Dark").triggered.connect(self.toggle_theme)
+        fm.addAction("Open Graphics Folder").triggered.connect(self.open_graphics)
+        fm.addAction("Reload Graphics").triggered.connect(self.reload_graphics)
         fm.addAction("Keyboard Shortcuts…").triggered.connect(self.show_shortcuts)
         fm.addSeparator()
         fm.addAction("Main Menu").triggered.connect(self.main_menu)
@@ -386,6 +390,21 @@ class MainWindow(QMainWindow):
     def refresh_all(self):
         self.refresh_topbar()
         self._safe_refresh(self.screens[self.current])
+
+    def open_graphics(self):
+        """Show the folder for your own logos and photos (made the first time)."""
+        try:
+            folder = ui_art.make_folder()
+        except OSError as e:
+            QMessageBox.warning(self, "Graphics", f"The graphics folder could not be created:\n{e}")
+            return
+        QDesktopServices.openUrl(QUrl.fromLocalFile(folder))
+        self.status("Add your pictures to the graphics folder, then choose Game > Reload Graphics.")
+
+    def reload_graphics(self):
+        n = ui_art.reload()
+        self.refresh_all()
+        self.status(f"{n} of your own pictures in use." if n else "No pictures of your own found in the graphics folder.")
 
     def status(self, msg):
         self.status_label.setText(msg)

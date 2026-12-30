@@ -167,6 +167,8 @@ def main():
         win.goto("roster")
         win.open_player(max(lg.user_team.roster, key=lambda p: p.ovr).id)
         shoot(win, "player")
+        win.open_player(max((p for p in lg.user_team.roster if p.position == "QB"), key=lambda p: p.ovr).id)
+        shoot(win, "player_qb")
     if wanted("team"):
         win.goto("teams")
         win.open_team(next(a for a in lg.teams if a != lg.user_abbr))

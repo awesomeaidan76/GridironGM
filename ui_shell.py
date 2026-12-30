@@ -10,6 +10,7 @@ import inbox
 import search
 import ui_state
 from menu_summary import _ordinal
+from season import PHASE_TITLES, playoff_pairs, playoff_round_name
 from settings import settings
 from ui_menu import ShortLabel, icon, label
 from ui_theme import T, club_tint
@@ -263,13 +264,14 @@ class Band(QFrame):
 
 
 def next_game(lg, abbr):
-    """(week number, home, away) of the club's next regular-season game, or None."""
-    if lg.phase != "regular":
-        return None
-    for w in range(lg.week, len(lg.schedule)):
-        for h, a in lg.schedule[w]:
-            if abbr in (h, a):
-                return w + 1, h, a
+    """(name of the round, home, away) of the club's next match, or None."""
+    if lg.phase == "playoffs":
+        return next(((playoff_round_name(lg), h, a) for h, a in playoff_pairs(lg) if abbr in (h, a)), None)
+    if lg.phase == "regular":
+        for w in range(lg.week, len(lg.schedule)):
+            for h, a in lg.schedule[w]:
+                if abbr in (h, a):
+                    return f"Week {w + 1}", h, a
     return None
 
 
@@ -296,7 +298,7 @@ class ClubBand(Band):
             self.fact(f"{conf} {div}", _ordinal(place), tip="Your place in the division.")
         nxt = next_game(lg, team.abbr)
         if nxt:
-            _wk, h, a = nxt
+            _round, h, a = nxt
             opp = lg.teams[a if h == team.abbr else h]
             self.fact("Next game", f"{'vs' if h == team.abbr else '@'} {opp.abbr}",
                       small=lg.standings[opp.abbr].wlt(), tip=f"{'Home to' if h == team.abbr else 'Away at'} "
@@ -326,7 +328,6 @@ def pending(lg):
 
 def when_text(lg):
     """What the season is up to, in a few words, under the week."""
-    from season import PHASE_TITLES
     out = PHASE_TITLES.get(lg.phase, "")
     if lg.phase == "regular":
         left = settings["trade_deadline_week"] - lg.week

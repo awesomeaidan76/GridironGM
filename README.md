@@ -63,9 +63,11 @@ On other systems: `pip install PyQt6` then `python main.py`.
 Version 5: fatigue and rotation, snap counts, defensive game plans, per-league settings.
 
 ## Folders
+- `graphics/` your own club logos and player or coach photos (made by Game > Open Graphics Folder, with instructions)
 - `saves/` careers, autosaves and JSON exports (created on first run)
 - `playbooks/` your custom plays (JSON) — see `docs/PLAYBOOK_FORMAT.md`
 - `docs/` `ARCHITECTURE.md` (how the sim works, notes for the Unreal/C++ port)
 - `tools/` calibration scripts comparing the sim with NFL numbers, and the UI test
+- `assets/faces/` parts for the drawn faces, from facesjs (Apache 2.0)
 - `tests/fakeqt/` a strict fake PyQt6 used by `tools/ui_test.py`
 - `tests/test_inactives.py` game-day inactive checks (`python tests/test_inactives.py`)

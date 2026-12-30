@@ -452,6 +452,27 @@ def _seed_index(lg, abbr):
     return 99
 
 
+def playoff_pairs(lg):
+    """[(home, away)] of the round about to be played, worked out as play_playoff_round does. Changes nothing."""
+    if lg.phase != "playoffs":
+        return []
+    if playoff_round_name(lg) == "Championship Game":
+        pair = [v[0] for v in lg.playoff_alive.values() if v][:2]
+        if len(pair) < 2:
+            return []
+        pair.sort(key=lambda a: lg.standings[a].sort_key(), reverse=True)
+        return [tuple(pair)]
+    out = []
+    for alive in lg.playoff_alive.values():
+        alive = sorted(alive, key=lambda a: _seed_index(lg, a))
+        count = len(alive)
+        if count > 1:
+            pow2 = 1 << (count.bit_length() - 1)
+            playing = alive if count == pow2 else alive[count - 2 * (count - pow2):]
+            out += [(playing[i], playing[-1 - i]) for i in range(len(playing) // 2)]
+    return out
+
+
 def play_playoff_round(lg):
     if lg.phase != "playoffs":
         return []

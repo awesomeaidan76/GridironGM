@@ -190,6 +190,24 @@ def exercise_cap_planner(win, tag):
     step(f"cap planner {tag}")
 
 
+def exercise_graphics(win):
+    """Your own pictures: the folder is made with instructions, new files are found, broken ones ignored."""
+    import tempfile
+    import ui_art
+    real = ui_art.FOLDER
+    with tempfile.TemporaryDirectory() as tmp:
+        ui_art.FOLDER = os.path.join(tmp, "graphics")
+        win.open_graphics()
+        assert os.path.exists(os.path.join(ui_art.FOLDER, "READ ME.txt"))
+        for kind, name in (("logos", "nol.png"), ("players", "Someone Else.jpg"), ("coaches", "notes.txt")):
+            open(os.path.join(ui_art.FOLDER, kind, name), "w").close()
+        win.reload_graphics()
+        assert ui_art.own("logos", "NOL") and not ui_art.own("coaches", "notes"), ui_art._files
+    ui_art.FOLDER = real
+    ui_art.reload()
+    step("own pictures")
+
+
 def exercise_search(win):
     """Type in the search box, move through the results and open one of each kind."""
     lg, box = win.lg, win.search
@@ -547,6 +565,13 @@ def main():
                 continue
             b.click()
         step(f"player page {p.position}")
+    page = win.screens["player"]
+    for pos in ui_profile.POSITIONS:                        # the overview at every position, then without a season
+        win.open_player(next(p for p in lg.all_players() if p.position == pos).id)
+        page.open_tab("_overview_tab")
+    win.open_player(lg.free_agents[0].id)
+    step("player overview, every position")
+    exercise_graphics(win)
     win.goto("teams")
     win.open_team(lg.team_list()[7].abbr)
     assert win.current == "team" and win.here.text().endswith(lg.team_list()[7].full_name), win.here.text()
