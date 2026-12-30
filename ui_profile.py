@@ -1040,7 +1040,7 @@ class TeamPage(DetailPage):
         head.addLayout(words, 1)
         cl.addLayout(head)
         for r in COACH_RATINGS:
-            cl.addWidget(AttrBar(COACH_RATING_LABELS[r], c.ratings[r] * 5))
+            cl.addWidget(AttrBar(COACH_RATING_LABELS[r], c.ratings[r] * 5, rating=False))
         cl.addStretch(1)
         return cw
 

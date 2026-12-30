@@ -123,3 +123,29 @@ def test_autosaves_rotate_with_their_summaries_and_careers_are_grouped(league, s
 ])
 def test_headlines(category, text, title, detail):
     assert menu_summary.headline(category, text) == (title, detail)
+
+
+def test_people_in_the_summary_can_be_drawn(league):
+    d = menu_summary.build(league)
+    for p in d["club_leaders"]["rows"] + d["leaders"]["rows"]:
+        assert p["who"]["name"] == p["name"] and p["who"]["id"]
+    man = league.user_team.roster[0]
+    assert menu_summary._subject(league, f"{man.name} signs a new deal", "NOL")["id"] == man.id
+    assert menu_summary._subject(league, "Quiet week across the league", "NOL") is None
+
+
+def test_careers_come_over_from_an_older_game_folder(tmp_path):
+    old, new = tmp_path / "game", tmp_path / "game" / "dist" / "Gridiron GM"
+    (old / "saves" / "autosaves").mkdir(parents=True)
+    (old / "graphics").mkdir()
+    (new / "saves").mkdir(parents=True)
+    (old / "main.py").write_text("")
+    assert save_manager.older_game(str(new)) is None and save_manager.bring_over(str(old), str(new)) is None
+    for name in ("saves/a.gsav", "saves/b.gsav", "saves/autosaves/c.gsav", "graphics/x.png"):
+        (old / name).write_text("old")
+    (new / "saves" / "b.gsav").write_text("new")
+    assert save_manager.older_game(str(new)) == str(old)
+    assert save_manager.bring_over(str(old / "saves"), str(new)) == 2
+    assert (new / "saves" / "b.gsav").read_text() == "new"              # nothing here is replaced
+    assert (new / "saves" / "autosaves" / "c.gsav").read_text() == "old" and (new / "graphics" / "x.png").exists()
+    assert (old / "saves" / "a.gsav").exists()

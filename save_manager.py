@@ -9,6 +9,7 @@ import gzip
 import json
 import os
 import pickle
+import shutil
 from datetime import datetime
 
 import menu_summary
@@ -149,6 +150,52 @@ def list_saves():
                         "size_kb": os.path.getsize(path) // 1024})
     out.sort(key=lambda s: -s["modified"])
     return out
+
+
+# ── Careers from another copy of the game ─────────────────────────────────────
+
+def _has_saves(folder):
+    for sub in ("saves", os.path.join("saves", "autosaves")):
+        try:
+            if any(fn.endswith(".gsav") for fn in os.listdir(os.path.join(folder, sub))):
+                return True
+        except OSError:
+            pass
+    return False
+
+
+def older_game(home=None):
+    """The game folder this app was built in, if it has careers (the app is made in dist/Gridiron GM), or None."""
+    folder = home or HOME
+    for _ in range(2):
+        folder = os.path.dirname(folder)
+        if os.path.isfile(os.path.join(folder, "main.py")) and _has_saves(folder):
+            return folder
+    return None
+
+
+def bring_over(folder, home=None):
+    """Copy saves, pictures and playbooks from another game folder. The other folder is only read, and nothing
+    already here is replaced. `folder` may also be its saves folder. Returns the number of saves copied, or
+    None if there are none in it."""
+    folder, home = os.path.normpath(folder), home or HOME
+    if not _has_saves(folder) and os.path.basename(folder).lower() == "saves":
+        folder = os.path.dirname(folder)
+    if not _has_saves(folder):
+        return None
+    copied = 0
+    for part in ("saves", "graphics", "playbooks"):
+        for where, _dirs, names in os.walk(os.path.join(folder, part)):
+            target = os.path.join(home, os.path.relpath(where, folder))
+            for fn in names:
+                to = os.path.join(target, fn)
+                if os.path.exists(to) or fn.endswith(".tmp"):
+                    continue
+                os.makedirs(target, exist_ok=True)
+                shutil.copy2(os.path.join(where, fn), to + ".tmp")
+                os.replace(to + ".tmp", to)
+                copied += fn.endswith(".gsav")
+    return copied
 
 
 def delete(path):

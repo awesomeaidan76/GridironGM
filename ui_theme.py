@@ -45,9 +45,14 @@ ROW = 6
 GAP = 3
 PAD = 9
 
-# Attribute (1-100) color bands, FM style
-ATTR_BANDS_DARK = [(90, "#6cc4ee"), (75, "#63cf9d"), (60, "#b5d56a"), (45, "#e8be5c"), (0, "#ec9088")]
-ATTR_BANDS_LIGHT = [(90, "#0369a1"), (75, "#047857"), (60, "#4d7c0f"), (45, "#b45309"), (0, "#b91c1c")]
+# Ratings from 1 to 99, by the owner's choice: 93 blue, 87 aqua, 76 green, 62 lime, below that red
+RATING_BANDS = {
+    "dark": [(93, "#62abff"), (87, "#4fdcc8"), (76, "#4fbf6b"), (62, "#c3e05f"), (0, "#f2867d")],
+    "light": [(93, "#1d5fc4"), (87, "#00767c"), (76, "#1c7a2c"), (62, "#5d7000"), (0, "#b52a31")]}
+# Levels from 0 to 100 that are not ratings (coaches, facilities, the owner)
+SCALE_BANDS = {
+    "dark": [(90, "#6cc4ee"), (75, "#63cf9d"), (60, "#b5d56a"), (45, "#e8be5c"), (0, "#ec9088")],
+    "light": [(90, "#0369a1"), (75, "#047857"), (60, "#4d7c0f"), (45, "#b45309"), (0, "#b91c1c")]}
 
 # Blue to orange instead of green to red, for players who can't tell green from red. The steps also
 # differ in brightness, so they can be told apart without any color.
@@ -55,6 +60,8 @@ SAFE = {"dark": {"good": "#74bdf5", "warn": "#ecd77a", "bad": "#ee9152", "gold":
         "light": {"good": "#0b5fa5", "warn": "#765900", "bad": "#8a2f00", "gold": "#765900"}}
 SAFE_BANDS = {"dark": [(90, "#5cb3f5"), (75, "#8fcdf7"), (60, "#d3dde8"), (45, "#ecd77a"), (0, "#ee9152")],
               "light": [(90, "#0a4f94"), (75, "#1f6fb8"), (60, "#56657a"), (45, "#806000"), (0, "#8a2f00")]}
+SAFE_RATINGS = {theme: [(floor, color) for floor, (_, color) in zip((93, 87, 76, 62, 0), bands)]
+                for theme, bands in SAFE_BANDS.items()}
 SAFE_PALETTES = {"dark": {**DARK, **SAFE["dark"]}, "light": {**LIGHT, **SAFE["light"]}}
 # Current Ability (1-200) bands
 CA_BANDS = [(180, 90), (140, 75), (100, 60), (70, 45), (0, 0)]
@@ -85,38 +92,33 @@ def accent_fill():
     return ACCENTS.get(settings["accent"], ACCENTS["sky"])[2]
 
 
-def attr_color(value):
-    if color_safe():
-        bands = SAFE_BANDS["light" if settings["theme"] == "light" else "dark"]
-    else:
-        bands = ATTR_BANDS_LIGHT if settings["theme"] == "light" else ATTR_BANDS_DARK
+def _banded(bands, value):
     for floor, col in bands:
         if value >= floor:
             return col
     return bands[-1][1]
 
 
+def _theme():
+    return "light" if settings["theme"] == "light" else "dark"
+
+
+def rating_color(v):
+    """The color of any 1-99 rating of a player or a club: overall, potential, skills, units."""
+    return _banded((SAFE_RATINGS if color_safe() else RATING_BANDS)[_theme()], v)
+
+
+attr_color = ovr_color = team_color = rating_color
+
+
+def scale_color(value):
+    """The color of a level from 0 to 100 that is not a player's rating: coaches, facilities, the owner."""
+    return _banded((SAFE_BANDS if color_safe() else SCALE_BANDS)[_theme()], value)
+
+
 def ca_color(ca):
-    for floor, attr_equiv in CA_BANDS:
-        if ca >= floor:
-            return attr_color(attr_equiv)
-    return attr_color(0)
-
-
-def ovr_color(v):
-    """Colour for a player's 1-99 rating (77 = average starter)."""
-    for floor, attr_equiv in ((90, 95), (84, 82), (77, 68), (72, 52), (0, 30)):
-        if v >= floor:
-            return attr_color(attr_equiv)
-    return attr_color(0)
-
-
-def team_color(v):
-    """Colour for a club's 1-99 rating (74 = the league's average club)."""
-    for floor, attr_equiv in ((90, 95), (82, 82), (74, 68), (68, 52), (0, 30)):
-        if v >= floor:
-            return attr_color(attr_equiv)
-    return attr_color(0)
+    """Current Ability, 1 to 200."""
+    return scale_color(next(level for floor, level in CA_BANDS if ca >= floor))
 
 
 def morale_color(m):

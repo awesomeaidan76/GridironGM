@@ -196,7 +196,7 @@ class PlayerCard(QFrame):
         rows.append(("Archetype", p.archetype or "—") if rookie else ("Best role", f"{role} {rating}"))
         speed, trend = speed_cell(p, user), trend_cell(p, lg.year)
         rows += [("Development", speed["text"], speed["color"]), ("Trend", trend["text"], trend["color"]),
-                 ("Reputation", f"{p.reputation} · {reputation.label(p.reputation)}")]
+                 (f"Reputation {p.reputation}", reputation.label(p.reputation))]
         if p.injury:
             rows.append(("Injury", f"{p.injury['name']} ({max(0, p.injury['weeks'])}w)", T("bad")))
         self._facts(rows)

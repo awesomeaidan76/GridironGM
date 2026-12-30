@@ -70,7 +70,8 @@ stay UI-free (see `docs/ARCHITECTURE.md`).
 - Ratings: OVR/POT 1-99, position-relative; 77 = average starter, 84+ Pro Bowl, 90+ elite
   (roughly 40-60 players league-wide). Depth players read around 70, fringe players in the low 60s and below.
   CPU decisions use `Player.grade` (74 = average starter, before the shown rating is raised), never `Player.ovr` or `pot`
-  (use `pot_grade`). No star ratings.
+  (use `pot_grade`). No star ratings. Every shown rating (overall, potential, skills, clubs) is colored 93-99 blue,
+  87-92 aqua green, 76-86 green, 62-75 lime green, below 62 red (`ui_theme.rating_color`).
 - Potential shows as one number, the highest his scouts think he can reach (`Player.shown_pot`), never a low-high
   range. The scouted range behind it is wider the younger the player, and it moves season to season.
 - Veterans can make a leap or drop off in any offseason (`development.veteran_swing`); keep the two balanced.

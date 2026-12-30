@@ -14,7 +14,7 @@ from ratings import stars_text
 import ui_art
 import ui_state
 from settings import settings
-from ui_theme import PAD, T, accent, attr_color, ca_color, ovr_color, team_color, fs
+from ui_theme import PAD, T, accent, attr_color, ovr_color, scale_color, team_color, fs
 
 USER_ROLE = Qt.ItemDataRole.UserRole
 CHIP_ROLE = Qt.ItemDataRole.UserRole.value + 1        # colour of a cell drawn as a rating chip
@@ -57,8 +57,7 @@ def fit_cell(p, team, base=None, show=True):
         from ratings import ovr_tier
         return cell(ovr_tier(v), sort=v, tip=tip)
     text = f"{v} ({d:+d})" if d else f"{v}"
-    col = T("good") if d >= 2 else T("bad") if d <= -2 else ovr_color(v)
-    return cell(text, sort=v, color=col, bold=True, tip=tip)
+    return cell(text, sort=v, color=ovr_color(v), bold=True, tip=tip)
 
 
 def pot_text(p, scouting=10):
@@ -481,6 +480,9 @@ class DataTable(QTableWidget):
     def _fit_names(self):
         """Stretch the name column while there is room; otherwise fix it at the width the names
         need and let the table scroll sideways."""
+        if self.spread:
+            self._spread()
+            return
         c = self._stretch
         if c is None or not self._name_floor:
             return
@@ -500,6 +502,26 @@ class DataTable(QTableWidget):
 
     # Groups of column headers that may be left out when space is short, first to go first
     optional = ()
+
+    spread = False                # share spare width between all columns instead of leaving it at the right
+
+    def _spread(self):
+        """Every column gets what it needs plus an equal share of what is left. When there is not enough
+        room the last column takes the rest."""
+        hh, shown = self.horizontalHeader(), [i for i in range(self.columnCount()) if not self.isColumnHidden(i)]
+        if not shown or not self.rowCount():
+            return
+        if hh.stretchLastSection():
+            hh.setStretchLastSection(False)
+            hh.setSectionResizeMode(QHeaderView.ResizeMode.Fixed)
+        need = {i: max(self.sizeHintForColumn(i), hh.sectionSizeHint(i)) for i in shown}
+        spare = self.viewport().width() - sum(need.values())
+        each = max(0, spare) // len(shown)
+        for i in shown[:-1]:
+            hh.resizeSection(i, need[i] + each)
+        rest = self.viewport().width() - sum(need[i] + each for i in shown[:-1])
+        # A last column cut a little is fine; squeezed to nothing it is not, so then the table scrolls sideways
+        hh.resizeSection(shown[-1], rest if rest >= min(need[shown[-1]], 160) else need[shown[-1]])
 
     def keep_names(self, width):
         """Leave out `optional` columns before the names get narrower than this."""
@@ -699,8 +721,10 @@ class Chip(QLabel):
 class AttrBar(QWidget):
     """Name, coloured value and a slim bar — the core of the player profile."""
 
-    def __init__(self, name, value, maximum=100, parent=None, tip=None):
+    def __init__(self, name, value, maximum=100, parent=None, tip=None, rating=True):
+        """rating=False for a level that is not a player's rating (a coach, the owner)."""
         super().__init__(parent)
+        self.rating = rating
         self.name = name
         self.value = value
         self.maximum = maximum
@@ -717,7 +741,7 @@ class AttrBar(QWidget):
         name_w = max(int(w * 0.48), min(152, w - num_w - 60))      # room for the longest skill names
         p.setPen(QColor(T("text2")))
         p.drawText(QRectF(0, 0, name_w, h), int(ALIGN_LEFT.value), self.name)
-        col = QColor(attr_color(self.value) if self.maximum == 100 else ca_color(self.value))
+        col = QColor((attr_color if self.rating else scale_color)(self.value))
         bar_x = name_w + 4
         bar_w = max(10, w - name_w - num_w - 10)
         bar_h = 6
