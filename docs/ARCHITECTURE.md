@@ -62,6 +62,12 @@ open them from anywhere. Tasks that end in a decision (contract offers, position
 last result, leaders, decisions, injuries and news. It only reads the league. The player page opens on an Overview
 tab: skills, ratings history with the staff's projection, this season, career and a profile column.
 
+**The match view.** `ui_live.py` replays the recorded snaps: the play on the field, both sides' calls, the drive, the
+feed and running team totals. The engine keeps only final totals, so `live_stats.py` (no UI) adds them up from the
+play-by-play text; a few games drift by a play or two (a fumbled sack's yards are not in the text), and the official
+totals replace them at the final whistle. Games without play diagrams (CPU games, old saves) show the whole field.
+If the wording of a play changes in the engine, check `live_stats.py` and `tests/test_live_stats.py`.
+
 **The depth chart.** `ui_depth.py` draws the lineup on a field beside the list of the slot you clicked. Which men
 stand where is data in `formation.py` (no UI code): personnel groups and defensive packages, together covering every
 slot, filled in the order the engine uses (one spot per man, package lists set by hand first).

@@ -135,6 +135,9 @@ def on_exec(dlg):
         dlg.toggle()
         dlg._speed_changed(8)
         dlg.next_drive()
+        for mode in ("score", "key", "all"):
+            dlg._set_show(mode)
+            dlg._tick()
         dlg.next_quarter()
         for wdg in (dlg.field, dlg.mom):
             wdg.paintEvent(None)
@@ -153,6 +156,9 @@ def on_exec(dlg):
         else:
             dlg.open_box()
         assert dlg.game_over
+        import live_stats
+        official = live_stats.final(dlg.res)[dlg.res.home]
+        assert dlg.total_lbl[0][1].text() == str(official["rush"] + official["pass"]), "the final totals are official"
         return 1
     if name == "JobOffersDialog":
         dlg.table.selectRow(0)
@@ -664,6 +670,10 @@ def main():
     win.watch_game(gc.games[0])
     win.watch_act.setChecked(False)
     win.watch_act.setChecked(True)
+    old = gc.games[0].diagrams                 # a CPU game or an old save has no play diagrams
+    gc.games[0].diagrams = []
+    win.watch_game(gc.games[0])
+    gc.games[0].diagrams = old
     step("game center")
     assert len(LIVE) >= 3, len(LIVE)
     gp = win.screens["gameplan"]
