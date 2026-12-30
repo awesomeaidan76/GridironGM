@@ -186,7 +186,9 @@ RATING_DESC = [
      "in close playing-time calls: a CPU staff lists a well-known veteran a place higher when there is little to "
      "choose between two players, the quarterback looks his way a little more often, his coach gives him a few "
      "more snaps when rotating, and a famous lead back keeps a slightly bigger share of the carries. Never "
-     "enough to bench a clearly better player."),
+     "enough to bench a clearly better player. How much a name counts depends on the club: some head coaches "
+     "play their stars, some play the best man whatever his name, and a Showman or Meddler owner pushes for "
+     "the stars."),
     ("Who gets the ball, and who makes the tackle", "Nothing in the game limits a player's totals. A lead back's "
      "share of the carries comes from his coach (a one-back staff or a committee), how much better he is than the "
      "next man, his stamina and style, and how worn down he is from recent weeks; a coach who protects his players "
@@ -291,6 +293,17 @@ GAMEDAY_DESC = [
      "men on the field on third down, in the red zone, at the end of a half and late in close games (sharper "
      "game managers more so). Each head coach has a rotation style (see Rotation style); on the Depth Chart you "
      "can follow it or set each group yourself. In a blowout the backups come in only in the final minute."),
+    ("Benching on tape", "CPU staffs watch the tape. After every game they compare each player's game grade with "
+     "what a player of his rating usually grades at his position, and keep a running read that counts the latest "
+     "games most and needs a few full games before it says much. A starter who keeps grading below his rating "
+     "can lose his job to the man behind him when the two are close; a backup who plays well when he gets in "
+     "can win it. Most of it is real (form runs hot and cold) and some is just a bad week, so staffs get it wrong "
+     "sometimes, as real ones do. A head coach who goes by the tape moves faster; one who is patient with his "
+     "starters waits longer. Last week's starter keeps a small edge, so two close players don't swap every week. "
+     "High draft picks on their first contract get extra playing time because the club has invested in them, "
+     "fading over four seasons. During a game a CPU staff may pull a quarterback having a bad day when his "
+     "backup isn't much worse, more often when the game is slipping away and rarely for a big name. Your own "
+     "depth chart is yours: these changes happen only at CPU clubs, and show in the news."),
     ("Rotation style", "How freely a head coach substitutes, by group. Rides his starters: his best players stay "
      "on the field and tire. Balanced: the league norm. Rotates the defensive line: a deep line rotation to "
      "keep the pass rush fresh. Rotates the backs and receivers: more snaps for the second back and the "
@@ -612,7 +625,9 @@ def front_office_desc():
                 "Mastermind, Teacher and Developer, Players' Coach, Game-Day Tactician, Adaptable Problem-Solver, "
                 "Disciplinarian), plus his 4th-down temperament, whether he plays young players or trusts "
                 "veterans, his rotation style (rides his starters, rotates his defensive line, rotates his backs "
-                "and receivers, rotates heavily) and whether he protects banged-up players or plays through pain. "
+                "and receivers, rotates heavily), whether he protects banged-up players or plays through pain, "
+                "whether he goes by the tape or is patient with his starters (see Benching on tape), and whether "
+                "he plays his stars or the best man whatever his name. "
                 "Coaches who trust youth give young players the edge on close depth-chart calls and early-down "
                 "reps behind the starters; rebuilding clubs, and clubs out of the playoff race, play the kids "
                 "even more."))

@@ -198,6 +198,11 @@ FACTOR_LABELS = {
 
 
 SEASON_SNAPS = 17 * 62          # a unit's snaps in a season (offense or defense)
+# Growth from playing time: PT_BASE + share * 0.52, and potential drifts by (share - PT_DRIFT_MID) * 1.5.
+# Re-centred when CPU staffs started playing their young players more (benching.py: tape and draft-pick
+# investment) so league talent holds where it was (was 0.76 and 0.40).
+PT_BASE = 0.73
+PT_DRIFT_MID = 0.45
 
 
 def snap_share(player, gs):
@@ -239,7 +244,7 @@ def yearly_change(player, team, gp=None, gs=None, last_season=None, detail=False
     elif player.years_pro == 0 and gp == 0:
         m["playing_time"] = 0.85
     else:
-        m["playing_time"] = 0.76 + share * 0.52
+        m["playing_time"] = PT_BASE + share * 0.52
     # Production relative to his ability (outplaying his rating builds confidence)
     if ev.get("prod_pct") is not None and gp >= 4:
         m["production"] = 1.0 + (ev["prod_pct"] - ev.get("ca_pct", 0.5)) * 0.35
@@ -583,7 +588,7 @@ def _drift_potential(player, team, last_season, surprise):
     mu = (h.get("work_rate", 50) - 50) / 50.0 * 1.2 + (h.get("ambition", 50) - 50) / 50.0 * 0.5 \
         + (dev - 10) / 10.0 * 0.8 + surprise * 2.0
     if player.years_pro > 0:
-        mu += (share - 0.4) * 1.5
+        mu += (share - PT_DRIFT_MID) * 1.5
     if weeks_missed >= 8:
         mu -= 3.0
     from player import DEV_SWING

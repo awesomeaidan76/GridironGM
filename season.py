@@ -26,6 +26,7 @@ import front_office as fo
 import free_agency as fa
 import position_fit as fit
 import substitutions as sub
+import benching
 from coach import hire_from_tree, generate_coach
 from development import develop, retirement_chance
 from engine import simulate_game
@@ -78,6 +79,7 @@ def start_new_season(lg, first=False):
                     old, new, note = develop(p, team, last_season=last)
                     _development_news(lg, p, team, old, new, note)
                 _offseason_heal(p, lg, team)
+                benching.new_season(p)
                 fit.offseason_decay(p, last)
                 gained = fit.offseason_conditioning(p)
                 if gained and team.abbr == lg.user_abbr:
@@ -88,6 +90,7 @@ def start_new_season(lg, first=False):
             p.age += 1
             develop(p, None, last_season=last)
             _offseason_heal(p, lg, None)
+            benching.new_season(p)
             fit.offseason_decay(p, last)
         for c in [t.coach for t in lg.teams.values()] + lg.coach_pool:
             c.age += 1
@@ -259,6 +262,12 @@ def _apply_game(lg, res, playoff):
                 continue
             merge(p.playoff_stats if playoff else p.season_stats, line)
             p.game_log.append((wk, opp, abbr == res.home, result, Counter(line)))
+            benching.record(p, line)          # what his staff saw on tape
+    for abbr, pid, rid in getattr(res, "benched", ()):
+        p, r = lookup.get(pid), lookup.get(rid)
+        if p is not None and r is not None:
+            lg.add_news("Depth Chart", f"The {lg.teams[abbr].name} benched QB {p.name} during their game against "
+                                       f"the {lg.teams[res.opponent(abbr)].name}; {r.name} finished it.", abbr)
     left = max(0, len(lg.schedule) - lg.week - 1) if not playoff else 0
     for pid, name, abbr, inj_name, weeks in res.injuries:
         p = lookup.get(pid)

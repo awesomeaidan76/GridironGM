@@ -339,6 +339,8 @@ class Player:
     cond = None             # conditioning 1-100, rolled each camp
     inj_clock = None        # years his body clock runs ahead (-) or behind (+) his decline age
     lasting = None          # [(season, injury, [(attr, change)])]
+    tape_s = 0.0            # staff's running read on recent game grades vs his rating (benching.record)
+    tape_w = 0.0            # how many full games of evidence that read holds
     overlooked = 0          # CA points the whole league underrates his ceiling by as a prospect (draft.sleepers)
     dev_speed_rate = None   # development speed (dev_rate); derived from his id when missing
 

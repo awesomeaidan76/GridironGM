@@ -26,6 +26,7 @@ import specialteams as st_lib
 import advanced as adv_lib
 import trenches
 import grades
+import benching
 import situations as sit_lib
 import position_fit as fit
 import packages
@@ -117,6 +118,7 @@ class GameResult:
     returned = ()                         # (older saves) players who came back after a knock
     inactives = None                      # (older saves) {abbr: [player ids]} who didn't dress
     emergency_qb = None                   # (older saves) {abbr: emergency third quarterback id}
+    benched = ()                          # (older saves) (abbr, pulled player id, replacement id) in-game benchings
     wear = None                           # pid -> end-of-game fatigue (read by season, then dropped)
 
     def __init__(self, home, away, week, season, playoff=None):
@@ -144,6 +146,7 @@ class GameResult:
         self.diagrams = []                # parallel to plays: play diagram dict or None
         self.slot_snaps = {}              # pid -> {slot: snaps} for snaps away from his own position
         self.returned = []                # players who came back into the game after a knock
+        self.benched = []                 # (abbr, pulled id, replacement id): a staff benched him today
         self.inactives = {home: [], away: []}   # (id, name, position) of players who didn't dress
         self.emergency_qb = {}            # abbr -> the emergency third quarterback's id
 
@@ -185,6 +188,7 @@ class Side:
         self.timeouts = 3
         self.sim = sim
         self.disc = team.discipline
+        self.pulled = set()              # players this staff has benched today (benching.pull_chance)
         self._substitution_identity()
         self.refresh_lineup()
 
@@ -224,6 +228,12 @@ class Side:
     def refresh_lineup(self):
         t = self.team
         self.lu = {pos: t.lineup(pos, n) for pos, n in fit.GAME_DEPTH.items()}
+        if self.pulled:
+            # benched today: he goes behind the man who replaced him
+            for pos, lst in self.lu.items():
+                if any(p.id in self.pulled for p in lst):
+                    self.lu[pos] = [p for p in lst if p.id not in self.pulled] + \
+                        [p for p in lst if p.id in self.pulled]
         self._more = {}
         self.kr = t.returner("KR")
         self.pr = t.returner("PR")
@@ -1112,6 +1122,33 @@ class GameSim:
         d["end"] = self.yl
         side = self.home if d["team"] == self.home.abbr else self.away
         self.res.drives[side.abbr].append(d)
+        if not result.startswith("End") and not self.game_over:
+            self._pull_check(side)
+
+    def _pull_check(self, side):
+        """A CPU staff decides at the end of a drive whether to bench a struggling quarterback."""
+        if side.team.tactics is not None or side.pulled or self.playoff and self.quarter < 4:
+            return
+        qbs = side.lu["QB"]
+        if len(qbs) < 2 or self._garbage(side):
+            return
+        qb, backup = qbs[0], qbs[1]
+        if backup.position != "QB":
+            return
+        line = self.res.player_stats.get(qb.id)
+        if not line:
+            return
+        diff = side.score - self.other(side).score
+        ch = benching.pull_chance(qb, backup, line, self.quarter, diff, side.team.coach,
+                                  benching.star_mult(side.team))
+        if ch <= 0 or random.random() >= ch:
+            return
+        side.pulled.add(qb.id)
+        self.res.benched.append((side.abbr, qb.id, backup.id))
+        side.refresh_lineup()
+        self.log(f"BENCHED: the {side.team.name} pull QB {qb.name} ({line['pass_cmp']}/{line['pass_att']}, "
+                 f"{line['pass_yds']} yds, {line['pass_int']} INT); {backup.name} takes over", "note")
+        self._replan(side, qb, qb)
 
     def turnover_on_spot(self, result, new_yl=None):
         self._end_drive(result)

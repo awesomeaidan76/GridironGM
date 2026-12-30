@@ -362,6 +362,37 @@ attributes judged by what one club's system asks for:
 - Later systems (performance-based benching, reputation) should read `scheme_ovr.scheme_ovr` / `delta` as
   "how good the staff expect him to be here".
 
+## 2e. Benching on tape: `benching.py`
+
+CPU staffs judge what they see. Plain tables and small functions:
+
+- **The tape.** After every game (`season._apply_game`) `benching.record` compares the game grade (`grades.py`)
+  with `expected(p)`, what a player of his `Player.grade` usually grades at his position (`EXPECT`: per position
+  mean rating, mean game grade, slope; fitted with `research/benching/fit_expect.py`). The gap is kept as a
+  snap-weighted running sum (`Player.tape_s`, weights `tape_w`, both decay `TAPE_DECAY` 0.8 a game; a game counts
+  fully at `FULL_GAME` 45 graded snaps). `tape(p) = tape_s / (tape_w + TAPE_PRIOR)`: shrunk toward zero until he
+  has a few full games behind him. Camp keeps `TAPE_CAMP` 0.3 of last season's read (`new_season`).
+- **Depth credit** (`depth_credit`, added in `Team.depth_score` for CPU clubs only): tape times `TAPE_CA` (1.0 CA
+  point per grade point) times the coach's `tape_mult` (0.3-1.7 from `coach_tape_trust`, a hidden 0-1 trait seeded
+  from his name like `youth_trust`), softly capped at `TAPE_MAX` 12 CA; plus `INCUMBENT` 2 CA for last week's
+  starters (`Team.cpu_starters`, written by `front_office.tape_jobs` after each week); plus `invest_credit` for
+  high picks on their first contract (`INVEST` 10 CA at pick 1, falling by e every 60 picks, by years in the
+  league 1.0/0.75/0.45/0.2, 0.6 if he was traded for; Keefer 2017 found cap value buys starts beyond performance).
+- **Stars.** The reputation edge (`substitutions.REP_DEPTH`) is multiplied by `star_mult(team)`: twice the coach's
+  `coach_star_lean` (0-1, mean 0.5) plus an owner push (`STAR_OWNERS`: Showman, Meddler up; Win-at-All-Costs down).
+  The reputation system can build on this.
+- **News.** `front_office.tape_jobs` reports a healthy starter who lost his job since last week when, without the
+  tape, he would still be starting (`changes`): always at QB, otherwise when either man rates `TAPE_NEWS_OVR`+.
+- **In-game.** `GameSim._pull_check` runs at the end of every drive for a CPU offense: `pull_chance(qb, backup,
+  line, quarter, diff, coach, star)` compares his live game grade with `expected`, less patience for a big gap
+  to the backup, a big name or a lead, more when trailing or at a coach who goes by the tape; never in the first
+  quarter, the playoffs before the fourth, or a blowout's final minute. A pulled player goes behind his
+  replacement for the rest of the game (`Side.pulled`), listed in `GameResult.benched` and the news.
+- Calibration (`tools/jobs_probe.py`, NFL reference in `research/benching/` of the shared folder): about 10 in-game QB
+  pulls and 75 job changes on tape a season (5 at QB; NFL about 5 performance QB changes). The extra snaps for young
+  players would raise league talent through growth from playing time, so `development.PT_BASE` (0.73, was 0.76) and
+  `PT_DRIFT_MID` (0.45, was 0.40) were re-centred: 90+ players 55 before, 56 after (6 seeds, 8 seasons).
+
 ## 3. A game: `engine.GameSim`
 
 1. **Setup.**
