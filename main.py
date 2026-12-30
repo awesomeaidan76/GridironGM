@@ -11,8 +11,10 @@ from PyQt6.QtWidgets import QApplication, QDialog, QMessageBox
 
 import save_manager
 import shortcut
+import ui_art
+from app_paths import HOME
 from ui_main import MainWindow, apply_palette, log_error, ERROR_LOG
-from ui_menu import LoadDialog, MainMenu, NewGameDialog, icon
+from ui_menu import LoadDialog, MainMenu, NewGameDialog
 
 
 def _excepthook(exc_type, exc, tb):
@@ -62,7 +64,7 @@ def choose_league():
 
 
 def main():
-    os.chdir(os.path.dirname(os.path.abspath(__file__)))
+    os.chdir(HOME)
     try:
         import playbook
         playbook.load_user_plays()
@@ -72,7 +74,7 @@ def main():
     app = QApplication(sys.argv)
     app.setApplicationName("Gridiron GM")
     app.setStyle("Fusion")
-    app.setWindowIcon(icon("gridiron"))
+    app.setWindowIcon(ui_art.game_icon())
     apply_palette(app)
     sys.excepthook = _excepthook
     app.setQuitOnLastWindowClosed(False)          # the menu closes before the game window opens

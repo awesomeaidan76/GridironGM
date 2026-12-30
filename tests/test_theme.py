@@ -19,6 +19,7 @@ import ui_theme  # noqa: E402
 
 contrast = ui_theme.contrast
 PALETTES = {"dark": ui_theme.DARK, "light": ui_theme.LIGHT}
+SAFE = ui_theme.SAFE_PALETTES
 TEXT = ("text", "text2", "muted", "good", "warn", "bad")
 PANELS = ("card", "card_alt", "bg0", "bg1")
 
@@ -29,6 +30,31 @@ def test_text_is_readable_on_every_panel():
             for panel in PANELS:
                 ratio = contrast(p[name], p[panel])
                 assert ratio >= 4.5, f"{theme}: {name} on {panel} is {ratio:.2f}:1"
+
+
+def test_color_blind_palette():
+    """Readable like the standard one, and still different from each other in red-green color blindness."""
+    def seen(color):                      # what is left without the red-green signal: blue against yellow, and light
+        r, g, b = (int(color[i:i + 2], 16) for i in (1, 3, 5))
+        yellow = 0.6 * g + 0.4 * r
+        return 0.8 * (b - yellow), 0.3 * r + 0.59 * g + 0.11 * b
+    data = settings_mod.settings._data
+    old = data["theme"], data["color_vision"]
+    try:
+        data["color_vision"] = "color blind"
+        for theme, p in SAFE.items():
+            data["theme"] = theme
+            for name in TEXT:
+                for panel in PANELS:
+                    assert contrast(p[name], p[panel]) >= 4.5, (theme, name, panel)
+            for v in (45, 62, 70, 76, 84, 95):
+                c = ui_theme.ovr_color(v)
+                assert contrast(c, p["card"]) >= 4.5 and contrast(c, p["ink"]) >= 4.5, (theme, v, c)
+            for a, b in (("good", "bad"), ("good", "warn"), ("warn", "bad")):
+                (x1, y1), (x2, y2) = seen(p[a]), seen(p[b])
+                assert abs(x1 - x2) + abs(y1 - y2) > (18 if theme == "light" else 30), (theme, a, b)
+    finally:
+        data["theme"], data["color_vision"] = old
 
 
 def test_accents_are_readable():

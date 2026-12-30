@@ -8,12 +8,13 @@ import os
 from types import SimpleNamespace
 
 from PyQt6.QtCore import QRectF, QSize, Qt, QTimer
-from PyQt6.QtGui import QColor, QFont, QIcon, QLinearGradient, QPainter, QPen, QPixmap
+from PyQt6.QtGui import QBrush, QColor, QFont, QIcon, QLinearGradient, QPainter, QPen, QPixmap
 from PyQt6.QtWidgets import (QApplication, QDialog, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
                              QPushButton, QSizePolicy, QVBoxLayout, QWidget)
 
 import save_manager
 import shortcut
+import ui_art
 from league import TEAM_DATA
 from settings import settings
 from ui_theme import GAP, ICON_DIR, PAGE, ROW, T, accent, club_tint, display_name, team_color
@@ -89,33 +90,49 @@ def panel(title="", link="", on_link=None, margins=(12, 9, 12, 9)):
 
 
 class LogoStrip(QWidget):
-    """The game's name on a strip of field."""
+    """The game's name on a strip of field, or on your own picture."""
 
-    def __init__(self):
+    def __init__(self, height=92, menu=None, logo=None):
+        """`menu` and `logo` are pictures to try out: "" for the built-in one, None for what is in use."""
         super().__init__()
-        self.setFixedHeight(92)
-        self._icon = QPixmap(os.path.join(ICON_DIR, "gridiron.png"))
+        self.setFixedHeight(height)
+        self.menu, self.logo = menu, logo
+        self.show_pictures(menu, logo)
+
+    def show_pictures(self, menu=None, logo=None):
+        path = ui_art.own("game", "menu") if menu is None else menu
+        self._back = QPixmap(path) if path else QPixmap()
+        self._icon = ui_art.game_logo(112, 1.0, logo)
+        self.update()
 
     def paintEvent(self, event):
         q = QPainter(self)
         q.setRenderHint(QPainter.RenderHint.Antialiasing)
         q.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
         w, h = self.width(), self.height()
-        g = QLinearGradient(0, 0, 0, h)
-        g.setColorAt(0, QColor(T("turf")))
-        g.setColorAt(1, QColor(T("turf_dark")))
-        q.fillRect(0, 0, w, h, g)
-        q.setPen(QPen(QColor(255, 255, 255, 38), 1))
-        for x in range(8, w, 12):
-            tall = 0 if (x - 8) % 60 else h
-            if tall:
-                q.drawLine(x, 0, x, h)
-            else:
-                q.drawLine(x, 0, x, 5)
-                q.drawLine(x, h - 5, x, h)
-        q.drawPixmap(QRectF(14, 18, 56, 56), self._icon, QRectF(self._icon.rect()))
-        q.setPen(QPen(QColor(255, 255, 255, 110), 1.5))
-        q.drawRoundedRect(QRectF(15, 19, 54, 54), 12, 12)
+        if not self._back.isNull() and self._back.width() and self._back.height():
+            pw, ph = self._back.width(), self._back.height()
+            k = max(w / pw, h / ph)                 # fill the strip, cutting off what does not fit
+            q.drawPixmap(QRectF(0, 0, w, h), self._back,
+                         QRectF((pw - w / k) / 2, (ph - h / k) / 2, w / k, h / k))
+            shade = QLinearGradient(0, 0, w, 0)     # darker behind the name, so it stays readable
+            shade.setColorAt(0, QColor(12, 16, 22, 190))
+            shade.setColorAt(1, QColor(12, 16, 22, 120))
+            q.fillRect(QRectF(0, 0, w, h), QBrush(shade))
+        else:
+            g = QLinearGradient(0, 0, 0, h)
+            g.setColorAt(0, QColor(T("turf")))
+            g.setColorAt(1, QColor(T("turf_dark")))
+            q.fillRect(QRectF(0, 0, w, h), QBrush(g))
+            q.setPen(QPen(QColor(255, 255, 255, 38), 1))
+            for x in range(8, w, 12):
+                if (x - 8) % 60:
+                    q.drawLine(x, 0, x, 5)
+                    q.drawLine(x, h - 5, x, h)
+                else:
+                    q.drawLine(x, 0, x, h)
+        top = (h - 56) / 2
+        q.drawPixmap(QRectF(14, top, 56, 56), self._icon, QRectF(self._icon.rect()))
         f = QFont(display_name())
         f.setPixelSize(29)
         f.setBold(True)
@@ -214,8 +231,7 @@ def headline_rows(d, count):
         else:
             pic = QLabel()
             pic.setFixedSize(34, 34)
-            pic.setPixmap(QPixmap(os.path.join(ICON_DIR, "gridiron.png")).scaled(
-                34, 34, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
+            pic.setPixmap(ui_art.game_logo(34, max(1.0, pic.devicePixelRatioF())))
             lay.addWidget(pic)
         text = QVBoxLayout()
         text.setSpacing(0)
@@ -263,7 +279,7 @@ class MainMenu(QDialog):
         super().__init__(parent)
         settings.release_league()
         self.setWindowTitle("Gridiron GM")
-        self.setWindowIcon(icon("gridiron"))
+        self.setWindowIcon(ui_art.game_icon())
         self.setWindowFlags(Qt.WindowType.Window | Qt.WindowType.WindowMinMaxButtonsHint
                             | Qt.WindowType.WindowCloseButtonHint)
         self.setObjectName("menu")
@@ -355,6 +371,7 @@ class MainMenu(QDialog):
         load.setEnabled(bool(n))
         lay.addWidget(load)
         lay.addWidget(self._row("Settings", "sliders", self.open_settings))
+        lay.addWidget(self._row("Customize", "brush", self.open_customize))
         if shortcut.available() and not shortcut.exists():
             lay.addWidget(self._row("Add desktop icon", "desktop", self._shortcut))
         lay.addWidget(self._row("Quit", "exit", lambda: self._pick("quit")))
@@ -659,6 +676,11 @@ class MainMenu(QDialog):
         from ui_dialogs import SettingsDialog
         SettingsDialog(self).exec()
 
+    def open_customize(self):
+        from ui_customize import CustomizeDialog
+        if CustomizeDialog(self).exec():
+            self.apply_theme()
+
     def apply_theme(self):
         from ui_main import apply_palette
         app = QApplication.instance()
@@ -673,7 +695,7 @@ class NewGameDialog(QDialog):
     def __init__(self, parent=None, club=None):
         super().__init__(parent)
         self.setWindowTitle("Gridiron GM — New Career")
-        self.setWindowIcon(icon("gridiron"))
+        self.setWindowIcon(ui_art.game_icon())
         self.resize(1240, 800)
         self.league = None
         self.selected = None
@@ -844,7 +866,7 @@ class LoadDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setWindowTitle("Gridiron GM — Load Game")
-        self.setWindowIcon(icon("gridiron"))
+        self.setWindowIcon(ui_art.game_icon())
         self.resize(1240, 720)
         self.path = None
         root = QVBoxLayout(self)

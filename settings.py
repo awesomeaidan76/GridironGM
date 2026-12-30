@@ -5,8 +5,9 @@ the game files). Every slider in the Settings window maps to a key here.
 import json
 import os
 
-_DIR = os.path.dirname(os.path.abspath(__file__))
-SETTINGS_FILE = os.path.join(_DIR, "settings.json")
+from app_paths import HOME
+
+SETTINGS_FILE = os.path.join(HOME, "settings.json")
 
 # key: (default, group, label, kind, extra)
 #   kind = "bool" | "int" | "float" | "choice"
@@ -16,6 +17,7 @@ SPEC = {
     "theme":               ("dark", "Display", "Theme", "choice", ["dark", "light"]),
     "accent":              ("sky", "Display", "Accent color", "choice",
                             ["sky", "emerald", "crimson", "royal", "amber", "violet", "teal"]),
+    "color_vision":        ("standard", "Display", "Good and bad colors", "choice", ["standard", "color blind"]),
     "font_size":           (14, "Display", "Font size", "int", (10, 18, 1)),
     "table_density":       ("normal", "Display", "Table density", "choice",
                             ["compact", "normal", "comfortable"]),

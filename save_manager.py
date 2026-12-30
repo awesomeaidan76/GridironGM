@@ -13,10 +13,10 @@ from datetime import datetime
 
 import menu_summary
 import player as player_mod
+from app_paths import HOME
 
 SAVE_VERSION = 2
-_DIR = os.path.dirname(os.path.abspath(__file__))
-SAVE_DIR = os.path.join(_DIR, "saves")
+SAVE_DIR = os.path.join(HOME, "saves")
 AUTO_DIR = os.path.join(SAVE_DIR, "autosaves")
 EXPORT_DIR = os.path.join(SAVE_DIR, "exports")
 
