@@ -438,7 +438,7 @@ def _qb_status(team, lg=None):
         return "searching", None
     q = qbs[0]
     rank = 1 + sum(1 for t in lg.teams.values() if t is not team and _qb1_ovr(t) > q.grade) if lg else 16
-    young = [p for p in qbs if p.age <= 24 and p.pot >= 78]
+    young = [p for p in qbs if p.age <= 24 and p.pot_grade >= 78]
     franchise = q.grade >= QB_FRANCHISE or (rank <= QB_TOP[0] and q.grade >= QB_TOP[1])
     if franchise and q.age >= 35:
         return "ageing star", q

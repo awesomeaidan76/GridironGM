@@ -199,7 +199,7 @@ def ai_free_agency_wave(lg, max_signings=3):
         # depth chart says
         hunt = g is not None and (g.t("stars") >= 0.72 or "Land a star" in fo.focus_of(team))
         if hunt and wave <= 1 and spend >= 0.9:
-            top = sorted({p.position for p in lg.free_agents if p.ovr >= 82},
+            top = sorted({p.position for p in lg.free_agents if p.grade >= 82},
                          key=lambda pos: -needs.get(pos, 0))
             ranked = [(pos, max(needs.get(pos, 0), 0.12)) for pos in top[:2]] + \
                 [kv for kv in ranked if kv[0] not in top[:2]]

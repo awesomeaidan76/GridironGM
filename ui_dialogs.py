@@ -23,9 +23,9 @@ from glossary import RATING_DESC, SETTING_DESC, column_tip, group_label, league_
 from settings import settings, SPEC, GROUPS as SETTING_GROUPS
 from coach import COACH_RATINGS, COACH_RATING_LABELS
 from stats import merge, summary_line
-from ui_theme import GAP, PAGE, ROW, T, accent, attr_color, ca_color, club_tint, morale_color, ovr_color
+from ui_theme import GAP, PAGE, ROW, T, accent, attr_color, ca_color, club_tint, morale_color, ovr_color, team_color
 from ui_widgets import (AttrBar, Card, Chip, DataTable, LineChart, PotentialBar, StatTile, TeamBadge,
-                        SPEED_COLORS, ovr_cell, fit_cell, pot_cell, speed_cell, trend_cell, cell,
+                        SPEED_COLORS, ovr_cell, team_ovr_cell, fit_cell, pot_cell, speed_cell, trend_cell, cell,
                         clear_layout, confirm, divider, h_label, info, money, pot_text, personality,
                         speed_word, team_cell, trait_word, ALIGN_CENTER)
 import ui_stats
@@ -187,7 +187,7 @@ class PlayerDialog(BaseDialog):
             if show:
                 bar = PotentialBar(shown, *p.scouted_pot_range(scouting))
                 bar.setToolTip("Solid: his rating today. Shaded: where your scouts think he could end up. "
-                               "The marks are a backup (55), an average starter (74), a Pro Bowler (82) and an elite player (90).")
+                               "The marks are a backup (65), an average starter (77), a Pro Bowler (84) and an elite player (90).")
                 right.addWidget(bar)
         hl.addLayout(right)
         self.root.addWidget(hero)
@@ -1097,7 +1097,7 @@ class TeamDialog(BaseDialog):
         for k in ("OFF", "DEF", "OVR"):
             v = lg.team_rating(team, k)
             t = StatTile({"OFF": "Offense", "DEF": "Defense", "OVR": "Overall"}[k], v)
-            t.set(v, color=ovr_color(v))
+            t.set(v, color=team_color(v))
             hl.addWidget(t)
         self.root.addWidget(hero)
 
@@ -1557,7 +1557,7 @@ class JobOffersDialog(QDialog):
             t = lg.teams[abbr]
             rec = lg.standings.get(abbr)
             ov = lg.team_rating(t)
-            rows.append([t.full_name, rec.wlt() if rec else "", ovr_cell(ov),
+            rows.append([t.full_name, rec.wlt() if rec else "", team_ovr_cell(ov),
                          getattr(getattr(t, "owner", None), "patience", 10)])
             keys.append(abbr)
         self.table.set_rows(rows, keys)

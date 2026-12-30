@@ -11,7 +11,7 @@ from contracts import fmt_money
 from ratings import stars_text
 import ui_state
 from settings import settings
-from ui_theme import PAD, T, accent, attr_color, ca_color, ovr_color, fs
+from ui_theme import PAD, T, accent, attr_color, ca_color, ovr_color, team_color, fs
 
 USER_ROLE = Qt.ItemDataRole.UserRole
 CHIP_ROLE = Qt.ItemDataRole.UserRole.value + 1        # colour of a cell drawn as a rating chip
@@ -33,7 +33,7 @@ def cell(text, sort=None, color=None, bold=False, tip=None, align=None, chip=Non
 
 
 def ovr_cell(v, show=True):
-    """A 1-99 rating cell (player OVR, team unit rating, scouted estimate)."""
+    """A player's 1-99 rating cell (OVR, scouted estimate)."""
     if not show:
         from ratings import ovr_tier
         return cell(ovr_tier(v), sort=v)
@@ -99,10 +99,15 @@ def trend_cell(p, year):
                 tip=f"{d:+.1f} OVR a year lately." if word != "New" else "No full season to judge him on yet.")
 
 
+def team_ovr_cell(v):
+    """A club's rating cell: its own colours, since 74 is the average club."""
+    return cell(v, sort=v, color=team_color(v), bold=True, chip=team_color(v))
+
+
 def team_cell(value, unit, scale=None):
     """Team unit strength shown on the 1-99 team scale (scale: League.unit_scale())."""
     from ratings import unit_ovr
-    return ovr_cell(unit_ovr(value, unit, scale))
+    return team_ovr_cell(unit_ovr(value, unit, scale))
 
 
 def attr_cell(v):
@@ -849,7 +854,7 @@ class PotentialBar(QWidget):
         p.setBrush(QBrush(QColor(ovr_color(self.ovr))))
         p.drawRoundedRect(QRectF(0, 0, max(8.0, X(self.ovr)), 12), 6, 6)
         p.setPen(QColor(T("muted")))
-        for v in (60, 74, 82, 90):                 # backup, average starter, Pro Bowl, elite
+        for v in (65, 77, 84, 90):                 # backup, average starter, Pro Bowl, elite
             p.drawLine(QPointF(X(v), 13), QPointF(X(v), 17))
             p.drawText(QRectF(X(v) - 15, 18, 30, 14), int(ALIGN_CENTER.value), str(v))
         p.end()

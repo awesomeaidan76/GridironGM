@@ -436,11 +436,17 @@ class Player:
         Projected peak rating. Past his prime a player's ceiling is what he is
         now, unless he is still learning a new position.
         """
+        return ovr_from_ca(self._peak_ca(), self.position)
+
+    @property
+    def pot_grade(self):
+        """His potential on the scale clubs decide by (see grade)."""
+        return grade_from_ca(self._peak_ca(), self.position)
+
+    def _peak_ca(self):
         if self.years_to_peak() <= 0:
-            if self.converted_from:
-                return ovr_from_ca(self._settled_ca(), self.position)
-            return self.ovr
-        return ovr_from_ca(max(self.pa, self._ca), self.position)
+            return self._settled_ca() if self.converted_from else self._ca
+        return max(self.pa, self._ca)
 
     def _settled_ca(self):
         """What a converting veteran rates once he has learned his new position."""
