@@ -1,5 +1,5 @@
 """
-ui_screens_club.py — My Club screens: Home, Roster, Depth Chart, Tactics,
+ui_screens_club.py — My Club screens: Roster, Depth Chart, Tactics,
 Staff and Finances.
 """
 from collections import Counter
@@ -8,7 +8,7 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QKeySequence, QShortcut
 from PyQt6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QGridLayout, QHBoxLayout, QLabel,
                              QListWidget, QListWidgetItem, QPushButton, QScrollArea, QSlider, QSpinBox,
-                             QTabWidget, QTextBrowser, QVBoxLayout, QWidget)
+                             QTabWidget, QVBoxLayout, QWidget)
 
 import capplan
 import free_agency as fa
@@ -21,13 +21,12 @@ import injuries as inj_mod
 from coach import COACH_RATINGS, COACH_RATING_LABELS, OFFENSIVE_SCHEMES, DEFENSIVE_SCHEMES
 from contracts import market_value
 from ratings import (POSITIONS, POSITION_NAMES, key_attributes, attr_abbr, ROSTER_TEMPLATE)
-from season import continue_label
 from settings import settings
-from stats import summary_line, total_tackles
+from stats import summary_line
 from position_fit import DEPTH_SLOTS, RETURN_SLOTS, STARTERS
 from team import TACTIC_SLIDERS
-from ui_theme import GAP, PAGE, ROW, T, accent, attr_color, ca_color, morale_color, ovr_color, result_color, team_color
-from ui_widgets import (AttrBar, Card, Chip, DataTable, DragTable, StatTile, TeamBadge, attr_cell, ovr_cell,
+from ui_theme import GAP, PAGE, ROW, T, accent, attr_color, ca_color, morale_color, ovr_color
+from ui_widgets import (AttrBar, Card, Chip, DataTable, DragTable, StatTile, attr_cell, ovr_cell,
                         fit_cell, pot_cell, speed_cell, trend_cell, cell, clear_layout, confirm, divider,
                         filter_chips, form_cell, h_label, info, money, pot_text, personality,
                         USER_ROLE)
@@ -83,295 +82,7 @@ class Screen(QWidget):
         pass
 
 
-# ── Home ──────────────────────────────────────────────────────────────────────
-
-class HomeScreen(Screen):
-
-    def __init__(self, main):
-        super().__init__(main)
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        self.inner = QWidget()
-        self.inner.setObjectName("screen")
-        self.lay = QVBoxLayout(self.inner)
-        self.lay.setContentsMargins(0, 0, 0, 0)
-        self.lay.setSpacing(GAP)
-        scroll.setWidget(self.inner)
-        self.outer.addWidget(scroll, 1)
-
-    def refresh(self):
-        lg, team = self.lg, self.user
-        clear_layout(self.lay)
-        rec = lg.standings[team.abbr]
-        conf, div = lg.division_of(team.abbr)
-
-        # Guidance banner
-        banner = Card()
-        banner.setStyleSheet(f"QFrame#card {{ border-left: 4px solid {accent()}; }}")
-        msg = QLabel(self._guidance())
-        msg.setWordWrap(True)
-        msg.setTextFormat(Qt.TextFormat.RichText)
-        banner.add(msg)
-        self.lay.addWidget(banner)
-
-        items = inbox.action_items(lg)
-        pressing = [it for it in items if it["priority"] <= 2]
-        if pressing:
-            self.lay.addWidget(inbox_card(self.main, items, limit=min(4, len(pressing))))
-        elif items:
-            note = Card()
-            row = QHBoxLayout()
-            lbl = QLabel(f"Nothing needs a decision now. {len(items)} thing{'s' if len(items) > 1 else ''} "
-                         f"worth a look in your inbox, starting with: {items[0]['title']}.")
-            lbl.setObjectName("muted")
-            lbl.setWordWrap(True)
-            row.addWidget(lbl, 1)
-            go = QPushButton("Open Inbox")
-            go.setObjectName("ghost")
-            go.clicked.connect(lambda: self.main.goto("inbox"))
-            row.addWidget(go)
-            note.body.addLayout(row)
-            self.lay.addWidget(note)
-
-        # Tiles
-        tiles = QHBoxLayout()
-        tiles.setSpacing(GAP)
-        g = max(1, rec.games)
-        tiles.addWidget(StatTile("Points a game", f"{rec.pf / g:.1f}" if rec.games else "—",
-                                 "Scored" if rec.games else "Season not started"))
-        tiles.addWidget(StatTile("Points allowed", f"{rec.pa / g:.1f}" if rec.games else "—",
-                                 "A game" if rec.games else "Season not started"))
-        for k, name in (("OFF", "Offense"), ("DEF", "Defense")):
-            v = lg.team_rating(team, k)
-            rank = sum(1 for x in lg.teams.values() if lg.team_rating(x, k) > v) + 1
-            t = StatTile(name, v, f"#{rank} of {len(lg.teams)}")
-            t.set(v, color=team_color(v))
-            tiles.addWidget(t)
-        tiles.addWidget(StatTile("Payroll", money(team.payroll), f"Cap {money(lg.salary_cap)}"))
-        m = int(team.team_morale)
-        t = StatTile("Morale", m, _morale_word(m))
-        t.set(m, color=morale_color(m))
-        tiles.addWidget(t)
-        g = getattr(lg, "gm", None)
-        if g and (g.get("expectation") or {}).get("label"):
-            tiles.addWidget(StatTile("Owner's goal", g["expectation"]["label"], "This season"))
-        self.lay.addLayout(tiles)
-
-        grid = QGridLayout()
-        grid.setSpacing(GAP)
-        grid.addWidget(self._next_game(), 0, 0)
-        grid.addWidget(self._division(conf, div), 0, 1)
-        grid.addWidget(self._last_game(), 1, 0)
-        grid.addWidget(self._leaders(), 1, 1)
-        grid.addWidget(self._news(), 2, 0)
-        grid.addWidget(self._injuries(), 2, 1)
-        grid.setColumnStretch(0, 3)
-        grid.setColumnStretch(1, 2)
-        self.lay.addLayout(grid)
-        self.lay.addStretch(1)
-        # Scroll rather than squash the cards when the window is short
-        self.inner.setMinimumHeight(self.inner.sizeHint().height())
-
-    def _guidance(self):
-        lg, team = self.lg, self.user
-        ph = lg.phase
-        nxt = f"Press <b>{continue_label(lg)}</b> (top right, or Ctrl+Space) when you're ready."
-        if ph == "regular":
-            injured = [p for p in team.roster if p.is_injured and p.grade >= 70]
-            extra = (f" {len(injured)} key players are injured — check your depth chart (players out "
-                     f"4+ weeks can go on injured reserve from the Roster screen)." if injured else "")
-            return (f"<b>Regular season.</b> Set your tactics and depth chart, then play.{extra} Your "
-                    f"scouts are watching next spring's draft class — put prospects on your focus list "
-                    f"on the <b>Draft</b> screen. {nxt}")
-        if ph == "playoffs":
-            alive = any(team.abbr in v for v in lg.playoff_alive.values())
-            return ("<b>Playoffs.</b> " + ("You're still alive — every snap matters. " if alive
-                                           else "Your season is over. Scout the draft class while you wait. ")
-                    + nxt)
-        if ph == "season_end":
-            return (f"<b>Season review.</b> Awards are in — see History. Combine results are on the "
-                    f"Draft screen, and the owner's verdict is on the Staff screen. {nxt}")
-        if ph == "resign":
-            n = sum(1 for p in team.roster if p.id in lg.expiring)
-            return (f"<b>Re-signing window.</b> {n} of your players have expiring contracts. "
-                    f"Re-sign the ones you want in <b>Finances</b> — anyone unsigned becomes a free "
-                    f"agent when you continue. You may also <b>franchise-tag</b> one of them. {nxt}")
-        if ph == "draft":
-            mine = [(r, pk) for r, pk, a in lg.draft_order[lg.draft_index:] if a == team.abbr]
-            picks = ", ".join(f"R{r} #{pk}" for r, pk in mine[:7]) or "none left"
-            return (f"<b>Draft day.</b> Your remaining picks: {picks}. Make your selections on the "
-                    f"<b>Draft</b> screen; continuing auto-drafts any picks you haven't used.")
-        if ph == "free_agency":
-            return (f"<b>Free agency.</b> Cap space: {money(team.cap_space(lg.salary_cap))}. Make "
-                    f"offers on the <b>Free Agency</b> screen before rival teams sign the best "
-                    f"players. {nxt}")
-        if ph == "preseason":
-            over = fa.active_count(team) - settings["roster_size"]
-            cut = (f" You're {over} over the {settings['roster_size']}-man limit — release players "
-                   f"or the lowest-value ones will be cut automatically." if over > 0 else "")
-            return (f"<b>Training camp.</b> Player development happens when the new season starts. "
-                    f"Young players you don't need on the 53 can go to the practice squad."
-                    f"{cut} {nxt}")
-        return nxt
-
-    def _next_game(self):
-        lg, team = self.lg, self.user
-        card = Card("Next Game")
-        game = None
-        if lg.phase == "regular":
-            for w in range(lg.week, len(lg.schedule)):
-                for h, a in lg.schedule[w]:
-                    if team.abbr in (h, a):
-                        game = (w + 1, h, a)
-                        break
-                if game:
-                    break
-        if not game:
-            lbl = QLabel("No game scheduled." if lg.phase != "playoffs" else
-                         "Playoff matchups are on the Playoffs screen.")
-            lbl.setObjectName("muted")
-            card.add(lbl)
-            return card
-        wk, h, a = game
-        opp = lg.teams[a if h == team.abbr else h]
-        row = QHBoxLayout()
-        row.addWidget(TeamBadge(team, 44))
-        mid = QVBoxLayout()
-        mid.addWidget(h_label(f"Week {wk}: {'vs' if h == team.abbr else '@'} {opp.full_name}", "h3"))
-        orec = lg.standings[opp.abbr]
-        sub = QLabel(f"{opp.abbr} {orec.wlt()} · OVR {lg.team_rating(opp)} · {opp.coach.off_scheme} / "
-                     f"{opp.coach.def_scheme}")
-        sub.setObjectName("sub")
-        mid.addWidget(sub)
-        row.addLayout(mid, 1)
-        row.addWidget(TeamBadge(opp, 44))
-        card.body.addLayout(row)
-        for label, a_key, b_key in (("Your offense vs their defense", "OFF", "DEF"),
-                                    ("Your defense vs their offense", "DEF", "OFF")):
-            a, b = lg.team_rating(team, a_key), lg.team_rating(opp, b_key)
-            col = T("good") if a - b >= 4 else T("bad") if b - a >= 4 else T("text2")
-            l = QLabel(f"{label}: <b style='color:{col}'>{a} vs {b}</b>")
-            l.setTextFormat(Qt.TextFormat.RichText)
-            card.add(l)
-        return card
-
-    def _last_game(self):
-        lg, team = self.lg, self.user
-        card = Card("Last Result")
-        games = lg.team_results(team.abbr)
-        if not games:
-            lbl = QLabel("No games played yet this season.")
-            lbl.setObjectName("muted")
-            card.add(lbl)
-            return card
-        g = games[-1]
-        mine, theirs = g.score_of(team.abbr), g.score_of(g.opponent(team.abbr))
-        r = "W" if mine > theirs else "L" if mine < theirs else "T"
-        l = QLabel(f"<span style='color:{result_color(r)}; font-weight:800'>{r}</span>  "
-                   f"{g.summary()}" + (f"  ·  {g.playoff}" if g.playoff else ""))
-        l.setTextFormat(Qt.TextFormat.RichText)
-        l.setObjectName("h3")
-        card.add(l)
-        tops = []
-        for pid, line in g.player_stats.items():
-            name, pos, abbr, _ = g.player_meta[pid]
-            if abbr == team.abbr:
-                from stats import fantasy_like_value
-                tops.append((fantasy_like_value(line), name, pos, line))
-        tops.sort(key=lambda x: -x[0])
-        for _, name, pos, line in tops[:3]:
-            lbl = QLabel(f"<b>{name}</b> ({pos}) — {summary_line(line, pos)}")
-            lbl.setTextFormat(Qt.TextFormat.RichText)
-            card.add(lbl)
-        btn = QPushButton("Open in Game Center")
-        btn.setObjectName("ghost")
-        btn.clicked.connect(lambda: self.main.open_game(g))
-        card.add(btn)
-        return card
-
-    def _division(self, conf, div):
-        lg = self.lg
-        card = Card(f"{conf} {div}")
-        table = DataTable(["Team", "W", "L", "T", "PF", "PA", "Strk"], stretch=0, sortable=False)
-        rows, keys = [], []
-        for r in lg.division_standings(conf, div):
-            t = lg.teams[r.abbr]
-            mine = r.abbr == lg.user_abbr
-            rows.append([cell(t.full_name, bold=mine, color=accent() if mine else None),
-                         r.w, r.l, r.t, r.pf, r.pa, r.streak])
-            keys.append(r.abbr)
-        table.set_rows(rows, keys)
-        table.fit_height()
-        table.on_activate = self.main.open_team
-        card.add(table)
-        return card
-
-    def _leaders(self):
-        team = self.user
-        card = Card("Team Leaders")
-        cats = [("Passing", "pass_yds", "yds"), ("Rushing", "rush_yds", "yds"),
-                ("Receiving", "rec_yds", "yds"), ("Tackles", None, "tkl"),
-                ("Sacks", "sacks", "sk"), ("Interceptions", "def_int", "int")]
-        for label, key, unit in cats:
-            if key is None:
-                best = max(team.roster, key=lambda p: total_tackles(p.season_stats))
-                v = total_tackles(best.season_stats)
-            else:
-                best = max(team.roster, key=lambda p: p.season_stats[key])
-                v = best.season_stats[key]
-            txt = f"<span style='color:{T('muted')}'>{label}</span>  <b>{best.name}</b> " \
-                  f"({best.position}) {v:g} {unit}" if v else \
-                  f"<span style='color:{T('muted')}'>{label}</span>  —"
-            l = QLabel(txt)
-            l.setTextFormat(Qt.TextFormat.RichText)
-            card.add(l)
-        return card
-
-    def _news(self):
-        lg = self.lg
-        card = Card("Latest News")
-        items = [n for n in reversed(lg.news) if n[4] == lg.user_abbr or n[2] in
-                 ("Championship", "Awards", "League", "Hall of Fame", "Trade", "Coaching")][:10]
-        box = QTextBrowser()
-        box.setOpenExternalLinks(False)
-        box.setMinimumHeight(240)
-        box.setHtml(news_html(items))
-        card.add(box)
-        return card
-
-    def _injuries(self):
-        team = self.user
-        card = Card("Injury Report")
-        inj = sorted((p for p in team.roster if p.is_injured), key=lambda p: -p.ovr)
-        if not inj:
-            lbl = QLabel("No injuries. Full strength.")
-            lbl.setObjectName("muted")
-            card.add(lbl)
-        for p in inj[:8]:
-            wk = max(0, p.injury["weeks"])
-            l = QLabel(f"<b>{p.name}</b> {p.position} — {p.injury['name']}, "
-                       f"<span style='color:{T('bad')}'>{'season' if p.injury.get('season_ending') else f'{wk} wk'}</span>")
-            l.setTextFormat(Qt.TextFormat.RichText)
-            card.add(l)
-        card.body.addStretch(1)
-        return card
-
-
-def _ordinal(n):
-    return {1: "1st", 2: "2nd", 3: "3rd"}.get(n, f"{n}th")
-
-
-def _morale_word(m):
-    if m >= 80:
-        return "Superb"
-    if m >= 65:
-        return "Good"
-    if m >= 50:
-        return "Okay"
-    if m >= 35:
-        return "Poor"
-    return "Very poor"
-
+# ── News and inbox rows ───────────────────────────────────────────────────────
 
 NEWS_COLORS = {"Injury": "bad", "Championship": "gold", "Awards": "gold", "Hall of Fame": "gold",
                "Trade": "info", "Signing": "info", "Release": "warn", "Coaching": "warn",

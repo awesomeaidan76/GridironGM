@@ -22,6 +22,7 @@ from settings import settings
 from stats import fantasy_like_value, summary_line, total_tackles
 from ui_screens_club import Screen, news_html, NEWS_COLORS
 from ui_theme import GAP, ROW, T, accent, ca_color, ovr_color, result_color
+from ui_art import badge_icon
 from ui_widgets import (Card, DataTable, LineChart, StatTile, TeamBadge, ovr_cell, fit_cell, pot_cell,
                         speed_cell, trend_cell, team_cell, cell, clear_layout, filter_chips, h_label, money,
                         pot_text, personality)
@@ -531,7 +532,7 @@ class StandingsScreen(Screen):
         t = lg.teams[r.abbr]
         mine = r.abbr == lg.user_abbr
         name = (f"{seed}. " if seed else "") + t.full_name
-        return [cell(name, bold=mine, color=accent() if mine else None), r.w, r.l, r.t,
+        return [cell(name, bold=mine, color=accent() if mine else None, icon=badge_icon(t)), r.w, r.l, r.t,
                 cell(f"{r.pct:.3f}".lstrip("0"), r.pct), r.pf, r.pa,
                 cell(f"{r.diff:+d}", r.diff, color=T("good") if r.diff > 0 else T("bad") if r.diff < 0 else None),
                 f"{r.div_w}-{r.div_l}" + (f"-{r.div_t}" if r.div_t else ""),
@@ -963,7 +964,7 @@ class TeamsScreen(Screen):
             u = t.unit_ratings()
             r = lg.standings[t.abbr]
             mine = t.abbr == lg.user_abbr
-            rows.append([cell(t.full_name, bold=mine, color=accent() if mine else None), t.conference,
+            rows.append([cell(t.full_name, bold=mine, color=accent() if mine else None, icon=badge_icon(t)), t.conference,
                          t.division, cell(r.wlt(), r.pct), team_cell(u["OVR"], "OVR", sc),
                          team_cell(u["OFF"], "OFF", sc), team_cell(u["DEF"], "DEF", sc), t.coach.name, t.coach.off_scheme,
                          t.coach.def_scheme, cell(money(t.payroll), t.payroll), t.titles])
@@ -981,7 +982,7 @@ class TeamsScreen(Screen):
             o = fo.owner_traits(t.owner)
             mine = t.abbr == lg.user_abbr
             plan = t.plan or {}
-            rows.append([cell(t.full_name, bold=mine, color=accent() if mine else None),
+            rows.append([cell(t.full_name, bold=mine, color=accent() if mine else None, icon=badge_icon(t)),
                          "—" if mine else fo.plan_of(t), ", ".join(plan.get("focus") or []) if not mine else "",
                          "You" if g is None else g.name, "" if g is None else g.archetype,
                          "" if g is None else ", ".join(g.trait_words(3)),

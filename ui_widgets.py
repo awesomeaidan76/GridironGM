@@ -1,14 +1,17 @@
 """
 ui_widgets.py — reusable widgets: sortable tables, cards, tiles, bars, charts.
 """
+import math
+
 from PyQt6.QtCore import Qt, QRectF, QPointF, QSize
-from PyQt6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPen, QBrush, QPainterPath
+from PyQt6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPen, QBrush, QPainterPath, QPolygonF
 from PyQt6.QtWidgets import (QAbstractItemView, QFrame, QHBoxLayout, QHeaderView, QLabel, QMenu,
                              QMessageBox, QPushButton, QSizePolicy, QStyledItemDelegate,
                              QStyleOptionViewItem, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from contracts import fmt_money
 from ratings import stars_text
+import ui_art
 import ui_state
 from settings import settings
 from ui_theme import PAD, T, accent, attr_color, ca_color, ovr_color, team_color, fs
@@ -26,10 +29,10 @@ def money(v):
     return fmt_money(int(v))
 
 
-def cell(text, sort=None, color=None, bold=False, tip=None, align=None, chip=None):
+def cell(text, sort=None, color=None, bold=False, tip=None, align=None, chip=None, icon=None):
     """A table cell spec: display text plus optional sort key, colour, etc. chip: draw it on this colour."""
     return {"text": "" if text is None else str(text), "sort": sort, "color": color,
-            "bold": bold, "tip": tip, "align": align, "chip": chip}
+            "bold": bold, "tip": tip, "align": align, "chip": chip, "icon": icon}
 
 
 def ovr_cell(v, show=True):
@@ -314,6 +317,7 @@ class DataTable(QTableWidget):
         self.setAlternatingRowColors(True)
         self.setShowGrid(False)
         self.setWordWrap(False)
+        self.setIconSize(QSize(20, 20))
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         hh = self.horizontalHeader()
         hh.setHighlightSections(False)
@@ -411,6 +415,8 @@ class DataTable(QTableWidget):
                         item.setFont(bold)
                     if value["tip"]:
                         item.setToolTip(value["tip"])
+                    if value.get("icon") is not None:
+                        item.setIcon(value["icon"])
                     if value.get("chip"):
                         item.setData(CHIP_ROLE, value["chip"])
                         if c not in self._chip_cols:
@@ -457,7 +463,8 @@ class DataTable(QTableWidget):
         f.setBold(True)
         fm = QFontMetrics(f)
         longest = sorted(texts, key=len, reverse=True)[:12]
-        self._name_floor = min(NAME_MAX, max(int(fm.horizontalAdvance(t)) for t in longest) + 22)
+        self._name_floor = min(NAME_MAX, max(int(fm.horizontalAdvance(t)) for t in longest) + 22
+                               + (26 if any(isinstance(r[c], dict) and r[c].get("icon") for r in rows[:1]) else 0))
 
     def _is_name_column(self, c):
         head = self.horizontalHeaderItem(c)
@@ -664,12 +671,7 @@ class TeamBadge(QLabel):
             self.set_team(team)
 
     def set_team(self, team):
-        c1, c2 = team.colors
-        self.setText(team.abbr)
-        r = self._size // 2
-        self.setStyleSheet(f"background: {c1}; color: #ffffff; border: 2px solid {c2};"
-                           f"border-radius: {r}px; font-weight: 800;"
-                           f"font-size: {max(8, self._size // 3 - 1)}px;")
+        self.setPixmap(ui_art.badge(team.abbr, team.colors, self._size, max(1.0, self.devicePixelRatioF())))
 
 
 class Chip(QLabel):
@@ -700,7 +702,7 @@ class AttrBar(QWidget):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         w, h = self.width(), self.height()
         num_w = 34
-        name_w = int(w * 0.48)
+        name_w = max(int(w * 0.48), min(152, w - num_w - 60))      # room for the longest skill names
         p.setPen(QColor(T("text2")))
         p.drawText(QRectF(0, 0, name_w, h), int(ALIGN_LEFT.value), self.name)
         col = QColor(attr_color(self.value) if self.maximum == 100 else ca_color(self.value))
@@ -752,7 +754,7 @@ class LineChart(QWidget):
         y0, y1 = min(ys), max(ys)
         if x1 == x0:
             x0, x1 = x0 - 1, x1 + 1
-        pad = (y1 - y0) * 0.12 or 1.0
+        pad = (y1 - y0) * 0.12 or 4.0
         y0, y1 = y0 - pad, y1 + pad
         pw, ph = w - left - right, h - top - bottom
 
@@ -770,11 +772,12 @@ class LineChart(QWidget):
             p.drawLine(QPointF(left, gy), QPointF(w - right, gy))
             val = y1 - (y1 - y0) * i / 4
             p.setPen(QColor(T("muted")))
-            p.drawText(QRectF(0, gy - 8, left - 6, 16), int(ALIGN_RIGHT.value), f"{val:.1f}")
+            p.drawText(QRectF(0, gy - 8, left - 6, 16), int(ALIGN_RIGHT.value),
+                       f"{val:.0f}" if y1 - y0 >= 8 else f"{val:.1f}")
         step = max(1, int(round((x1 - x0) / 8.0)))
         x = int(x0)
         while x <= x1:
-            p.drawText(QRectF(X(x) - 20, h - bottom + 6, 40, 16), int(ALIGN_CENTER.value), str(x))
+            p.drawText(QRectF(min(X(x) - 20, w - 40), h - bottom + 6, 40, 16), int(ALIGN_CENTER.value), str(x))
             x += step
         for name, color, s in self.series:
             if not s:
@@ -791,6 +794,53 @@ class LineChart(QWidget):
             p.setBrush(QBrush(QColor(color)))
             for sx, sy in s:
                 p.drawEllipse(QPointF(X(sx), Y(sy)), 2.5, 2.5)
+        p.end()
+
+
+class RadarChart(QWidget):
+    """A player's strengths as a shape: one spoke per group of skills, 20 at the center and 100 at the edge."""
+
+    def __init__(self, spokes, height=200):
+        super().__init__()
+        self.spokes = spokes                     # [(name, value)]
+        self.setFixedHeight(height)
+        self.setToolTip("\n".join(f"{name}: {value:.0f}" for name, value in spokes))
+
+    def paintEvent(self, event):
+        n = len(self.spokes)
+        if n < 3:
+            return
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        cx, cy = self.width() / 2, self.height() / 2
+        r = min(self.height() / 2 - 20, (self.width() / 2 - 72) / 0.87)
+
+        def at(i, share):
+            angle = 2 * math.pi * i / n - math.pi / 2
+            return QPointF(cx + r * share * math.cos(angle), cy + r * share * math.sin(angle))
+
+        p.setPen(QPen(QColor(T("border")), 1))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        for ring in (0.25, 0.5, 0.75, 1.0):
+            p.drawPolygon(QPolygonF([at(i, ring) for i in range(n)]))
+        for i in range(n):
+            p.drawLine(QPointF(cx, cy), at(i, 1.0))
+        fill = QColor(accent())
+        fill.setAlpha(70)
+        p.setBrush(QBrush(fill))
+        p.setPen(QPen(QColor(accent()), 2))
+        p.drawPolygon(QPolygonF([at(i, max(0.04, min(1.0, (v - 20) / 80))) for i, (_, v) in enumerate(self.spokes)]))
+        p.setPen(QColor(T("text2")))
+        for i, (name, _v) in enumerate(self.spokes):
+            q = at(i, 1.0)
+            side = q.x() - cx
+            if abs(side) < 4:
+                box = QRectF(cx - 60, q.y() - 19 if q.y() < cy else q.y() + 2, 120, 17)
+                align = ALIGN_CENTER
+            else:
+                box = QRectF(q.x() + 5, q.y() - 8, 90, 16) if side > 0 else QRectF(0, q.y() - 8, q.x() - 5, 16)
+                align = ALIGN_LEFT if side > 0 else ALIGN_RIGHT
+            p.drawText(box, int(align.value), name)
         p.end()
 
 
