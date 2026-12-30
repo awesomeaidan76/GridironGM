@@ -23,7 +23,7 @@ from glossary import RATING_DESC, SETTING_DESC, column_tip, group_label, league_
 from settings import settings, SPEC, GROUPS as SETTING_GROUPS
 from coach import COACH_RATINGS, COACH_RATING_LABELS
 from stats import merge, summary_line
-from ui_theme import T, accent, attr_color, ca_color, morale_color, ovr_color
+from ui_theme import GAP, PAGE, ROW, T, accent, attr_color, ca_color, club_tint, morale_color, ovr_color
 from ui_widgets import (AttrBar, Card, Chip, DataTable, LineChart, PotentialBar, StatTile, TeamBadge,
                         SPEED_COLORS, ovr_cell, fit_cell, pot_cell, speed_cell, trend_cell, cell,
                         clear_layout, confirm, divider, h_label, info, money, pot_text, personality,
@@ -32,10 +32,10 @@ import ui_stats
 
 
 def _hero_style(team):
-    c1 = team.colors[0] if team else T("bg2")
+    c1 = club_tint(team.colors[0]) if team else T("bg2")
     return (f"QFrame#hero {{ background: qlineargradient(x1:0, y1:0, x2:1, y2:0, "
             f"stop:0 {c1}, stop:0.65 {T('bg2')}, stop:1 {T('bg2')}); "
-            f"border: 1px solid {T('border')}; border-radius: 12px; }}")
+            f"border: 1px solid {T('border')}; border-radius: 4px; }}")
 
 
 class BaseDialog(QDialog):
@@ -45,8 +45,8 @@ class BaseDialog(QDialog):
         self.setWindowTitle(title)
         self.resize(w, h)
         self.root = QVBoxLayout(self)
-        self.root.setContentsMargins(18, 18, 18, 14)
-        self.root.setSpacing(12)
+        self.root.setContentsMargins(*PAGE)
+        self.root.setSpacing(ROW)
 
 
 # ── Player profile ────────────────────────────────────────────────────────────
@@ -75,7 +75,7 @@ class PlayerDialog(BaseDialog):
         hero.setObjectName("hero")
         hero.setStyleSheet(_hero_style(team))
         hl = QHBoxLayout(hero)
-        hl.setContentsMargins(18, 14, 18, 14)
+        hl.setContentsMargins(12, 8, 12, 8)
         hl.setSpacing(14)
         if team:
             hl.addWidget(TeamBadge(team, 52))
@@ -194,7 +194,7 @@ class PlayerDialog(BaseDialog):
 
         # Tiles
         tiles = QHBoxLayout()
-        tiles.setSpacing(10)
+        tiles.setSpacing(GAP)
         t1 = StatTile("Morale", p.morale, "Happiness at the club")
         t1.set(p.morale, color=morale_color(p.morale))
         t1.setToolTip(column_tip("Morale"))
@@ -224,7 +224,7 @@ class PlayerDialog(BaseDialog):
         tabs.addTab(self._attributes_tab(), "Attributes")
         tabs.addTab(self._stats_tab(), "Career Stats")
         tabs.addTab(self._log_tab(), "Game Log")
-        tabs.addTab(self._history_tab(), "Development & History")
+        tabs.addTab(self._history_tab(), "Development && History")
         tabs.addTab(self._positions_tab(), "Positions")
         self.root.addWidget(tabs, 1)
 
@@ -276,14 +276,14 @@ class PlayerDialog(BaseDialog):
         p = self.p
         w = QWidget()
         outer = QVBoxLayout(w)
-        outer.setContentsMargins(0, 8, 0, 0)
+        outer.setContentsMargins(0, ROW, 0, 0)
         show_all = QCheckBox("Show every attribute")
         outer.addWidget(show_all)
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         inner = QWidget()
         grid = QGridLayout(inner)
-        grid.setSpacing(10)
+        grid.setSpacing(GAP)
         grid.setContentsMargins(0, 0, 0, 0)
         scroll.setWidget(inner)
         outer.addWidget(scroll, 1)
@@ -339,7 +339,7 @@ class PlayerDialog(BaseDialog):
         p = self.p
         w = QWidget()
         lay = QVBoxLayout(w)
-        lay.setContentsMargins(0, 8, 0, 0)
+        lay.setContentsMargins(0, ROW, 0, 0)
         groups = ui_stats.groups_for(p)
         seasons = sorted(p.career.items())
         current = None
@@ -402,7 +402,7 @@ class PlayerDialog(BaseDialog):
         p = self.p
         w = QWidget()
         lay = QVBoxLayout(w)
-        lay.setContentsMargins(0, 8, 0, 0)
+        lay.setContentsMargins(0, ROW, 0, 0)
         table = DataTable(["Week", "Opp", "Result", "Line"], stretch=3, sortable=False)
         rows = []
         for wk, opp, home, result, line in p.game_log:
@@ -442,7 +442,7 @@ class PlayerDialog(BaseDialog):
         p = self.p
         w = QWidget()
         lay = QHBoxLayout(w)
-        lay.setContentsMargins(0, 8, 0, 0)
+        lay.setContentsMargins(0, ROW, 0, 0)
         left = Card("Ability over time")
         chart = LineChart(height=240)
         from ratings import ovr_from_ca
@@ -565,7 +565,7 @@ class PlayerDialog(BaseDialog):
         staff_team = self.user
         w = QWidget()
         lay = QHBoxLayout(w)
-        lay.setContentsMargins(0, 8, 0, 0)
+        lay.setContentsMargins(0, ROW, 0, 0)
         rep = Card("Staff Position Report" if mine else "Your Staff's View")
         rows = fit.staff_report(p, staff_team, lg.year, n=6)
         table = DataTable(["Position", "Today", "Once Learned", "Potential", "Knows It", "Weeks", "Size",
@@ -1084,7 +1084,7 @@ class TeamDialog(BaseDialog):
         hero.setObjectName("hero")
         hero.setStyleSheet(_hero_style(team))
         hl = QHBoxLayout(hero)
-        hl.setContentsMargins(18, 14, 18, 14)
+        hl.setContentsMargins(12, 8, 12, 8)
         hl.addWidget(TeamBadge(team, 56))
         col = QVBoxLayout()
         col.addWidget(h_label(team.full_name, "h1"))
@@ -1198,7 +1198,7 @@ class SettingsDialog(BaseDialog):
             page = QWidget()
             form = QFormLayout(page)
             form.setContentsMargins(8, 12, 8, 8)
-            form.setSpacing(10)
+            form.setSpacing(ROW)
             for key, (default, g, label, kind, extra) in SPEC.items():
                 if g != group:
                     continue
@@ -1322,9 +1322,9 @@ class NewGameDialog(QDialog):
         self.league = None
         self.selected = None
         root = QVBoxLayout(self)
-        root.setContentsMargins(22, 20, 22, 16)
-        root.setSpacing(12)
-        title = QLabel("GRIDIRON GM")
+        root.setContentsMargins(*PAGE)
+        root.setSpacing(ROW)
+        title = QLabel("Gridiron GM")
         title.setObjectName("h1")
         title.setStyleSheet(f"color: {accent()}; font-size: {settings['font_size'] + 16}px;")
         root.addWidget(title)
@@ -1333,7 +1333,7 @@ class NewGameDialog(QDialog):
         root.addWidget(sub)
 
         form = QHBoxLayout()
-        form.setSpacing(10)
+        form.setSpacing(ROW)
         form.addWidget(QLabel("League name:"))
         self.name_edit = QLineEdit("Gridiron Football League")
         form.addWidget(self.name_edit, 2)
@@ -1350,7 +1350,7 @@ class NewGameDialog(QDialog):
         root.addWidget(era_note)
 
         body = QHBoxLayout()
-        body.setSpacing(12)
+        body.setSpacing(GAP)
         self.table = DataTable(["Team", "Conf", "Div", "OVR", "OFF", "DEF", "Coach Scheme",
                                 "Cap Space"], stretch=0)
         self.table.itemSelectionChanged.connect(self._selected)
@@ -1454,7 +1454,7 @@ class LoadDialog(QDialog):
         self.resize(820, 520)
         self.path = None
         root = QVBoxLayout(self)
-        root.setContentsMargins(18, 18, 18, 14)
+        root.setContentsMargins(*PAGE)
         root.addWidget(h_label("Load Game", "h1"))
         self.table = DataTable(["Save", "Team", "Season", "Phase", "Record", "Saved", "Type"],
                                stretch=0)
@@ -1509,7 +1509,7 @@ class StartDialog(QDialog):
         root = QVBoxLayout(self)
         root.setContentsMargins(36, 36, 36, 30)
         root.setSpacing(14)
-        title = QLabel("GRIDIRON GM")
+        title = QLabel("Gridiron GM")
         title.setAlignment(ALIGN_CENTER)
         title.setStyleSheet(f"color: {accent()}; font-size: {settings['font_size'] + 22}px; "
                             f"font-weight: 800;")

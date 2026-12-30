@@ -14,7 +14,7 @@ from contracts import market_value
 from ratings import POSITIONS
 from settings import settings
 from ui_screens_club import Screen, POS_GROUP_FILTERS, pos_matches
-from ui_theme import T, accent, ca_color, ovr_color
+from ui_theme import GAP, T, accent, ca_color, ovr_color
 from ui_widgets import (Card, DataTable, MeterBar, StatTile, ovr_cell, fit_cell, pot_cell, speed_cell,
                         trend_cell, cell, confirm, filter_chips, h_label, info, money, pot_text, personality,
                         USER_ROLE)
@@ -31,14 +31,14 @@ class DraftScreen(Screen):
         self.filter = get()
         self.outer.addWidget(chips)
         body = QHBoxLayout()
-        body.setSpacing(12)
+        body.setSpacing(GAP)
         self.table = DataTable(["Rank", "Name", "Pos", "Age", "Proj", "OVR est", "POT est", "Speed", "Your Sch",
                                 "Scouted", "College", "Region", "40yd", "Bench", "Vert", "Archetype",
                                 "Personality"], stretch=1)
         self.table.on_activate = self.main.open_player
         body.addWidget(self.table, 3)
         side = QVBoxLayout()
-        side.setSpacing(10)
+        side.setSpacing(GAP)
         self.clock = Card("On the Clock")
         self.clock_lbl = QLabel()
         self.clock_lbl.setTextFormat(Qt.TextFormat.RichText)
@@ -68,6 +68,7 @@ class DraftScreen(Screen):
         log.add(self.log)
         side.addWidget(log, 1)
         wrap = QWidget()
+        side.setContentsMargins(0, 0, 0, 0)
         wrap.setLayout(side)
         wrap.setMinimumWidth(340)
         wrap.setMaximumWidth(420)
@@ -305,7 +306,7 @@ class TradeScreen(Screen):
         bar.addStretch(1)
         self.outer.addLayout(bar)
         body = QHBoxLayout()
-        body.setSpacing(12)
+        body.setSpacing(GAP)
         left = Card("Your Roster")
         self.mine = DataTable(["Name", "Pos", "Age", "OVR", "Your Sch", "Salary", "Yrs"], stretch=0)
         left.add(self.mine)
@@ -645,10 +646,10 @@ class TradingBlockScreen(Screen):
         self.outer.addLayout(bar)
 
         body = QHBoxLayout()
-        body.setSpacing(12)
+        body.setSpacing(GAP)
         # Roster and block stacked on the left so names and offers both get room to read
         col = QVBoxLayout()
-        col.setSpacing(12)
+        col.setSpacing(GAP)
         left = Card("Your Players and Picks")
         self.mine = DataTable(["Name", "Pos", "Age", "OVR", "Your Sch", "Salary", "Yrs"], stretch=0)
         left.add(self.mine)

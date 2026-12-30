@@ -8,6 +8,11 @@ stay UI-free (see `docs/ARCHITECTURE.md`).
 - Play: `python main.py` (Windows users run `Play.bat`, which makes a venv and installs PyQt6).
 - UI smoke test (no display needed, uses the strict fake PyQt6 in `tests/fakeqt`):
   `python tools/ui_test.py` — clicks through every screen over two seasons. Must pass before committing.
+- Pictures of every screen (needs the real PyQt6, no display): `python tools/ui_shots.py OUT [--save league.pkl]
+  [--size 1440x900] [--theme dark|light] [--only home,roster]`; also prints ms per screen and names cut off. Take
+  before and after pictures for every interface change, and look at them.
+- Look checks (contrast in both themes, bundled fonts and icons, settings upgrade): `python -m pytest tests/test_theme.py`.
+  Colors and spacing come from `ui_theme.py` only.
 - Glossary coverage (every table header, setting and slider reading explained): `python -m pytest tests/test_glossary.py`.
 - Sim calibration vs NFL averages: `python tools/calibrate.py [games] [seed]`.
 - Player-level distributions (carry/target shares, 1,000-yard seasons, leaders):

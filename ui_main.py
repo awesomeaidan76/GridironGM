@@ -6,7 +6,7 @@ import os
 import traceback
 
 from PyQt6.QtCore import Qt, QThread, pyqtSignal
-from PyQt6.QtGui import QColor, QKeySequence, QPalette, QShortcut
+from PyQt6.QtGui import QColor, QFontDatabase, QKeySequence, QPalette, QShortcut
 from PyQt6.QtWidgets import (QApplication, QDialog, QFrame, QHBoxLayout, QInputDialog, QLabel,
                              QMainWindow, QMenu, QMessageBox, QPushButton, QScrollArea,
                              QStackedWidget, QToolButton, QVBoxLayout, QWidget)
@@ -24,18 +24,18 @@ from ui_screens_league import (GameCenterScreen, HistoryScreen, NewsScreen, Play
                                PlayoffsScreen, ScheduleScreen, StandingsScreen, StatsScreen,
                                TeamsScreen, GlossaryScreen)
 from ui_screens_moves import DraftScreen, FreeAgencyScreen, TradeScreen, TradingBlockScreen
-from ui_theme import T, accent, stylesheet, palette
+from ui_theme import FONT_DIR, FONT_FILES, T, accent, accent_fill, display_family, palette, stylesheet
 from ui_widgets import DataTable, TeamBadge, confirm, info
 
 NAV = [
-    ("MY CLUB", [("home", "Home"), ("inbox", "Inbox"), ("roster", "Roster"), ("depth", "Depth Chart"),
+    ("My club", [("home", "Home"), ("inbox", "Inbox"), ("roster", "Roster"), ("depth", "Depth Chart"),
                  ("tactics", "Tactics"), ("gameplan", "Game Plan"), ("staff", "Staff"),
                  ("finances", "Finances"), ("capplan", "Cap Planner")]),
-    ("LEAGUE", [("schedule", "Schedule"), ("game", "Game Center"), ("standings", "Standings"),
+    ("League", [("schedule", "Schedule"), ("game", "Game Center"), ("standings", "Standings"),
                 ("stats", "Stats"), ("players", "Players"), ("teams", "Teams"),
                 ("playoffs", "Playoffs"), ("history", "History"), ("news", "News"),
                 ("glossary", "Glossary")]),
-    ("TRANSACTIONS", [("draft", "Draft"), ("fa", "Free Agency"), ("trades", "Trades"),
+    ("Transactions", [("draft", "Draft"), ("fa", "Free Agency"), ("trades", "Trades"),
                       ("block", "Trading Block")]),
 ]
 
@@ -54,7 +54,21 @@ WINDOWS = []          # keep references so windows aren't garbage collected
 ERROR_LOG = os.path.join(os.path.dirname(os.path.abspath(__file__)), "gridiron_errors.log")
 
 
+_fonts_loaded = []
+
+
+def load_fonts():
+    """Make the bundled fonts available to the application (once)."""
+    if _fonts_loaded:
+        return
+    for name in FONT_FILES:
+        path = os.path.join(FONT_DIR, name)
+        if os.path.exists(path):
+            _fonts_loaded.append(QFontDatabase.addApplicationFont(path))
+
+
 def apply_palette(app):
+    load_fonts()
     p = palette()
     pal = QPalette()
     for role, key in ((QPalette.ColorRole.Window, "bg0"), (QPalette.ColorRole.WindowText, "text"),
@@ -63,7 +77,7 @@ def apply_palette(app):
                       (QPalette.ColorRole.ButtonText, "text"), (QPalette.ColorRole.ToolTipBase, "card"),
                       (QPalette.ColorRole.ToolTipText, "text"), (QPalette.ColorRole.PlaceholderText, "muted")):
         pal.setColor(role, QColor(p[key]))
-    pal.setColor(QPalette.ColorRole.Highlight, QColor(accent()))
+    pal.setColor(QPalette.ColorRole.Highlight, QColor(accent_fill()))
     pal.setColor(QPalette.ColorRole.HighlightedText, QColor("#ffffff"))
     app.setPalette(pal)
     app.setStyleSheet(stylesheet())
@@ -155,10 +169,10 @@ class MainWindow(QMainWindow):
     def _topbar(self):
         bar = QFrame()
         bar.setObjectName("topbar")
-        bar.setFixedHeight(60)
+        bar.setFixedHeight(48)
         lay = QHBoxLayout(bar)
-        lay.setContentsMargins(16, 8, 16, 8)
-        lay.setSpacing(10)
+        lay.setContentsMargins(8, 4, 8, 4)
+        lay.setSpacing(6)
         self.back_btn = QToolButton()
         self.back_btn.setText("◀")
         self.back_btn.setToolTip("Back (Alt+Left)")
@@ -169,14 +183,15 @@ class MainWindow(QMainWindow):
         self.fwd_btn.setToolTip("Forward (Alt+Right)")
         self.fwd_btn.clicked.connect(self.go_forward)
         lay.addWidget(self.fwd_btn)
-        logo = QLabel("GRIDIRON GM")
-        logo.setStyleSheet(f"color: {accent()}; font-weight: 900; font-size: {settings['font_size'] + 3}px;")
+        logo = QLabel("Gridiron GM")
+        logo.setStyleSheet(f"font-family: {display_family()}; font-weight: 800; "
+                           f"font-size: {settings['font_size'] + 4}px;")
         lay.addWidget(logo)
         sep = QFrame()
         sep.setFrameShape(QFrame.Shape.VLine)
         sep.setStyleSheet(f"color: {T('border')};")
         lay.addWidget(sep)
-        self.badge = TeamBadge(self.lg.user_team, 36)
+        self.badge = TeamBadge(self.lg.user_team, 34)
         lay.addWidget(self.badge)
         col = QVBoxLayout()
         col.setSpacing(0)
@@ -224,7 +239,7 @@ class MainWindow(QMainWindow):
         self.sim_btn.setMenu(sm)
         lay.addWidget(self.sim_btn)
         self.cont_btn = QPushButton("Continue ▸")
-        self.cont_btn.setObjectName("primary")
+        self.cont_btn.setObjectName("go")
         self.cont_btn.setToolTip("Advance the league (Ctrl+Space)")
         self.cont_btn.setMinimumWidth(200)
         self.cont_btn.clicked.connect(self.continue_clicked)
@@ -234,15 +249,15 @@ class MainWindow(QMainWindow):
     def _sidebar(self):
         side = QFrame()
         side.setObjectName("sidebar")
-        side.setFixedWidth(208)
+        side.setFixedWidth(178)
         lay = QVBoxLayout(side)
-        lay.setContentsMargins(10, 14, 10, 14)
-        lay.setSpacing(2)
+        lay.setContentsMargins(0, 2, 0, 6)
+        lay.setSpacing(0)
         self.nav_buttons = {}
         for group, items in NAV:
             cap = QLabel(group)
             cap.setObjectName("caps")
-            cap.setContentsMargins(8, 10, 0, 4)
+            cap.setContentsMargins(14, 7, 0, 2)
             lay.addWidget(cap)
             for key, label in items:
                 b = QPushButton(label)
@@ -254,11 +269,12 @@ class MainWindow(QMainWindow):
         lay.addStretch(1)
         hint = QLabel("Ctrl+Space: Continue\nCtrl+S: Save\nAlt+←/→: Back / Forward")
         hint.setObjectName("muted")
+        hint.setContentsMargins(14, 0, 0, 0)
         lay.addWidget(hint)
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setWidget(side)
-        scroll.setFixedWidth(210)
+        scroll.setFixedWidth(180)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         return scroll
 
