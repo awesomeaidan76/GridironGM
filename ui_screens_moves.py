@@ -26,13 +26,13 @@ from ui_widgets import (DataTable, MeterBar, ovr_cell, fit_cell, pot_cell, speed
 # ── Draft ─────────────────────────────────────────────────────────────────────
 
 DRAFT_VIEWS = {
-    "board": ["Rank", "Name", "Pos", "Age", "Proj", "OVR est", "POT est", "Speed", "Your Sch", "Scouted", "College"],
+    "board": ["Rank", "Name", "Pos", "Age", "Proj", "OVR est", "POT est", "Speed", "Your Sch", "Hype", "Scouted", "College"],
     "combine": ["Rank", "Name", "Pos", "Age", "OVR est", "40yd", "Bench", "Vert", "Archetype", "Personality", "Region"],
 }
 
 
 # Left out first when the window is narrow; the card beside the board shows them all
-DRAFT_OPTIONAL = {"board": (("College",), ("Scouted",), ("Speed",), ("Proj",), ("Your Sch",)),
+DRAFT_OPTIONAL = {"board": (("College",), ("Scouted",), ("Hype",), ("Speed",), ("Proj",), ("Your Sch",)),
                   "combine": (("Region",), ("Personality",), ("Archetype",))}
 
 
@@ -153,6 +153,7 @@ class DraftScreen(Screen):
                 "Proj": lambda: cell(f"R{p.proj_round}" if p.proj_round and p.proj_round <= 7 else "UDFA", p.proj_rank),
                 "OVR est": lambda: ovr_cell(ovr), "POT est": lambda: pot, "Speed": lambda: speed_cell(p, user),
                 "Your Sch": lambda: fit_cell(p, user, ovr), "Scouted": lambda: known, "College": lambda: p.college,
+                "Hype": lambda: cell(p.reputation, p.reputation, bold=bool(p.college_honour), tip=p.college_honour),
                 "Region": lambda: staff_mod.college_region(p.college),
                 "40yd": lambda: cell(f"{c['forty']:.2f}" if c.get("forty") else "—", c.get("forty", 99)),
                 "Bench": lambda: cell(c.get("bench", "—"), c.get("bench", 0)),

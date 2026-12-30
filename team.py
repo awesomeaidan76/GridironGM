@@ -14,6 +14,7 @@ import scheme_ovr
 from ratings import OVR_ANCHORS, OVR_SPREAD
 import substitutions as sub
 import benching
+import reputation
 from packages import PACKAGE_SLOTS
 
 # Auto sort's preference for a player's own position (CA points): someone out of
@@ -82,6 +83,7 @@ class Team:
     youth_boost = 0.0        # extra depth-chart credit for young players (rebuilding clubs play the kids)
     depth_auto = False       # keep every depth chart slot auto sorted (locked players stay where they are)
     depth_locks = None       # {slot: [player ids]} players auto sort never moves
+    fan_base = None          # the market's own fan support, set the first time support moves (reputation.py)
     cpu_starters = None      # {slot: [player ids]} a CPU staff's starters at the last weekly look (benching.py)
     cpu_oop = None           # {slot: [player ids]} players a CPU staff has chosen to start out of position
     cpu_role = None          # {slot: [player id, place]} a CPU star's part-time second role (two-way players)
@@ -211,8 +213,9 @@ class Team:
             if slot == p.position:
                 # the coach's eye for how a player's game suits his system (scheme_ovr.py)
                 v += SCHEME_DEPTH * scheme_ovr.delta(p, self) * OVR_ANCHORS[p.position][1] / OVR_SPREAD
-            # a name player gets the nod in a close call (how much depends on the coach and owner)
-            v += sub.REP_DEPTH * sub.rep_edge(p.reputation) * benching.star_mult(self)
+            # a name or a fan favourite gets the nod in a close call (how much depends on the coach and
+            # owner, and less as his tape turns against him)
+            v += reputation.depth_credit(self, p)
             # what the staff has seen on tape lately, a high pick's investment, last week's starters
             v += benching.depth_credit(self, p, slot)
             if p.recovery:

@@ -27,6 +27,7 @@ import free_agency as fa
 import position_fit as fit
 import substitutions as sub
 import benching
+import reputation
 from coach import hire_from_tree, generate_coach
 from development import develop, retirement_chance
 from engine import simulate_game
@@ -365,9 +366,13 @@ def _post_week(lg, results):
     _position_learning(lg, results)
     _performance_news(lg, results)
     nego.weekly_holdouts(lg)
+    potw = []
     for yr, wk, award, pid, name, pos, abbr, text in awards_mod.player_of_the_week(lg, results):
+        potw.append(pid)
         if abbr == lg.user_abbr or award.startswith("Offensive"):
             lg.add_news("Awards", f"{award} (week {wk + 1}): {name} ({pos}, {abbr}) — {text}", abbr)
+    reputation.weekly(lg, results, potw)          # fame from this week's games
+    reputation.weekly_incidents(lg)
     if lg.week + 1 == 9:
         _midseason_development(lg)
     staff_mod.weekly_scouting(lg)
@@ -753,21 +758,8 @@ def _archive(lg, p, abbr):
 
 
 def _update_reputations(lg):
-    by_pos = {}
-    for t in lg.teams.values():
-        for p in t.roster:
-            by_pos.setdefault(p.position, []).append(p)
-    for pos, group in by_pos.items():
-        scored = sorted(group, key=lambda p: awards_mod.position_score(p, lg), reverse=True)
-        n = len(scored)
-        for i, p in enumerate(scored):
-            pct = 1.0 - i / max(1, n - 1)
-            delta = (pct - 0.55) * 10
-            if p.season_stats["gp"] < 4:
-                delta -= 3
-            p.reputation = int(max(1, min(100, p.reputation * 0.93 + delta + p.ca * 0.035)))
-    for p in lg.free_agents:
-        p.reputation = int(max(1, p.reputation * 0.85))
+    reputation.season_end(lg)
+    reputation.fan_support_season(lg)
 
 
 def _coaching_carousel(lg):

@@ -112,13 +112,9 @@ def coach_star_lean(c):
 
 
 def star_mult(team):
-    """Multiplier on the reputation edge at this club (1.0 = the usual): coach plus owner."""
-    lean = coach_star_lean(team.coach)
-    owner = getattr(team, "owner", None)
-    if owner is not None:
-        import front_office as fo
-        lean += STAR_OWNERS.get(fo.owner_type(owner), 0.0)
-    return max(0.0, 2.0 * lean)
+    """Multiplier on the reputation edge at this club (1.0 = the usual): coach, owner, empty seats."""
+    import reputation
+    return reputation.star_mult(team)
 
 
 def tape_mult(c):
@@ -222,10 +218,11 @@ PULL_MIN_VOL = 18         # graded snaps before he can be judged
 PULL_MAX = 0.5
 
 
-def pull_chance(qb, backup, line, quarter, diff, coach, star=1.0):
+def pull_chance(qb, backup, line, quarter, diff, coach, star=None):
     """
     The chance a staff pulls its quarterback at the end of this drive. line: his stat line so
-    far today; diff: his side's score minus the other's.
+    far today; diff: his side's score minus the other's; star: how much his name counts with this
+    staff (reputation.name_weight; None = his fame at the usual club).
     """
     if backup is None or quarter < 2 or quarter > 4:
         return 0.0
@@ -239,7 +236,7 @@ def pull_chance(qb, backup, line, quarter, diff, coach, star=1.0):
     bad = expected(qb) - g
     bad -= 0.5 * tape(qb)                         # a run of good games buys patience, a bad run costs it
     bad -= PULL_GAP * (qb.rating_at("QB") - backup.rating_at("QB"))
-    bad -= PULL_REP * sub.rep_edge(qb.reputation) * star
+    bad -= PULL_REP * (sub.rep_edge(qb.reputation) if star is None else star)
     bad += (coach_tape_trust(coach) - 0.5) * 8.0
     if diff < 0:
         bad += min(14, -diff) * 0.35              # the game is slipping away
