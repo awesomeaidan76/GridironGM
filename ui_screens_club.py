@@ -118,7 +118,7 @@ def story_row(main, item, club=True):
 # ── Inbox ─────────────────────────────────────────────────────────────────────
 
 PRIORITY_COLORS = {1: "bad", 2: "warn", 3: "info"}
-PRIORITY_WORDS = {1: "ACT NOW", 2: "SOON", 3: "FYI"}
+PRIORITY_WORDS = {1: " · act now", 2: " · soon", 3: ""}
 
 
 def run_inbox_action(main, item, action):
@@ -166,7 +166,7 @@ def decision_card(main, item):
     col = QVBoxLayout(card)
     col.setContentsMargins(10, 6, 8, 7)
     col.setSpacing(1)
-    col.addWidget(label(KIND_NAMES.get(item["kind"], "To do"), "kind", color))
+    col.addWidget(label(KIND_NAMES.get(item["kind"], "To do") + PRIORITY_WORDS[item["priority"]], "kind", color))
     title = label(item["title"], "strong")
     title.setWordWrap(True)
     col.addWidget(title)
