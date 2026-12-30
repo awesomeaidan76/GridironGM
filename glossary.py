@@ -993,7 +993,7 @@ def column_tip(label, group=None):
 
 SETTING_DESC = {
     # Display
-    "color_vision": "Color blind swaps the green, amber and red of ratings, results and warnings for blue, yellow "
+    "color_vision": "Color blind swaps the blue-to-red colors of ratings and the green, amber and red of results and warnings for blue, yellow "
                     "and orange, which stay different for people who can't tell red from green.",
     "theme": "Dark (easier on the eyes, the default) or light colors for the whole game.",
     "accent": "The highlight color used for buttons, the menu and your club's rows.",
@@ -1006,7 +1006,7 @@ SETTING_DESC = {
     "show_archetype": "Show each player's archetype (Power Back, Slot Receiver...) in tables.",
     "show_hidden_stats": "Reveal hidden traits such as work rate and big-game temperament. Normally the staff "
                          "only hint at them, as a real club would.",
-    "color_attributes": "Colour attribute values from poor (red) to elite (green).",
+    "color_attributes": "Color skill values like every rating: 93 and up blue, 87-92 aqua, 76-86 green, 62-75 lime, below 62 red.",
     "highlight_player_team": "Highlight your club's rows in league tables.",
     # Match Engine (1.0 = the realistic baseline)
     "home_field_advantage": "Whether playing at home helps at all. Off makes every venue neutral.",

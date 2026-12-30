@@ -7,7 +7,8 @@ play-by-play simulation built to behave like real NFL football — for one seaso
 ## How to play (Windows)
 1. Install Python 3 from python.org (tick "Add python.exe to PATH").
 2. Download this repository (Code → Download ZIP) and unzip it into a new folder.
-   To keep your careers, copy the `saves` folder from your previous version into it.
+   To keep your careers, copy the `saves` folder from your previous version into it, or choose
+   **Bring my careers over** on the start menu.
 3. Double-click `Play.bat`. The first launch installs PyQt6 (about a minute).
 
 4. For an icon on your desktop, choose **Add desktop icon** in the main menu. From then on, double-click
@@ -16,7 +17,8 @@ play-by-play simulation built to behave like real NFL football — for one seaso
 **As an app, without Python:** on GitHub open **Actions → Windows app**, press **Run workflow** for an app of the
 latest version, wait for its green tick, click that run and download "Gridiron GM for Windows" at the bottom (you must be signed in). Unzip it anywhere and double-click
 `Gridiron GM`. Or double-click `Build App.bat` to build the same app yourself in `dist`. To bring your careers
-along, copy `saves`, `graphics`, `settings.json` and `ui_state.json` into the app's folder.
+along, choose **Bring my careers over** on the app's start menu and pick your old game folder (nothing in it changes);
+copy `settings.json` and `ui_state.json` yourself if you want the same settings.
 
 On other systems: `pip install PyQt6` then `python main.py`.
 

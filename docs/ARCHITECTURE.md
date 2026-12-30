@@ -54,6 +54,8 @@ Tables go through `ui_widgets.DataTable`: name columns are never narrower than t
 scrolls sideways instead), headers line up with the values under them, and overall ratings are drawn as colored
 chips. `settings.LOOK_VERSION` moves people who never changed the old look to the new one and leaves their own
 choices alone. `tools/ui_shots.py` draws every screen to pictures.
+Ratings from 1 to 99 take their color from `rating_color` (floors 93/87/76/62); levels that are not ratings
+(coaches, facilities, the owner) from `scale_color`.
 
 **The window frame.** `ui_shell.py` holds what surrounds every page: the sidebar (`NAV` lists the five groups of
 screens; Ctrl+B shrinks it to icons), the band in the club's colors with the group's tabs, and the search box
@@ -101,6 +103,8 @@ JSON file next to itself (`career.gsav.json`, built by `menu_summary.build`) wit
 headlines, leaders and division table, so the menu and the Load screen never have to open the league. The file
 is a display copy: it is rebuilt when missing or out of date, a failure to write it never stops a save, and
 building it leaves the league and the random numbers untouched. `shortcut.py` makes the Windows desktop icon.
+People in it carry what a drawn face needs (`menu_summary.person`). `save_manager.bring_over` copies saves, pictures
+and playbooks from another game folder without replacing anything.
 
 ## 2. Data model
 

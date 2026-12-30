@@ -47,7 +47,7 @@ def test_color_blind_palette():
             for name in TEXT:
                 for panel in PANELS:
                     assert contrast(p[name], p[panel]) >= 4.5, (theme, name, panel)
-            for v in (45, 62, 70, 76, 84, 95):
+            for v in (45, 62, 76, 87, 93):
                 c = ui_theme.ovr_color(v)
                 assert contrast(c, p["card"]) >= 4.5 and contrast(c, p["ink"]) >= 4.5, (theme, v, c)
             for a, b in (("good", "bad"), ("good", "warn"), ("warn", "bad")):
@@ -78,6 +78,21 @@ def test_rating_colors():
                 assert contrast(c, p["ink"]) >= 4.5, (theme, v, c, "chip")
     finally:
         settings_mod.settings._data["theme"] = old
+
+
+def test_rating_bands_are_the_owners():
+    """93-99 blue, 87-92 aqua, 76-86 green, 62-75 lime, below 62 red, the same for players, skills and clubs."""
+    for theme in PALETTES:
+        colors = [c for _, c in ui_theme.RATING_BANDS[theme]]
+        old = settings_mod.settings["theme"]
+        try:
+            settings_mod.settings._data["theme"] = theme
+            for lo, hi, want in zip((93, 87, 76, 62, 1), (99, 92, 86, 75, 61), colors):
+                for f in (ui_theme.ovr_color, ui_theme.attr_color, ui_theme.team_color):
+                    assert f(lo) == f(hi) == want, (theme, lo, hi)
+        finally:
+            settings_mod.settings._data["theme"] = old
+        assert len(set(colors)) == 5
 
 
 def test_club_colors_never_hide_the_text():

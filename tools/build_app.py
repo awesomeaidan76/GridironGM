@@ -22,7 +22,8 @@ time: choose "More info", then "Run anyway".
 Keep this folder together, somewhere you can write to (your Desktop or Documents, not Program Files).
 Your saves, settings and pictures are kept here, in: saves, graphics, settings.json, ui_state.json.
 
-Moving from the older version (Play.bat), or to a newer app: copy those four into the new folder.
+Moving from the older version (Play.bat), or to a newer app: choose "Bring my careers over" on the start menu and
+pick the old folder. It copies saves and pictures; copy the two .json files yourself to keep your settings.
 """
 
 

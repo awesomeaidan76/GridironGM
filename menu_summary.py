@@ -10,7 +10,7 @@ import json
 import os
 import random
 
-SUMMARY_VERSION = 1
+SUMMARY_VERSION = 2             # 2: people have what their drawn face needs
 HEADLINES = 10
 
 # News category -> (label on the menu, color name in ui_theme, how much it matters)
@@ -104,6 +104,27 @@ def _split(category, text):
     return text.rstrip("."), ""
 
 
+def person(p, coach=False):
+    """What ui_art needs to draw this man, now that the league itself is not open."""
+    out = {"name": p.name, "age": p.age}
+    if coach:
+        out["coach"] = True
+    for key in () if coach else ("id", "jersey", "height", "weight"):
+        out[key] = getattr(p, key, 0)
+    return out
+
+
+def _subject(lg, text, team):
+    """The first man named in a story: one of the club's own if there is one, else anybody. None if nobody is."""
+    def first(people):
+        found = [(text.find(p.name), i) for i, (p, _c) in enumerate(people) if p.name in text]
+        return people[min(found)[1]] if found else None
+    t = lg.teams.get(team)
+    own = [(p, False) for p in t.roster] + [(t.coach, True)] if t else []
+    hit = first(own) or first([(p, False) for p in lg.all_players(include_fa=True) + lg.retired])
+    return person(*hit) if hit else None
+
+
 def headlines(lg):
     """The best recent stories: newest week first, your club and big events ahead of routine moves."""
     weeks, order = {}, []
@@ -136,7 +157,7 @@ def headlines(lg):
                 continue
             title, detail = headline(category, text)
             out.append({"label": label, "color": color, "title": title, "detail": detail,
-                        "team": team, "week": week})
+                        "team": team, "week": week, "who": _subject(lg, text, team)})
             if len(out) == HEADLINES:
                 return out
     return out
@@ -189,13 +210,13 @@ def _leaders(players):
         p, abbr = max(players, key=lambda pt: _stat(pt[0].season_stats, key))
         v = _stat(p.season_stats, key)
         if v:
-            rows.append({"label": label, "name": p.name, "pos": p.position, "team": abbr,
+            rows.append({"label": label, "name": p.name, "pos": p.position, "team": abbr, "who": person(p),
                          "value": f"{v:,g} {unit}".strip()})
     if rows:
         return {"title": "leaders", "rows": rows}
     best = sorted(players, key=lambda pt: -pt[0].grade)[:len(LEADER_STATS)]
     return {"title": "best players",
-            "rows": [{"label": p.position, "name": p.name, "pos": p.position, "team": abbr,
+            "rows": [{"label": p.position, "name": p.name, "pos": p.position, "team": abbr, "who": person(p),
                       "value": f"{p.ovr} OVR"} for p, abbr in best]}
 
 
@@ -211,16 +232,17 @@ def _star(lg):
             if abbr == lg.user_abbr:
                 score = fantasy_like_value(line)
                 if best is None or score > best[0]:
-                    best = (score, name, pos, line)
+                    best = (score, name, pos, line, pid)
         if best is not None:
-            _, name, pos, line = best
+            _, name, pos, line, pid = best
+            p = lg.find_player(pid)
             cols = STAR_STATS.get(pos, DEFENSE_STATS)
-            return {"title": "Your star last game", "name": name, "pos": pos,
+            return {"title": "Your star last game", "name": name, "pos": pos, "who": person(p) if p else None,
                     "stats": [[f"{_stat(line, key):g}", label] for key, label in cols]}
     if not lg.user_team.roster:
         return None
     p = max(lg.user_team.roster, key=lambda q: q.grade)
-    return {"title": "Your best player", "name": p.name, "pos": p.position,
+    return {"title": "Your best player", "name": p.name, "pos": p.position, "who": person(p),
             "stats": [[str(p.ovr), "OVR"], [str(p.age), "Age"], [str(p.reputation), "Fame"]]}
 
 

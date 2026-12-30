@@ -1024,6 +1024,7 @@ STATIC_IMPLS["QMessageBox.warning"] = lambda *a, **k: CLASSES["QtWidgets.QMessag
 STATIC_IMPLS["QMessageBox.critical"] = lambda *a, **k: CLASSES["QtWidgets.QMessageBox.StandardButton"].Ok
 STATIC_IMPLS["QInputDialog.getText"] = lambda *a, **k: CONFIG["input_text"]
 STATIC_IMPLS["QFileDialog.getSaveFileName"] = lambda *a, **k: ("", "")
+STATIC_IMPLS["QFileDialog.getExistingDirectory"] = lambda *a, **k: ""
 STATIC_IMPLS["QFileDialog.getOpenFileName"] = lambda *a, **k: ("", "")
 STATIC_IMPLS["QApplication.instance"] = lambda: APP.get("app")
 STATIC_IMPLS["QCoreApplication.instance"] = lambda: APP.get("app")
