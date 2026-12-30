@@ -481,7 +481,7 @@ At `end_season`:
 - the combine takes place;
 - the draft order is set (traded picks and compensatory picks included);
 - staff turn over;
-- the **owner reviews** the season and may fire you.
+- the **owner reviews** the season and may fire you (always possible: there is no setting to turn it off; old saves drop `gm_can_be_fired`).
 
 ## 4b. Front offices: `front_office.py`
 

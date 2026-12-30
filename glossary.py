@@ -314,6 +314,10 @@ GAMEDAY_DESC = [
      "4th downs comes only from the coaches it employs, and how well it judges players and trades comes only "
      "from its GM and scouting department. The challenge is the people you are up against, and the people "
      "you hire."),
+    ("Your job security", "Your owner can always fire you. After each season he compares your record with the "
+     "goal he set; his confidence rises when you meet it and falls when you don't. Fall low enough after two "
+     "or more seasons (or very low after your first) and you are fired, and other clubs may then offer you "
+     "a job. There is no setting to switch this off."),
 ]
 
 PLAYBOOK_DESC = [
@@ -758,7 +762,6 @@ SETTING_DESC = {
     "sim_stop_injury": "Multi-week sims stop when one of your starters is hurt for 3+ weeks.",
     "sim_stop_offer": "Multi-week sims stop when a club makes you a trade offer.",
     "watch_speed": "Speed of the live game viewer.",
-    "gm_can_be_fired": "Whether your owner can fire you.",
     "auto_roster_moves": "Your staff handle injured reserve and the practice squad.",
     "autosave": "Save automatically after each week.",
     "autosave_slots": "How many autosaves to keep.",
