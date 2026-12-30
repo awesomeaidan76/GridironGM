@@ -1686,6 +1686,86 @@ def ir_shutdown(lg, team, p, gone):
     return True
 
 
+# ── Injuries: does the club need cover? ───────────────────────────────────────
+# When a starter goes down for INJ_EVAL_WEEKS or more, a CPU front office looks once at
+# what it has: the next man up against the best healthy free agent at the position. It
+# signs someone only when the street has a clearly better player than the backup, and the
+# bar moves with the club's plan (buyers sign sooner, sellers rarely), the GM (an active,
+# veteran-minded GM sooner; a youth-focused one gives the kid his chance), how long the
+# starter will be out, and the cap. Often the backup is good enough, or the young player
+# behind him deserves the snaps. The depth chart promotes the next man on its own, and when
+# the starter is back the staff eases him in (team.depth_score, injuries.ease_points).
+
+INJ_EVAL_WEEKS = 3
+COVER_MARGIN = 5.0          # OVR points a free agent must beat the next man up by
+
+
+def cover_margin(team, inj, kid):
+    m = COVER_MARGIN
+    mode = plan_of(team)
+    if mode in BUYERS:
+        m -= 2.0
+    elif mode in SELLERS:
+        m += 3.0
+    g = gm_of(team)
+    if g is not None:
+        m -= (g.t("activity") - 0.5) * 3.0
+        m += (g.t("youth") - 0.5) * 2.0
+    if inj.get("season_ending") or inj.get("weeks", 0) >= 8:
+        m -= 1.5
+    elif inj.get("weeks", 0) <= 4:
+        m += 1.5                               # he will be back soon
+    if kid:
+        m += 3.0 + param(team, "kids") * 0.8   # a young player who deserves an opportunity
+    return m
+
+
+def injury_cover(lg, team):
+    """A CPU club's response to its starters' new long injuries (once per injury)."""
+    import free_agency as fa
+    from contracts import min_salary
+    from position_fit import STARTERS
+    if team.abbr == lg.user_abbr:
+        return
+    for p in list(team.roster):
+        inj = p.injury
+        if not inj or inj.get("eval") or inj.get("weeks", 0) < INJ_EVAL_WEEKS or p.ps:
+            continue
+        inj["eval"] = True
+        slot = p.position
+        n = STARTERS.get(slot, 1)
+        listed = [q for q in team.full_depth(slot) if not q.ir or q is p]
+        if p not in listed[:n]:
+            continue                             # a backup: nothing changes
+        ready = [q for q in team.depth(slot) if q.position == slot]
+        nxt = ready[n - 1] if len(ready) >= n else None
+        bar = nxt.ovr_at(slot) if nxt is not None else 40
+        kid = nxt is not None and nxt.age <= 24 and seen_pa(lg, team, nxt) - nxt.ca >= 12
+        cands = [q for q in lg.free_agents if q.position == slot and not q.is_injured]
+        best = max(cands, key=lambda q: q.ovr) if cands else None
+        gain = (best.ovr - bar) if best is not None else 0
+        m = cover_margin(team, inj, kid)
+        star = p.ca >= 140
+        if best is not None and gain >= m:
+            salary = max(min_salary(lg.salary_cap), int(fa.asking(lg, best) * 0.6))
+            if team.cap_space(lg.salary_cap) < salary:
+                continue
+            if fa.active_count(team) >= settings["roster_size"]:
+                fa.ai_cutdown(lg, team, settings["roster_size"] - 1)
+            fa.sign(lg, team, best, salary, 1, quiet=True)
+            lg.add_transaction(f"{team.abbr} signed {best.position} {best.name} (injury replacement "
+                               f"for {p.name})")
+            if star or best.ovr >= 70:
+                lg.add_news("Transactions", f"With {p.name} out, the {team.name} signed {best.position} "
+                                            f"{best.name} ({best.ovr} OVR) rather than start "
+                                            f"{nxt.name if nxt else 'a backup'} ({bar}).", team.abbr)
+        elif star and nxt is not None:
+            why = (f"young {nxt.name} gets his chance" if kid else
+                   f"the staff trust {nxt.name} ({bar} OVR) to fill in")
+            lg.add_news("Depth Chart", f"With {p.name} ({slot}) out, the {team.name} are not adding "
+                                       f"anyone: {why}.", team.abbr)
+
+
 # ── Two-way and multi-role players ────────────────────────────────────────────
 # A star who starts at his own position, is about as good as the starters at a
 # second slot and clearly better than its first backup gets that backup role too

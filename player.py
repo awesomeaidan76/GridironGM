@@ -331,6 +331,13 @@ class Player:
     load = 0.0              # workload carried over from recent games (substitutions.update_load)
     last_season_snaps = 0   # offensive + defensive snaps last season (development's playing time)
     training_focus = None   # attribute group his training targets (None = Balanced)
+    # Injuries (injuries.py): the return period after he is cleared, recurrence risk by body
+    # region, this season's conditioning, his personal body clock, and lasting damage
+    recovery = None         # {"name", "region", "tier", "games", "left", "pen", "rust", "limited"}
+    recur = None            # {region: extra risk}
+    cond = None             # conditioning 1-100, rolled each camp
+    inj_clock = None        # years his body clock runs ahead (-) or behind (+) his decline age
+    lasting = None          # [(season, injury, [(attr, change)])]
 
     def __init__(self, name, position, age):
         self.id = next_player_id()
@@ -631,7 +638,7 @@ def _age_modifier(attr, position, age):
     if attr == "strength":
         return -(24 - age) * 2.0 if age < 24 else 0.0
     if attr == "injury_resistance":
-        return -(age - 28) * 1.5 if age > 28 else 0.0
+        return 0.0                     # ageing risk lives in injuries.age_mult, not durability
     if attr == "stamina":
         return -(age - 30) * 1.5 if age > 30 else 0.0
     if attr in MENTAL_ATTRS:

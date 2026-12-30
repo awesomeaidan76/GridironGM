@@ -8,6 +8,7 @@ from ratings import (POSITIONS, ROSTER_TEMPLATE, ROSTER_MINIMUM, POSITION_VALUE,
                      stars_for)
 from coach import Coach, motion_tendency
 from position_fit import STARTERS, RETURN_SLOTS
+import injuries as inj_mod
 import packages
 import substitutions as sub
 from packages import PACKAGE_SLOTS
@@ -204,6 +205,8 @@ class Team:
                 v += boost * min(1.5, max(0.25, (p.pa - p.ca) / 15.0))
             # a name player gets the nod in a close call
             v += sub.REP_DEPTH * sub.rep_edge(p.reputation)
+            if p.recovery:
+                v -= inj_mod.ease_points(p)        # eased back in after a long injury
         return v
 
     def _listed(self, slot):

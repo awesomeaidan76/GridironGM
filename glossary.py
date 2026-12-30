@@ -11,7 +11,7 @@ ATTRIBUTE_DESC = {
     "strength": "Raw power. Holding the point of attack, pushing the pile, shedding blocks, breaking arm tackles.",
     "jumping": "Vertical leap. Wins jump balls and contested catches, and helps defenders contest them.",
     "stamina": "How long he plays at full effort. Low stamina means more rotation (especially running backs).",
-    "injury_resistance": "Durability. Lowers the chance of getting hurt and slows the toll ageing takes on the body.",
+    "injury_resistance": "Durability. How well his body holds up: lowers the chance of getting hurt on every play (about a quarter less at 90 than at 70). It does not make an injury any less serious, and it is separate from his injury history.",
     # Passing
     "throw_power": "Arm strength. How far and how fast he can throw — needed for deep shots and tight windows.",
     "short_accuracy": "Accuracy on quick throws under 10 yards: slants, flats, hitches.",
@@ -210,11 +210,46 @@ GAMEDAY_DESC = [
      "strength and technique and is more likely to get hurt. Stamina decides how fast he tires. Heat and "
      "no-huddle offenses (which stop the defense substituting) wear players down faster."),
     ("Injuries", "Anyone in the collision can get hurt, not just the ball carrier: the runner and the man "
-     "who tackles him, a receiver and his defender on a contested throw, the linemen on every snap, "
-     "receivers and defensive backs pulling muscles in their routes and coverage, and the quarterback when "
-     "he is sacked or hit as he throws. Linemen take a small knock every play, a ball carrier a bigger one "
-     "on each touch, so (as in the NFL) a running back is about a tenth of all injuries and the trenches "
-     "about a third. Durability, fatigue and the league's Injury Rate setting raise or lower every chance."),
+     "who tackles him (most of all a tackle in the open field at full speed), a receiver and his defender on "
+     "a contested throw, linemen and linebackers taking on blocks, receivers and defensive backs pulling "
+     "muscles in their routes and coverage, and the quarterback when he is sacked or hit as he throws. Each "
+     "of those moments is one small chance, so a back with 25 carries is exposed far more than a backup "
+     "with 8 snaps. The odds also depend on the player: durability, age (each player's body has its own "
+     "clock, so some veterans stay healthy well past the usual age), injury history, conditioning, fatigue "
+     "and season workload. What happened on the play decides what kind of injury it is: pile-ups hurt "
+     "knees and ankles, sprints pull hamstrings, sacks hurt shoulders. How often players get hurt, how "
+     "badly, and how long they are out are separate: the league's Injury Rate and Injury Severity settings "
+     "move the first two."),
+    ("Injury tiers", "Knock: no games missed, he may come back into the same game. Minor (bruises, mild "
+     "strains and sprains): about a game. Moderate (hamstring strains, ankle and shoulder sprains): two to "
+     "five games. Serious (muscle tears, fractures, ligament damage): a month or more. Season-ending (a "
+     "torn ACL or Achilles, a bad break): the rest of the year and often into the next. The trainers name "
+     "minor injuries on the sideline; anything worse is diagnosed after the game, with a timeline that "
+     "can still change: rehab has setbacks (strains most of all) and some players are ahead of schedule. "
+     "Older players and poor workers heal slower."),
+    ("Recovery", "An injured player goes through stages: Out (just hurt), Rehab, then Questionable with one "
+     "game to go. Once medically cleared he is Limited for his first game back (short of game shape, so he "
+     "tires sooner and plays fewer snaps; CPU staffs often start the healthy backup) and then Returning for a "
+     "few games, with penalties tied to the injury that fade week by week: a hamstring costs speed and "
+     "acceleration, a knee speed and cutting, a shoulder strength and tackling, a hand catching and ball "
+     "security. Ratings shown on the screens stay his healthy ratings."),
+    ("Recurrence", "An injury raises the odds of hurting the same part of the body again, most of all "
+     "hamstrings, groins and concussions, and most of all while he is still coming back from it. The risk "
+     "fades over the following weeks and by about half each offseason; repeated injuries to the same spot "
+     "add up. Shown as a body part worth watching, or recurring problems, on the player's profile. It is "
+     "separate from durability: a durable player can still have a bad hamstring."),
+    ("Lasting damage", "Only some serious injuries leave a permanent mark: a torn ACL or Achilles, a bad "
+     "break or a foot injury can cost a step of speed or explosiveness for good (a torn pectoral some "
+     "strength). Older players and poor workers lose more. Most injuries, including many serious ones, "
+     "heal completely."),
+    ("Conditioning", "How fit a player reports to camp this season: work habits, stamina, and a holdout "
+     "costs him camp. Poor conditioning makes muscle strains (hamstrings, groins, calves) more likely. "
+     "Rated Excellent, Good, Average or Poor on the player's profile."),
+    ("Injury cover", "When a starter goes down for three weeks or more, a CPU front office compares the next "
+     "man up with the best healthy free agent at the position. It signs someone only when the street has a "
+     "clearly better player: contenders and active GMs sooner, rebuilding clubs rarely, and a young player "
+     "with upside behind the starter often gets his chance instead. Otherwise the depth chart simply "
+     "promotes the backup, who plays more snaps and tires more."),
     ("Rotation", "Your depth chart decides who plays. On every snap the staff checks how tired each starter "
      "is, and a fresher backup comes in to rest him when that is the better option at that moment. A starter "
      "is never benched just because someone listed behind him rates higher. Defensive linemen rotate the most, "
@@ -878,8 +913,8 @@ SETTING_DESC = {
                 "0 turns momentum off.",
     "streakiness": "How long players' hot and cold spells last from game to game (their form). 0 makes "
                    "each game's form independent of the last; higher lets good and bad runs stretch out.",
-    "injury_rate": "Scales how often players get hurt during games.",
-    "injury_severity": "Scales how long injuries keep players out.",
+    "injury_rate": "Scales how often players get hurt during games (every injury chance on every play). It does not change how serious injuries are.",
+    "injury_severity": "Scales how long injuries keep players out. It does not change how often they happen.",
     "pass_tendency": "Shifts every coach's pass/run balance. Above 1 means more passing, below 1 more running. "
                      "Coaches still follow their own systems and the game situation.",
     "pace": "Scales the number of plays per game (tempo and clock use).",
@@ -941,8 +976,8 @@ SETTING_READINGS = {
     "home_field_strength": ("home_win", "% of games won by the home team", "{:.1f}", "about 55"),
     "home_field_advantage": ("home_win", "% of games won by the home team", "{:.1f}", "about 55"),
     "game_randomness": ("fav_win", "% of games won by the favourite", "{:.1f}", "about 66"),
-    "injury_rate": ("injuries", "injuries per team-game", "{:.2f}", None),
-    "injury_severity": ("injury_weeks", "weeks out per injury on average", "{:.1f}", None),
+    "injury_rate": ("injuries", "injuries costing a game or more, per team-game", "{:.2f}", None),
+    "injury_severity": ("injury_weeks", "weeks out per injury that costs a game", "{:.1f}", None),
     "fourth_down_aggression": ("fourth_att", "4th-down attempts per team-game", "{:.2f}", "about 1.6"),
 }
 
@@ -960,8 +995,8 @@ def league_readings(lg):
         if xpa:
             avg["xp_pct"] = 100.0 * xpm / xpa
         avg["home_win"] = 100.0 * sum(1 for g in games if g.home_score > g.away_score) / len(games)
-        avg["injuries"] = sum(len(g.injuries) for g in games) / n
-        hurt = [inj[4] for g in games for inj in g.injuries if len(inj) > 4]
+        hurt = [inj[4] for g in games for inj in g.injuries if len(inj) > 4 and inj[4] > 0]
+        avg["injuries"] = len(hurt) / n
         if hurt:
             avg["injury_weeks"] = sum(hurt) / len(hurt)
         fav = [g for g in games if getattr(g, "pre_edge", None)]

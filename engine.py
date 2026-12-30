@@ -15,7 +15,8 @@ import random
 from collections import Counter
 
 from settings import settings
-from injuries import roll_injury, EXPOSURE as INJ_EXPOSURE
+import injuries as inj_mod
+from injuries import roll_injury
 import weather as wx
 import committee
 import staff as staff_mod
@@ -42,10 +43,6 @@ DEF_POS = {"DT", "EDGE", "LB", "CB", "S"}
 # Energy runs 0-100. Every snap on the field costs energy (big men and pass
 # rushers burn it fastest); the huddle gives a little back, the sideline a lot.
 # Tired players lose physical sharpness and get hurt more, so coaches rotate.
-# Base injury chance per unit of exposure (injuries.EXPOSURE). Starters who stay in on the snaps
-# that matter and carry workload from week to week are tired more often, so this sits a little
-# lower than before to keep about 0.76 injuries per team-game.
-INJURY_BASE = 0.0122
 RUN_BLOCK_SHIFT = 0.0      # calibration offset for the matchup-based run blocking edge
 PASS_RUSH_BASE = -2.46      # per-matchup log-odds of a rusher winning (calibrated to NFL pressure rates)
 DRAIN = {"QB": 0.35, "RB": 1.9, "FB": 1.5, "WR": 1.25, "TE": 1.35, "OT": 0.75, "IOL": 0.75,
@@ -387,10 +384,14 @@ class GameSim:
         self._lev = "normal"            # how much the current snap matters (substitutions.leverage)
         self._snapn = 0
         self._knocks = []               # (snap, player, side): knocks the trainers are looking at
+        self._rpen = {}                 # pid -> {attr: points} still missing after an injury
         # Workload from recent games: a worn-down player starts the game short of full energy
         for side in (self.home, self.away):
             for p in side.team.roster:
-                w = sub.kickoff_wear(p.load)
+                w = sub.kickoff_wear(p.load) + inj_mod.kickoff_rust(p)    # and short of game shape
+                pen = inj_mod.recovery_penalties(p)
+                if pen:
+                    self._rpen[p.id] = pen          # still coming back from an injury
                 if w > 0:
                     self.wear[p.id] = w
                     self._set_en(p.id, 100.0 - w)
@@ -568,6 +569,10 @@ class GameSim:
         adj = self._adj.get(p.id)
         if adj:
             v += adj.get(attr, 0.0)
+        if self._rpen:
+            rp = self._rpen.get(p.id)
+            if rp:
+                v -= rp.get(attr, 0.0)
         return v
 
     # ── Playing out of position (position_fit.py) ────────────────────────────
@@ -727,6 +732,7 @@ class GameSim:
         recv = self._recv_on = []            # receivers on the field (route running)
         tes = self._te_on = []               # tight ends on the field (they block on runs too)
         dbs = self._db_on = []               # defensive backs on the field (coverage)
+        lbs = self._lb_on = []               # linebackers on the field (they take on blockers)
         ps = self.res.player_stats
         bust = self._bust
         bust.clear()
@@ -748,6 +754,8 @@ class GameSim:
                         front.append(p)
                     elif base in ("CB", "S"):
                         dbs.append(p)
+                    elif base == "LB":
+                        lbs.append(p)
                 elif base in ("WR", "TE"):
                     recv.append(p)
                     if base == "TE":
@@ -3907,7 +3915,7 @@ class GameSim:
             self.st(tackler, "tkl_solo")
         if tfl:
             self.st(tackler, "tfl")
-        self._injury_check(tackler, INJ_EXPOSURE["tackler"])
+        self._injury_check(tackler, "tackler")
 
     # ── Resolving a play ─────────────────────────────────────────────────────
 
@@ -3964,30 +3972,37 @@ class GameSim:
         # his defender, and the collisions in the trenches on every snap
         carrier = out.get("carrier")
         if carrier is not None:
-            self._injury_check(carrier, INJ_EXPOSURE["carrier"])
+            self._injury_check(carrier, "carrier")
+            if yards >= 12 and not out.get("td") and self._last_tackler is not None:
+                # a tackle at full speed in the open field: the hardest collisions in the game
+                self._injury_check(carrier, "open_field")
+                self._injury_check(self._last_tackler, "open_field")
         if out.get("incomplete"):
-            self._injury_check(out.get("target"), INJ_EXPOSURE["target"])
-            self._injury_check(out.get("def"), INJ_EXPOSURE["target"])
+            self._injury_check(out.get("target"), "target")
+            self._injury_check(out.get("def"), "target")
         if kind == "sack":
-            self._injury_check(off.qb, INJ_EXPOSURE["sack"] * self.rx["qb_injury"])
+            self._injury_check(off.qb, "sack", self.rx["qb_injury"])
         elif kind == "pass" and out.get("complete") is None and random.random() < 0.05:
-            self._injury_check(off.qb, INJ_EXPOSURE["qb_hit"])
+            self._injury_check(off.qb, "qb_hit")
         if kind in ("run", "pass", "sack"):
             blockers = off.ol
             if kind == "run" and getattr(self, "_te_on", None):
                 blockers = off.ol + self._te_on
             if blockers:
-                self._injury_check(random.choice(blockers), INJ_EXPOSURE["blocker"])
+                self._injury_check(random.choice(blockers), "blocker")
             front = getattr(self, "_front_on", None)
             if front:
-                self._injury_check(random.choice(front), INJ_EXPOSURE["rusher"])
+                self._injury_check(random.choice(front), "rusher")
+            lbs = getattr(self, "_lb_on", None)
+            if lbs and kind == "run":
+                self._injury_check(random.choice(lbs), "shed")     # taking on a pulling guard
         if kind in ("pass", "sack"):
             recv = getattr(self, "_recv_on", None)
             if recv:
-                self._injury_check(random.choice(recv), INJ_EXPOSURE["route"])
+                self._injury_check(random.choice(recv), "route")
             dbs = getattr(self, "_db_on", None)
             if dbs:
-                self._injury_check(random.choice(dbs), INJ_EXPOSURE["cover"])
+                self._injury_check(random.choice(dbs), "cover")
 
         if out.get("safety"):
             self.run_clock(out["time"], False)
@@ -4152,24 +4167,28 @@ class GameSim:
 
     # ── Injuries ─────────────────────────────────────────────────────────────
 
-    def _injury_check(self, player, exposure):
+    def _injury_check(self, player, event, mult=1.0):
+        """One injury opportunity on a real event (injuries.chance: P = 1 - (1 - p) ** (E x R))."""
         if player is None or self.inj_rate <= 0:
             return
         if player.injury is not None:
             if not player.injury.get("play"):
                 return
-            exposure *= sub.HURT_EXPOSURE          # playing hurt: he can aggravate it
-        res = player.a("injury_resistance")
-        tired = 1.0 + max(0.0, 80.0 - self.energy_of(player)) / 60.0     # tired bodies break down
-        p = INJURY_BASE * exposure * (1.55 - res / 100.0) * self.inj_rate * tired
-        if random.random() >= p:
+            mult *= sub.HURT_EXPOSURE              # playing hurt: he can aggravate it
+        energy = self.energy_of(player)
+        if random.random() >= inj_mod.chance(player, event, energy, mult, self.inj_rate):
             return
-        weeks_left = 17
-        inj = roll_injury(player, weeks_left)
+        inj = roll_injury(player, 17, event, energy)
         player.injury = inj
         side = self.home if player.team == self.home.abbr else self.away
         self.res.injuries.append((player.id, player.name, side.abbr, inj["name"], inj["weeks"]))
-        self.log(f"INJURY: {player.name} ({player.position}, {side.abbr}) — {inj['name']}", "note")
+        if inj["tier"] in ("knock", "minor"):
+            what = inj["name"].lower()          # the trainers can tell on the sideline
+            tail = "questionable to return" if inj["weeks"] <= 0 else "ruled out"
+        else:
+            what = f"{inj['region']} injury"   # the full diagnosis comes after the game
+            tail = "ruled out, to be evaluated after the game"
+        self.log(f"INJURY: {player.name} ({player.position}, {side.abbr}): {what}, {tail}", "note")
         qb_before = side.lu["QB"][0] if side.lu["QB"] else None
         side.refresh_lineup()
         self._replan(side, player, qb_before)
