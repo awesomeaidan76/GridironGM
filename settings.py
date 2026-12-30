@@ -84,7 +84,6 @@ SPEC = {
                             "bool", None),
     "sim_stop_offer":      (True, "Game", "Multi-week sims stop when a club makes you a trade offer", "bool", None),
     "watch_speed":         (5, "Game", "Live game speed (1 slow - 10 fast)", "int", (1, 10, 1)),
-    "gm_can_be_fired":     (True, "Game", "The owner can fire you", "bool", None),
     "auto_roster_moves":   (True, "Game", "Staff handle injured reserve and the practice squad for you", "bool", None),
     "autosave":            (True, "Game", "Autosave after each week", "bool", None),
     "autosave_slots":      (5, "Game", "Autosaves to keep", "int", (1, 20, 1)),
@@ -101,8 +100,9 @@ LEAGUE_GROUPS = ("Match Engine", "League", "Development", "AI")
 LEAGUE_KEYS = frozenset(k for k, v in SPEC.items() if v[1] in LEAGUE_GROUPS)
 
 # Settings that no longer exist. Old saves and settings files may still hold them; they are dropped
-# on load. cpu_intelligence was the difficulty dial: every league now plays one fixed experience.
-RETIRED_KEYS = ("cpu_intelligence",)
+# on load. cpu_intelligence was the difficulty dial and gm_can_be_fired the job-security switch:
+# every league now plays one fixed experience, and every owner can fire you.
+RETIRED_KEYS = ("cpu_intelligence", "gm_can_be_fired")
 
 
 class Settings:

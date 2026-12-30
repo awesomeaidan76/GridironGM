@@ -229,6 +229,7 @@ def main():
 
     win = MainWindow(lg)
     assert "cpu_intelligence" not in settings_mod.SPEC and "cpu_intelligence" not in lg.custom_settings
+    assert "gm_can_be_fired" not in settings_mod.SPEC                 # the owner can always fire you
     step("main window")
     for key in ("roster", "stats", "players"):
         win.goto(key)
