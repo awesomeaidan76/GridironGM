@@ -1,5 +1,5 @@
 """
-ui_main.py — the main window: top bar, sidebar navigation, screens,
+ui_main.py — the main window: top bar, moving between pages (with history),
 background simulation and autosave.
 """
 import os
@@ -8,37 +8,27 @@ import traceback
 from PyQt6.QtCore import Qt, QThread, pyqtSignal
 from PyQt6.QtGui import QColor, QFontDatabase, QKeySequence, QPalette, QShortcut
 from PyQt6.QtWidgets import (QApplication, QDialog, QFrame, QHBoxLayout, QInputDialog, QLabel,
-                             QMainWindow, QMenu, QMessageBox, QPushButton, QScrollArea,
-                             QStackedWidget, QToolButton, QVBoxLayout, QWidget)
+                             QMainWindow, QMenu, QMessageBox, QPushButton, QStackedWidget,
+                             QToolButton, QVBoxLayout, QWidget)
 
 import free_agency as fa
 import save_manager
+import search
 import season as season_mod
 from settings import settings
-from ui_dialogs import PlayerDialog, SettingsDialog, TeamDialog
+from ui_dialogs import SettingsDialog
 from ui_live import LiveGameDialog, has_live_data
 from ui_menu import LoadDialog, icon
-import inbox
+from ui_profile import PlayerPage, TeamPage
 from ui_screens_club import (CapPlannerScreen, DepthChartScreen, FinancesScreen, HomeScreen, InboxScreen,
                              RosterScreen, StaffScreen, TacticsScreen, GamePlanScreen)
 from ui_screens_league import (GameCenterScreen, HistoryScreen, NewsScreen, PlayersScreen,
                                PlayoffsScreen, ScheduleScreen, StandingsScreen, StatsScreen,
                                TeamsScreen, GlossaryScreen)
 from ui_screens_moves import DraftScreen, FreeAgencyScreen, TradeScreen, TradingBlockScreen
-from ui_theme import FONT_DIR, FONT_FILES, T, accent, accent_fill, display_family, palette, stylesheet
-from ui_widgets import DataTable, TeamBadge, confirm, info
-
-NAV = [
-    ("My club", [("home", "Home"), ("inbox", "Inbox"), ("roster", "Roster"), ("depth", "Depth Chart"),
-                 ("tactics", "Tactics"), ("gameplan", "Game Plan"), ("staff", "Staff"),
-                 ("finances", "Finances"), ("capplan", "Cap Planner")]),
-    ("League", [("schedule", "Schedule"), ("game", "Game Center"), ("standings", "Standings"),
-                ("stats", "Stats"), ("players", "Players"), ("teams", "Teams"),
-                ("playoffs", "Playoffs"), ("history", "History"), ("news", "News"),
-                ("glossary", "Glossary")]),
-    ("Transactions", [("draft", "Draft"), ("fa", "Free Agency"), ("trades", "Trades"),
-                      ("block", "Trading Block")]),
-]
+from ui_shell import GROUP_OF, GROUPS, TITLES, ClubBand, SearchBox, Sidebar, pending, when_text
+from ui_theme import FONT_DIR, FONT_FILES, accent_fill, palette, stylesheet
+from ui_widgets import DataTable, confirm, info
 
 SCREENS = {
     "home": HomeScreen, "inbox": InboxScreen, "roster": RosterScreen, "depth": DepthChartScreen,
@@ -50,6 +40,7 @@ SCREENS = {
     "draft": DraftScreen, "fa": FreeAgencyScreen, "trades": TradeScreen, "block": TradingBlockScreen,
     "glossary": GlossaryScreen,
 }
+PAGES = {"player": PlayerPage, "team": TeamPage}        # opened for one player or club, never from the sidebar
 
 WINDOWS = []          # keep references so windows aren't garbage collected
 ERROR_LOG = os.path.join(os.path.dirname(os.path.abspath(__file__)), "gridiron_errors.log")
@@ -137,7 +128,13 @@ class MainWindow(QMainWindow):
         body = QHBoxLayout()
         body.setContentsMargins(0, 0, 0, 0)
         body.setSpacing(0)
-        body.addWidget(self._sidebar())
+        self.sidebar = Sidebar(self.goto)
+        body.addWidget(self.sidebar)
+        page = QVBoxLayout()
+        page.setContentsMargins(0, 0, 0, 0)
+        page.setSpacing(0)
+        self.band = ClubBand(self.goto)
+        page.addWidget(self.band)
         self.stack = QStackedWidget()
         self.screens = {}
         for key, cls in SCREENS.items():
@@ -147,9 +144,13 @@ class MainWindow(QMainWindow):
             for attr, val in vars(scr).items():
                 if isinstance(val, DataTable):
                     val.remember(f"{key}.{attr}")      # sort order kept between sessions
-        self._history = []
+        for key, cls in PAGES.items():
+            self.screens[key] = cls(self)
+            self.stack.addWidget(self.screens[key])
+        self._history = []                   # [(screen key, player id or club for a page about one)]
         self._hist_pos = -1
-        body.addWidget(self.stack, 1)
+        page.addWidget(self.stack, 1)
+        body.addLayout(page, 1)
         root.addLayout(body, 1)
         self.status_label = QLabel("")
         self.statusBar().addWidget(self.status_label, 1)
@@ -162,6 +163,10 @@ class MainWindow(QMainWindow):
         self._sc_back.activated.connect(self.go_back)
         self._sc_fwd = QShortcut(QKeySequence("Alt+Right"), self)
         self._sc_fwd.activated.connect(self.go_forward)
+        self._sc_find = QShortcut(QKeySequence("Ctrl+K"), self)
+        self._sc_find.activated.connect(self.search.start)
+        self._sc_side = QShortcut(QKeySequence("Ctrl+B"), self)
+        self._sc_side.activated.connect(self.sidebar.toggle)
         self.goto("home")
         self.refresh_topbar()
         WINDOWS.append(self)
@@ -175,36 +180,37 @@ class MainWindow(QMainWindow):
         lay = QHBoxLayout(bar)
         lay.setContentsMargins(8, 4, 8, 4)
         lay.setSpacing(6)
-        self.back_btn = QToolButton()
-        self.back_btn.setText("◀")
-        self.back_btn.setToolTip("Back (Alt+Left)")
-        self.back_btn.clicked.connect(self.go_back)
-        lay.addWidget(self.back_btn)
-        self.fwd_btn = QToolButton()
-        self.fwd_btn.setText("▶")
-        self.fwd_btn.setToolTip("Forward (Alt+Right)")
-        self.fwd_btn.clicked.connect(self.go_forward)
-        lay.addWidget(self.fwd_btn)
-        logo = QLabel("Gridiron GM")
-        logo.setStyleSheet(f"font-family: {display_family()}; font-weight: 800; "
-                           f"font-size: {settings['font_size'] + 4}px;")
-        lay.addWidget(logo)
-        sep = QFrame()
-        sep.setFrameShape(QFrame.Shape.VLine)
-        sep.setStyleSheet(f"color: {T('border')};")
-        lay.addWidget(sep)
-        self.badge = TeamBadge(self.lg.user_team, 34)
-        lay.addWidget(self.badge)
+        self.back_btn, self.fwd_btn = QToolButton(), QToolButton()
+        for b, pic, tip, fn in ((self.back_btn, "back", "Back (Alt+Left)", self.go_back),
+                                (self.fwd_btn, "forward", "Forward (Alt+Right)", self.go_forward)):
+            b.setIcon(icon(pic))
+            b.setToolTip(tip)
+            b.clicked.connect(fn)
+            lay.addWidget(b)
+        self.crumb = QPushButton()                       # the page above this one
+        self.crumb.setObjectName("crumb")
+        self.crumb.clicked.connect(self._up)
+        lay.addSpacing(4)
+        lay.addWidget(self.crumb)
+        self.here = QLabel()
+        self.here.setObjectName("strong")
+        lay.addWidget(self.here)
+        lay.addSpacing(8)
+        self.search = SearchBox(self, self._search_index, self._open_found)
+        lay.addWidget(self.search, 20)
+        lay.addStretch(1)
         col = QVBoxLayout()
         col.setSpacing(0)
-        self.team_label = QLabel()
-        self.team_label.setObjectName("h3")
-        col.addWidget(self.team_label)
+        self.week_label = QLabel()
+        self.week_label.setObjectName("strong")
+        self.week_label.setAlignment(Qt.AlignmentFlag.AlignRight)
+        col.addWidget(self.week_label)
         self.phase_label = QLabel()
         self.phase_label.setObjectName("muted")
+        self.phase_label.setAlignment(Qt.AlignmentFlag.AlignRight)
         col.addWidget(self.phase_label)
         lay.addLayout(col)
-        lay.addStretch(1)
+        lay.addSpacing(4)
         self.save_btn = QPushButton("Save")
         self.save_btn.clicked.connect(self.quick_save)
         lay.addWidget(self.save_btn)
@@ -218,6 +224,7 @@ class MainWindow(QMainWindow):
         fm.addSeparator()
         fm.addAction("Settings…").triggered.connect(self.open_settings)
         fm.addAction("Toggle Light / Dark").triggered.connect(self.toggle_theme)
+        fm.addAction("Keyboard Shortcuts…").triggered.connect(self.show_shortcuts)
         fm.addSeparator()
         fm.addAction("Main Menu").triggered.connect(self.main_menu)
         fm.addAction("Quit").triggered.connect(self.close)
@@ -244,88 +251,129 @@ class MainWindow(QMainWindow):
         self.cont_btn = QPushButton("Continue ▸")
         self.cont_btn.setObjectName("go")
         self.cont_btn.setToolTip("Advance the league (Ctrl+Space)")
-        self.cont_btn.setMinimumWidth(200)
+        self.cont_btn.setMinimumWidth(160)
         self.cont_btn.clicked.connect(self.continue_clicked)
         lay.addWidget(self.cont_btn)
         return bar
 
-    def _sidebar(self):
-        side = QFrame()
-        side.setObjectName("sidebar")
-        side.setFixedWidth(178)
-        lay = QVBoxLayout(side)
-        lay.setContentsMargins(0, 2, 0, 6)
-        lay.setSpacing(0)
-        self.nav_buttons = {}
-        for group, items in NAV:
-            cap = QLabel(group)
-            cap.setObjectName("caps")
-            cap.setContentsMargins(14, 7, 0, 2)
-            lay.addWidget(cap)
-            for key, label in items:
-                b = QPushButton(label)
-                b.setObjectName("nav")
-                b.setCheckable(True)
-                b.clicked.connect(lambda _c=False, k=key: self.goto(k))
-                lay.addWidget(b)
-                self.nav_buttons[key] = b
-        lay.addStretch(1)
-        hint = QLabel("Ctrl+Space: Continue\nCtrl+S: Save\nAlt+←/→: Back / Forward")
-        hint.setObjectName("muted")
-        hint.setContentsMargins(14, 0, 0, 0)
-        lay.addWidget(hint)
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setWidget(side)
-        scroll.setFixedWidth(180)
-        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        return scroll
-
     def refresh_topbar(self):
         lg = self.lg
-        t = lg.user_team
-        rec = lg.standings.get(t.abbr)
-        self.team_label.setText(f"{t.full_name}  {rec.wlt() if rec else ''}")
-        self.phase_label.setText(f"{lg.year} · {season_mod.PHASE_TITLES.get(lg.phase, '')} · "
-                                 f"{lg.week_label} · Cap space "
-                                 f"{t.cap_space(lg.salary_cap) / 1e6:.1f}M")
+        self.week_label.setText(f"{lg.week_label} · {lg.year}")
+        self.phase_label.setText(when_text(lg))
         self.cont_btn.setText(season_mod.continue_label(lg) + "  ▸")
-        n = inbox.urgent_count(lg)
-        self.nav_buttons["inbox"].setText(f"Inbox ({n})" if n else "Inbox")
-        self.cont_btn.setEnabled(not self.busy)
-        self.sim_btn.setEnabled(not self.busy)
-        self.save_btn.setEnabled(not self.busy)
+        for w in (self.cont_btn, self.sim_btn, self.save_btn, self.search):
+            w.setEnabled(not self.busy)
+        if not self.busy:                    # the league is changing in the background while it simulates
+            self.band.refresh(lg)
+            self.sidebar.set_counts(pending(lg))
+
+    def show_shortcuts(self):
+        info(self, "Keyboard shortcuts",
+             "Ctrl+Space\tContinue\nCtrl+K\tSearch\nAlt+Left\tBack\nAlt+Right\tForward\n"
+             "Ctrl+B\tShrink or widen the sidebar\nCtrl+S\tSave\nEscape\tLeave a player or club page")
 
     # ── Navigation ───────────────────────────────────────────────────────────
 
-    def goto(self, key, _from_history=False):
+    def goto(self, key, about=None, _from_history=False):
+        """Show a screen, or the page `about` one player (id) or club (abbreviation)."""
         if self.busy:
-            for k, b in self.nav_buttons.items():
-                b.setChecked(k == self.current)
+            self._mark()
             return
-        if not _from_history and (not self._history or self._history[self._hist_pos] != key):
+        entry = (key, about)
+        if not _from_history and (not self._history or self._history[self._hist_pos] != entry):
             del self._history[self._hist_pos + 1:]
-            self._history.append(key)
+            self._history.append(entry)
             self._history = self._history[-50:]
             self._hist_pos = len(self._history) - 1
         self.current = key
         self.back_btn.setEnabled(self._hist_pos > 0)
         self.fwd_btn.setEnabled(self._hist_pos < len(self._history) - 1)
-        for k, b in self.nav_buttons.items():
-            b.setChecked(k == key)
         scr = self.screens[key]
+        self.band.setVisible(key not in PAGES)
+        if key in PAGES:
+            scr.key = about
+        else:
+            self.band.tabs.set_tabs(GROUPS[GROUP_OF[key]][3])
+            self.band.note.set_text(scr.subline)
         self.stack.setCurrentWidget(scr)
         self._safe_refresh(scr)
+        self._mark()
+
+    def _parent(self):
+        """The screen this page was opened from (a player opened from the Roster belongs to the Roster)."""
+        for key, _about in reversed(self._history[:self._hist_pos + 1]):
+            if key not in PAGES:
+                return key
+        return "home"
+
+    def _mark(self):
+        """Highlight where we are: sidebar, tabs, and the path in the top bar."""
+        screen = self._parent()
+        self.sidebar.mark(screen)
+        self.band.tabs.mark(screen)
+        if self.current in PAGES:
+            self.crumb.setText(TITLES[screen])
+            self.here.setText(f"›  {self.screens[self.current].title}")
+        else:
+            self.crumb.setText(GROUPS[GROUP_OF[screen]][1])
+            self.here.setText(f"›  {TITLES[screen]}")
+
+    def _up(self):
+        self.goto(self._parent() if self.current in PAGES else GROUPS[GROUP_OF[self.current]][3][0][0])
+
+    def show_note(self, scr):
+        """A screen changed the line of text shown beside its tabs."""
+        if self.screens.get(self.current) is scr:
+            self.band.note.set_text(scr.subline)
+
+    def _step(self, by):
+        pos = self._hist_pos + by
+        if 0 <= pos < len(self._history) and not self.busy:
+            self._hist_pos = pos
+            key, about = self._history[pos]
+            self.goto(key, about, _from_history=True)
 
     def go_back(self):
-        if self._hist_pos > 0 and not self.busy:
-            self._hist_pos -= 1
-            self.goto(self._history[self._hist_pos], _from_history=True)
+        self._step(-1)
 
     def go_forward(self):
-        if self._hist_pos < len(self._history) - 1 and not self.busy:
-            self._hist_pos += 1
-            self.goto(self._history[self._hist_pos], _from_history=True)
+        self._step(1)
+
+    # ── Search ───────────────────────────────────────────────────────────────
+
+    def _actions(self):
+        return {"save": ("Save", "Ctrl+S", self.quick_save), "saveas": ("Save As", "", self.save_as),
+                "load": ("Load Game", "", self.load_game), "settings": ("Settings", "", self.open_settings),
+                "theme": ("Light or dark theme", "", self.toggle_theme),
+                "keys": ("Keyboard shortcuts", "", self.show_shortcuts), "menu": ("Main Menu", "", self.main_menu)}
+
+    def _search_index(self):
+        screens = [(key, title, "" if title == GROUPS[GROUP_OF[key]][1] else GROUPS[GROUP_OF[key]][1])
+                   for key, title in TITLES.items()]
+        terms = {}
+        for _section, rows in self.screens["glossary"].sections:
+            for name, desc, _used in rows:
+                terms.setdefault(name, desc)
+        return search.Index(self.lg, screens, [(k, a[0], a[1]) for k, a in self._actions().items()],
+                            [(name, name, desc) for name, desc in terms.items()])
+
+    def _open_found(self, kind, key):
+        if self.busy:
+            return
+        if kind == "screen":
+            self.goto(key)
+        elif kind == "player":
+            self.open_player(key)
+        elif kind in ("club", "coach"):
+            if kind == "coach" and key == self.lg.user_abbr:
+                self.goto("staff")
+            else:
+                self.open_team(key)
+        elif kind == "glossary":
+            self.goto("glossary")
+            self.screens["glossary"].search.setText(key)
+        else:
+            self._actions()[key][2]()
 
     def _safe_refresh(self, scr):
         try:
@@ -343,21 +391,14 @@ class MainWindow(QMainWindow):
         self.status_label.setText(msg)
 
     def open_player(self, pid):
-        p = self.lg.find_player(pid)
-        if p is None:
-            return
-        PlayerDialog(self, p).exec()
-        self.refresh_all()
+        if self.lg.find_player(pid) is not None:
+            self.goto("player", pid)
 
     def open_team(self, abbr):
-        t = self.lg.teams.get(abbr)
-        if t is None:
-            return
         if abbr == self.lg.user_abbr:
             self.goto("roster")
-            return
-        TeamDialog(self, t).exec()
-        self.refresh_all()
+        elif abbr in self.lg.teams:
+            self.goto("team", abbr)
 
     def open_game(self, g):
         self.screens["game"].show_game(g)
@@ -377,7 +418,6 @@ class MainWindow(QMainWindow):
         app = QApplication.instance()
         if app is not None:
             apply_palette(app)
-        self.badge.set_team(self.lg.user_team)
         self.refresh_all()
 
     def toggle_theme(self):
@@ -459,7 +499,7 @@ class MainWindow(QMainWindow):
         dlg = JobOffersDialog(self)
         if dlg.exec() == QDialog.DialogCode.Accepted and dlg.choice:
             self.setWindowTitle(f"Gridiron GM — {self.lg.user_team.full_name}")
-            self.badge.set_team(self.lg.user_team)
+            self.refresh_topbar()
             for scr in self.screens.values():
                 if hasattr(scr, "_partners_loaded"):
                     scr._partners_loaded = False

@@ -164,17 +164,20 @@ def main():
         all_names += total
         print(f"{key:10} {ms:5.0f} ms   names cut off {cut}/{total}")
     if wanted("player"):
-        star = max(lg.user_team.roster, key=lambda p: p.ovr)
-        dlg = ui_dialogs.PlayerDialog(win, star)
-        dlg.show()
-        shoot(dlg, "player")
-        dlg.close()
+        win.goto("roster")
+        win.open_player(max(lg.user_team.roster, key=lambda p: p.ovr).id)
+        shoot(win, "player")
     if wanted("team"):
-        other = next(t for a, t in lg.teams.items() if a != lg.user_abbr)
-        dlg = ui_dialogs.TeamDialog(win, other)
-        dlg.show()
-        shoot(dlg, "team")
-        dlg.close()
+        win.goto("teams")
+        win.open_team(next(a for a in lg.teams if a != lg.user_abbr))
+        shoot(win, "team")
+    if wanted("search"):
+        win.goto("roster")
+        win.search.setText("cha")
+        win.sidebar.set_collapsed(True)
+        shoot(win, "search")
+        win.search.leave()
+        win.sidebar.set_collapsed(False)
     if wanted("settings"):
         dlg = ui_dialogs.SettingsDialog(win)
         dlg.show()

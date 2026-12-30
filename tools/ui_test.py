@@ -36,6 +36,7 @@ ui_main.apply_palette(app)
 import save_manager  # noqa: E402
 import ui_dialogs  # noqa: E402
 import ui_menu  # noqa: E402
+import ui_profile  # noqa: E402
 import tempfile  # noqa: E402
 _saves = tempfile.mkdtemp(prefix="gridiron_ui_test_")            # never touch the player's own saves
 save_manager.SAVE_DIR = _saves
@@ -117,9 +118,6 @@ def on_exec(dlg):
             dlg._submit()
         NEGOTIATIONS.append((dlg.p.name, dlg.result(), dlg.hint.text()))
         return dlg.result()
-    if name == "PlayerDialog":
-        # Toggle 'show every attribute' and visit tabs by rebuilding
-        return 0
     if name == "PositionChangeDialog":
         for i in range(dlg.combo.count()):
             dlg.combo.setCurrentIndex(i)           # every position's preview
@@ -190,6 +188,38 @@ def exercise_cap_planner(win, tag):
         assert not cp.what_if
         cp._negotiate()
     step(f"cap planner {tag}")
+
+
+def exercise_search(win):
+    """Type in the search box, move through the results and open one of each kind."""
+    lg, box = win.lg, win.search
+    star = max(lg.team_list()[4].roster, key=lambda p: p.reputation)
+    for text, kind, lands in ((star.name, "player", "player"), (lg.team_list()[9].full_name, "club", "team"),
+                              ("cap plan", "screen", "capplan"), (lg.team_list()[9].coach.name, "coach", "team"),
+                              ("development speed", "glossary", "glossary")):
+        win.goto("home")
+        box.setText(text)
+        assert box.hits, text
+        n = next(i for i, h in enumerate(box.hits) if h["kind"] == kind)
+        box.step(-1)
+        box.step(1)
+        assert box.row == 0
+        box.step(n)
+        box.pick()
+        assert win.current == lands, (text, win.current)
+        assert not box.text() and box.index is None
+    win.screens["glossary"].search.setText("")
+    box.setText("zzzz")
+    assert not box.hits
+    box.pick()                                   # nothing to open
+    box.leave()
+    win.sidebar.toggle()
+    assert win.sidebar.collapsed
+    for g, (b, _badge) in win.sidebar.heads.items():
+        b.click()
+    win.sidebar.toggle()
+    win.goto("home")
+    step("search and sidebar")
 
 
 INBOX_KINDS = set()
@@ -365,13 +395,18 @@ def main():
     dc.order.selectRow(next(r for r in range(dc.order.rowCount()) if dc.order.key_at(r) == cb.id))
     dc._show_fit()
     assert "converted from CB" in dc.fit_note.text(), dc.fit_note.text()
-    pdlg = ui_dialogs.PlayerDialog(win, cb)
+    win.goto("depth")
+    win.open_player(cb.id)
+    pdlg = win.screens["player"]
+    pdlg.open_tab("_positions_tab")
     pdlg.train_combo.setCurrentIndex(pdlg.train_combo.findData("LB"))
     assert cb.train_pos == "LB"
     pdlg.train_combo.setCurrentIndex(0)
     assert cb.train_pos is None
     pdlg._change_position("CB")                  # the dialog opens; nothing is moved
     assert cb.position == "S"
+    win.go_back()
+    assert win.current == "depth", win.current
     dc.everyone.setChecked(False)
     CONVERTED = (cb, fit.familiarity(cb, "S"))
     step(f"position change: CB to S ({cb.ovr} OVR, pot {cb.pot})")
@@ -499,16 +534,38 @@ def main():
     # Profiles & team dialogs
     some = [lg.user_team.roster[0], lg.free_agents[0], lg.team_list()[3].roster[2]]
     for p in some:
-        dlg = ui_dialogs.PlayerDialog(win, p)
-        for b in buttons_in(dlg):
-            if b.text() in ("Release",):
+        win.goto("players")
+        win.open_player(p.id)
+        page = win.screens["player"]
+        for tab, _title in page.TABS:
+            page.open_tab(tab)
+        page.open_tab("_attributes_tab")
+        page.every_attribute = True
+        page.refresh()
+        for b in buttons_in(page):
+            if b.text() in ("Release",) or b.objectName() == "bandtab":
                 continue
             b.click()
-        step(f"player dialog {p.position}")
-    td = ui_dialogs.TeamDialog(win, lg.team_list()[7])
-    step("team dialog")
-    ui_dialogs.TeamDialog(win, lg.user_team)
-    html = ui_dialogs.front_office_html(lg, next(t for t in lg.team_list() if t.abbr != lg.user_abbr))
+        step(f"player page {p.position}")
+    win.goto("teams")
+    win.open_team(lg.team_list()[7].abbr)
+    assert win.current == "team" and win.here.text().endswith(lg.team_list()[7].full_name), win.here.text()
+    for tab, _title in win.screens["team"].TABS:
+        win.screens["team"].open_tab(tab)
+    guest = lg.team_list()[7].roster[0]
+    win.open_player(guest.id)
+    assert (win.crumb.text(), win._parent()) == ("Teams", "teams"), win.crumb.text()
+    win.go_back()
+    assert win.current == "team" and win.screens["team"].key == lg.team_list()[7].abbr
+    win.go_forward()
+    assert win.current == "player" and win.screens["player"].p is guest
+    win._up()
+    assert win.current == "teams"
+    win.open_team(lg.user_abbr)
+    assert win.current == "roster"
+    step("club page, path, back and forward between pages")
+    exercise_search(win)
+    html = ui_profile.front_office_html(lg, next(t for t in lg.team_list() if t.abbr != lg.user_abbr))
     assert "General Manager" in html and "Plan:" in html, html
     step("front office views")
     sdlg = ui_dialogs.SettingsDialog(win)
@@ -939,7 +996,7 @@ def main():
     import front_office as fo
     import trades
     from ratings import POSITION_DISPLAY_GROUPS
-    from ui_dialogs import front_office_html
+    from ui_profile import front_office_html
     cpu = [t for t in lg2.teams.values() if t.abbr != lg2.user_abbr]
     star_club, star = max(((t, p) for t in cpu for p in t.roster), key=lambda tp: trades.trade_value(tp[1], lg2, None))
     depth = sorted([p for p in lg2.user_team.roster if p.position not in ("QB", "K", "P") and p.ovr <= 79],

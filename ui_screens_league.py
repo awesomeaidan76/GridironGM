@@ -30,7 +30,6 @@ from ui_widgets import (Card, DataTable, LineChart, StatTile, TeamBadge, ovr_cel
 # ── Schedule ──────────────────────────────────────────────────────────────────
 
 class ScheduleScreen(Screen):
-    title = "Schedule & Results"
 
     def __init__(self, main):
         super().__init__(main)
@@ -186,7 +185,6 @@ BOX_GROUPS = [("Passing", "pass_att"), ("Rushing", "rush_att"), ("Receiving", "t
 
 
 class GameCenterScreen(Screen):
-    title = "Game Center"
 
     def __init__(self, main):
         super().__init__(main)
@@ -505,7 +503,6 @@ class GameCenterScreen(Screen):
 # ── Standings ─────────────────────────────────────────────────────────────────
 
 class StandingsScreen(Screen):
-    title = "Standings"
 
     def __init__(self, main):
         super().__init__(main)
@@ -598,7 +595,6 @@ STAT_TABS = [("Passing", "Passing"), ("Rushing", "Rushing"), ("Receiving", "Rece
 
 
 class StatsScreen(Screen):
-    title = "League Stats"
 
     def __init__(self, main):
         super().__init__(main)
@@ -850,7 +846,6 @@ class StatsScreen(Screen):
 # ── Players search ────────────────────────────────────────────────────────────
 
 class PlayersScreen(Screen):
-    title = "Player Search"
     subtitle = "Every player in the league, including free agents."
 
     def __init__(self, main):
@@ -937,7 +932,6 @@ class PlayersScreen(Screen):
 # ── Teams ─────────────────────────────────────────────────────────────────────
 
 class TeamsScreen(Screen):
-    title = "Teams"
     subtitle = "Double-click a team for its roster, coach and history."
 
     def __init__(self, main):
@@ -1008,7 +1002,6 @@ class TeamsScreen(Screen):
 # ── Playoffs ──────────────────────────────────────────────────────────────────
 
 class PlayoffsScreen(Screen):
-    title = "Playoffs"
 
     def __init__(self, main):
         super().__init__(main)
@@ -1088,7 +1081,6 @@ AWARD_ORDER = ["MVP", "Offensive Player of the Year", "Defensive Player of the Y
 
 
 class HistoryScreen(Screen):
-    title = "League History"
 
     def __init__(self, main):
         super().__init__(main)
@@ -1317,7 +1309,6 @@ class HistoryScreen(Screen):
 # ── News ──────────────────────────────────────────────────────────────────────
 
 class NewsScreen(Screen):
-    title = "News"
 
     def __init__(self, main):
         super().__init__(main)
@@ -1355,7 +1346,6 @@ class NewsScreen(Screen):
 # ── Glossary ──────────────────────────────────────────────────────────────────
 
 class GlossaryScreen(Screen):
-    title = "Glossary"
     subtitle = "What every rating, attribute, trait, stat, table column, setting and play call means."
 
     def __init__(self, main):

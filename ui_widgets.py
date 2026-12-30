@@ -855,22 +855,6 @@ class PotentialBar(QWidget):
         p.end()
 
 
-def screen_header(title, subtitle=""):
-    w = QWidget()
-    lay = QVBoxLayout(w)
-    lay.setContentsMargins(4, 0, 0, 2)
-    lay.setSpacing(0)
-    t = QLabel(title)
-    t.setObjectName("h1")
-    lay.addWidget(t)
-    s = QLabel(subtitle)
-    s.setObjectName("sub")
-    lay.addWidget(s)
-    w.title_label = t
-    w.sub_label = s
-    return w
-
-
 def filter_chips(options, on_change, initial=None, state_key=None):
     """A row of mutually exclusive chip buttons. Returns (widget, getter).
 

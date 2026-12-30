@@ -23,7 +23,6 @@ from ui_widgets import (Card, DataTable, MeterBar, StatTile, ovr_cell, fit_cell,
 # ── Draft ─────────────────────────────────────────────────────────────────────
 
 class DraftScreen(Screen):
-    title = "Draft"
 
     def __init__(self, main):
         super().__init__(main)
@@ -89,9 +88,8 @@ class DraftScreen(Screen):
             self.set_subtitle("The next draft class appears when the new season starts.")
         else:
             focus_n = len(getattr(user, "scout_focus", []))
-            self.set_subtitle(f"{lg.year + 1} draft class · {len(cls)} prospects · scouts: "
-                              f"{', '.join(s.region for s in user.scouts)} · focus list {focus_n}/"
-                              f"{staff_mod.FOCUS_LIMIT}. Estimates sharpen as your scouts watch.")
+            self.set_subtitle(f"{lg.year + 1} class · {len(cls)} prospects · focus list {focus_n}/"
+                              f"{staff_mod.FOCUS_LIMIT} · scouts in {', '.join(s.region for s in user.scouts)}")
         rows, keys = [], []
         focus = set(getattr(user, "scout_focus", []))
         for p in cls:
@@ -198,7 +196,6 @@ class DraftScreen(Screen):
 # ── Free agency ───────────────────────────────────────────────────────────────
 
 class FreeAgencyScreen(Screen):
-    title = "Free Agency"
 
     def __init__(self, main):
         super().__init__(main)
@@ -295,7 +292,6 @@ class FreeAgencyScreen(Screen):
 # ── Trades ────────────────────────────────────────────────────────────────────
 
 class TradeScreen(Screen):
-    title = "Trades"
 
     def __init__(self, main):
         super().__init__(main)
@@ -629,7 +625,6 @@ def fill_asset_table(main, table, team, block=()):
 # ── Trading block ─────────────────────────────────────────────────────────────
 
 class TradingBlockScreen(Screen):
-    title = "Trading Block"
     subtitle = "Put players and picks on the block and ask every club what they would give."
 
     def __init__(self, main):

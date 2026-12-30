@@ -10,8 +10,9 @@ there, so porting is a matter of translating it, not inventing it.
 ```
 ┌──────────────────────────────────────────────────────────────┐
 │ UI (PyQt6 today, Unreal UMG later)                           │
-│   ui_main.py, ui_screens_*.py, ui_dialogs.py, ui_live.py,    │
-│   ui_menu.py, ui_widgets.py, ui_theme.py, ui_stats.py        │
+│   ui_main.py, ui_shell.py, ui_screens_*.py, ui_profile.py,   │
+│   ui_dialogs.py, ui_live.py, ui_menu.py, ui_widgets.py,      │
+│   ui_theme.py, ui_stats.py                                   │
 ├──────────────────────────────────────────────────────────────┤
 │ Game flow (no UI code at all)                                │
 │   season.py   — the Continue button: weeks, playoffs, phases │
@@ -48,6 +49,13 @@ Tables go through `ui_widgets.DataTable`: name columns are never narrower than t
 scrolls sideways instead), headers line up with the values under them, and overall ratings are drawn as colored
 chips. `settings.LOOK_VERSION` moves people who never changed the old look to the new one and leaves their own
 choices alone. `tools/ui_shots.py` draws every screen to pictures.
+
+**The window frame.** `ui_shell.py` holds what surrounds every page: the sidebar (`NAV` lists the five groups of
+screens; Ctrl+B shrinks it to icons), the band in the club's colors with the group's tabs, and the search box
+(Ctrl+K). A screen's `set_subtitle` text appears beside the tabs. Search itself is `search.py`, which has no UI code.
+`ui_main.py` keeps the history as `(screen, about)` pairs, so Back also returns to a player or club page.
+`ui_profile.py` holds those pages (`PlayerPage`, `TeamPage`): `MainWindow.open_player(id)` and `open_team(abbr)`
+open them from anywhere. Tasks that end in a decision (contract offers, position changes) stay dialogs.
 
 **Before a career is open.** `ui_menu.py` holds the main menu, New Career and Load Game. Every save writes a small
 JSON file next to itself (`career.gsav.json`, built by `menu_summary.build`) with the club, latest scores,
