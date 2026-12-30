@@ -4,7 +4,8 @@ ui_live.py — watch a game unfold play by play.
 The match engine records the game state after every snap (field position,
 down & distance, score, win probability and momentum). This dialog replays
 those snaps at a speed you choose with a scoreboard, a field diagram, a
-win-probability graph, a momentum meter and a running play feed.
+momentum meter and a running play feed. Win probability is only for the
+coaches' decisions and is never shown.
 """
 from PyQt6.QtCore import QPointF, QRectF, Qt, QTimer
 from PyQt6.QtGui import QBrush, QColor, QFont, QPainter, QPainterPath, QPen
@@ -401,66 +402,6 @@ class PlayView(QWidget):
         p.drawPath(path)
 
 
-class WinProbChart(QWidget):
-    """Home win probability across the game, filled in team colours."""
-
-    def __init__(self, home, away, total, parent=None):
-        super().__init__(parent)
-        self.home, self.away = home, away
-        self.total = max(1, total)
-        self.points = []
-        self.setMinimumHeight(150)
-
-    def add(self, i, wp):
-        self.points.append((i, wp))
-        self.update()
-
-    def paintEvent(self, event):
-        p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        w, h = self.width(), self.height()
-        left, right, top, bottom = 40, 8, 8, 8
-        pw, ph = w - left - right, h - top - bottom
-
-        def X(i):
-            return left + pw * i / self.total
-
-        def Y(v):
-            return top + ph * (1 - v)
-
-        p.setPen(QColor(T("muted")))
-        p.drawText(QRectF(0, top - 6, left - 4, 14), int(ALIGN_CENTER.value), self.home.abbr)
-        p.drawText(QRectF(0, h - bottom - 8, left - 4, 14), int(ALIGN_CENTER.value), self.away.abbr)
-        grid = QPen(QColor(T("border")))
-        grid.setStyle(Qt.PenStyle.DashLine)
-        p.setPen(grid)
-        p.drawLine(QPointF(left, Y(0.5)), QPointF(w - right, Y(0.5)))
-        if len(self.points) >= 2:
-            for color, above in ((self.home.colors[0], True), (self.away.colors[0], False)):
-                path = QPainterPath()
-                path.moveTo(QPointF(X(self.points[0][0]), Y(0.5)))
-                for i, v in self.points:
-                    v = max(v, 0.5) if above else min(v, 0.5)
-                    path.lineTo(QPointF(X(i), Y(v)))
-                path.lineTo(QPointF(X(self.points[-1][0]), Y(0.5)))
-                path.closeSubpath()
-                c = QColor(color)
-                c.setAlpha(150)
-                p.setPen(Qt.PenStyle.NoPen)
-                p.setBrush(QBrush(c))
-                p.drawPath(path)
-            pen = QPen(QColor(T("text")))
-            pen.setWidth(2)
-            p.setPen(pen)
-            p.setBrush(Qt.BrushStyle.NoBrush)
-            line = QPainterPath()
-            line.moveTo(QPointF(X(self.points[0][0]), Y(self.points[0][1])))
-            for i, v in self.points[1:]:
-                line.lineTo(QPointF(X(i), Y(v)))
-            p.drawPath(line)
-        p.end()
-
-
 class MomentumBar(QWidget):
     """Centered meter: fills toward whichever side owns the momentum."""
 
@@ -574,14 +515,8 @@ class LiveGameDialog(QDialog):
         self.feed.setWordWrap(True)
         left.addWidget(self.feed, 2)
         body.addLayout(left, 3)
-        # Right: win probability, momentum, drive, scoring
+        # Right: momentum, drive, scoring
         right = QVBoxLayout()
-        wp_card = Card("Win probability")
-        self.wp_lbl = QLabel("")
-        wp_card.add(self.wp_lbl)
-        self.wp = WinProbChart(self.home, self.away, self.n)
-        wp_card.add(self.wp)
-        right.addWidget(wp_card)
         mom_card = Card("Momentum")
         labels = QHBoxLayout()
         labels.addWidget(QLabel(self.home.abbr))
@@ -726,7 +661,7 @@ class LiveGameDialog(QDialog):
         q, clock, team, sit, text, kind = res.plays[j]
         # States are captured as each line is logged (before the play's result is
         # applied), so the state attached to the next line is "after this play".
-        yl, down, togo, hs, as_, wp, mom, home_ball = res.states[min(j + 1, self.n - 1)]
+        yl, down, togo, hs, as_, _wp, mom, home_ball = res.states[min(j + 1, self.n - 1)]
         self.score_lbl[res.home].setText(str(hs))
         self.score_lbl[res.away].setText(str(as_))
         self.clock_lbl.setText(f"{q}  {clock}")
@@ -746,10 +681,6 @@ class LiveGameDialog(QDialog):
         if self.drive_start is not None:
             start = self.drive_start if home_ball else 100 - self.drive_start
         self.field.set_state(absolute, None if goal else first, start, home_ball)
-        self.wp.add(j, wp / 1000.0)
-        hw = wp / 10.0
-        lead = res.home if hw >= 50 else res.away
-        self.wp_lbl.setText(f"<b>{lead}</b> {max(hw, 100 - hw):.0f}%")
         self.mom.set_value(mom / 100.0)
         gained = yl - (self.drive_start or yl)
         self.drive_lbl.setText(f"<b>{poss}</b>: {self.drive_plays} play"
