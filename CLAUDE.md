@@ -1,7 +1,7 @@
 # Gridiron GM — notes for working on this project
 
 A Football Manager–style American football GM game. Python 3 + PyQt6 today; the
-simulation will later be ported to C++ inside Unreal Engine, so the sim must
+simulation will later be ported to C# inside Unity, so the sim must
 stay UI-free (see `docs/ARCHITECTURE.md`).
 
 ## Running and testing
@@ -73,7 +73,7 @@ stay UI-free (see `docs/ARCHITECTURE.md`).
 - Glossary must explain every rating, stat and call in plain football language.
 - Holdouts: rare (0-3 a season). Playbooks encode real coaching concepts in our own data
   format; never copy third-party playbook files or diagrams into the game.
-- The 22-man animated viewer and in-game play calling wait for the Unreal version.
+- The 22-man animated viewer and in-game play calling wait for the Unity version.
 - End goal: deep enough that one week can take an hour, and still engaging over 100+ seasons.
 
 ## Conventions
@@ -82,7 +82,7 @@ stay UI-free (see `docs/ARCHITECTURE.md`).
 - CPU decisions (trades, draft, free agency, re-signing, hiring/firing) go through
   front_office.py: owner -> GM personality -> team plan -> one valuation. Add new AI behaviour
   there rather than as ad-hoc rules, and keep it visible to the user (Teams -> Front Offices, news).
-- The port target is now Unity (C#, UI Toolkit), after the "brains" are finished.
+- The port target is Unity (C#, UI Toolkit), after the "brains" are finished.
 - QoL ideas from the sports-sim research live in docs/ROADMAP.md.
 - New saved attributes need defaults for old saves (class attributes on Player/Team,
   `League.__init__` defaults are merged in `League.__setstate__`).
