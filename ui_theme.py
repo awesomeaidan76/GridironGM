@@ -45,10 +45,15 @@ ROW = 6
 GAP = 3
 PAD = 9
 
-# Ratings from 1 to 99, by the owner's choice: 93 blue, 87 aqua, 76 green, 62 lime, below that red
+# Ratings from 1 to 99, by the owner's choice: 93 blue, 87 aqua, 79 green, 66 lime, below that red
+RATING_FLOORS = (93, 87, 79, 66, 0)
 RATING_BANDS = {
-    "dark": [(93, "#62abff"), (87, "#4fdcc8"), (76, "#4fbf6b"), (62, "#c3e05f"), (0, "#f2867d")],
-    "light": [(93, "#1d5fc4"), (87, "#00767c"), (76, "#1c7a2c"), (62, "#5d7000"), (0, "#b52a31")]}
+    "dark": list(zip(RATING_FLOORS, ("#62abff", "#4fdcc8", "#4fbf6b", "#c3e05f", "#f2867d"))),
+    "light": list(zip(RATING_FLOORS, ("#1d5fc4", "#00767c", "#1c7a2c", "#5d7000", "#b52a31")))}
+# A 99 overall or potential is not one color but a rainbow badge, soft enough to read the number on
+RAINBOW = "rainbow"
+RAINBOW_COLORS = {"dark": ("#ff9fb0", "#ffc48a", "#f3ea8c", "#98eab2", "#8fd6ff", "#c9b1ff"),
+                  "light": ("#c02648", "#a84a00", "#7a6200", "#1c7a3c", "#1f66c0", "#7a3fc4")}
 # Levels from 0 to 100 that are not ratings (coaches, facilities, the owner)
 SCALE_BANDS = {
     "dark": [(90, "#6cc4ee"), (75, "#63cf9d"), (60, "#b5d56a"), (45, "#e8be5c"), (0, "#ec9088")],
@@ -60,7 +65,7 @@ SAFE = {"dark": {"good": "#74bdf5", "warn": "#ecd77a", "bad": "#ee9152", "gold":
         "light": {"good": "#0b5fa5", "warn": "#765900", "bad": "#8a2f00", "gold": "#765900"}}
 SAFE_BANDS = {"dark": [(90, "#5cb3f5"), (75, "#8fcdf7"), (60, "#d3dde8"), (45, "#ecd77a"), (0, "#ee9152")],
               "light": [(90, "#0a4f94"), (75, "#1f6fb8"), (60, "#56657a"), (45, "#806000"), (0, "#8a2f00")]}
-SAFE_RATINGS = {theme: [(floor, color) for floor, (_, color) in zip((93, 87, 76, 62, 0), bands)]
+SAFE_RATINGS = {theme: [(floor, color) for floor, (_, color) in zip(RATING_FLOORS, bands)]
                 for theme, bands in SAFE_BANDS.items()}
 SAFE_PALETTES = {"dark": {**DARK, **SAFE["dark"]}, "light": {**LIGHT, **SAFE["light"]}}
 # Current Ability (1-200) bands
@@ -109,6 +114,30 @@ def rating_color(v):
 
 
 attr_color = ovr_color = team_color = rating_color
+
+
+def overall_color(v):
+    """The color of a player's overall or potential: RAINBOW at 99. cell() and label() know how to show it."""
+    return RAINBOW if v >= 99 else rating_color(v)
+
+
+def rainbow():
+    """[(place from 0 to 1, color)] from left to right."""
+    colors = RAINBOW_COLORS[_theme()]
+    return [(i / (len(colors) - 1), c) for i, c in enumerate(colors)]
+
+
+def fill_css(color):
+    """A stylesheet background in this color, RAINBOW included."""
+    if color != RAINBOW:
+        return f"background: {color};"
+    stops = ", ".join(f"stop:{at:.2f} {c}" for at, c in rainbow())
+    return f"background: qlineargradient(x1:0, y1:0, x2:1, y2:0.35, {stops});"
+
+
+def badge_css(color):
+    """A rating badge: the number in dark (or white) ink on its color."""
+    return f"{fill_css(color)} color: {T('ink')}; border-radius: 3px; padding: 0 6px;"
 
 
 def scale_color(value):

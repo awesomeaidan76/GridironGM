@@ -4,7 +4,7 @@ ui_widgets.py — reusable widgets: sortable tables, cards, tiles, bars, charts.
 import math
 
 from PyQt6.QtCore import Qt, QRectF, QPointF, QSize
-from PyQt6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPen, QBrush, QPainterPath, QPolygonF
+from PyQt6.QtGui import QColor, QFont, QFontMetrics, QLinearGradient, QPainter, QPen, QBrush, QPainterPath, QPolygonF
 from PyQt6.QtWidgets import (QAbstractItemView, QFrame, QHBoxLayout, QHeaderView, QLabel, QMenu,
                              QMessageBox, QPushButton, QSizePolicy, QStyledItemDelegate,
                              QStyleOptionViewItem, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
@@ -14,7 +14,7 @@ from ratings import stars_text
 import ui_art
 import ui_state
 from settings import settings
-from ui_theme import PAD, T, accent, attr_color, ovr_color, scale_color, team_color, fs
+from ui_theme import PAD, RAINBOW, T, accent, attr_color, ovr_color, overall_color, rainbow, scale_color, team_color, fs
 
 USER_ROLE = Qt.ItemDataRole.UserRole
 CHIP_ROLE = Qt.ItemDataRole.UserRole.value + 1        # colour of a cell drawn as a rating chip
@@ -32,7 +32,7 @@ def money(v):
 def cell(text, sort=None, color=None, bold=False, tip=None, align=None, chip=None, icon=None):
     """A table cell spec: display text plus optional sort key, colour, etc. chip: draw it on this colour."""
     return {"text": "" if text is None else str(text), "sort": sort, "color": color,
-            "bold": bold, "tip": tip, "align": align, "chip": chip, "icon": icon}
+            "bold": bold, "tip": tip, "align": align, "chip": RAINBOW if color == RAINBOW else chip, "icon": icon}
 
 
 def ovr_cell(v, show=True):
@@ -40,7 +40,7 @@ def ovr_cell(v, show=True):
     if not show:
         from ratings import ovr_tier
         return cell(ovr_tier(v), sort=v)
-    return cell(v, sort=v, color=ovr_color(v), bold=True, chip=ovr_color(v))
+    return cell(v, sort=v, color=overall_color(v), bold=True, chip=overall_color(v))
 
 
 def fit_cell(p, team, base=None, show=True):
@@ -57,7 +57,7 @@ def fit_cell(p, team, base=None, show=True):
         from ratings import ovr_tier
         return cell(ovr_tier(v), sort=v, tip=tip)
     text = f"{v} ({d:+d})" if d else f"{v}"
-    return cell(text, sort=v, color=ovr_color(v), bold=True, tip=tip)
+    return cell(text, sort=v, color=overall_color(v), bold=True, tip=tip)
 
 
 def pot_text(p, scouting=10):
@@ -66,7 +66,7 @@ def pot_text(p, scouting=10):
 
 def pot_cell(p, scouting=10):
     v = p.shown_pot(scouting)
-    return cell(v, sort=v, color=ovr_color(v))
+    return cell(v, sort=v, color=overall_color(v))
 
 
 SPEED_COLORS = {"Rapid": "gold", "Quick": "good", "Steady": None, "Slow": "bad"}
@@ -229,6 +229,16 @@ class SortItem(QTableWidgetItem):
         return str(a) < str(b)
 
 
+def rating_brush(color, rect):
+    """Paint for a rating's color across rect, RAINBOW included."""
+    if color != RAINBOW:
+        return QBrush(QColor(color))
+    g = QLinearGradient(rect.left(), rect.top(), rect.right(), rect.bottom())
+    for at, c in rainbow():
+        g.setColorAt(at, QColor(c))
+    return QBrush(g)
+
+
 class ChipDelegate(QStyledItemDelegate):
     """Draws rating cells as solid chips; every other cell looks as it always did."""
 
@@ -253,7 +263,7 @@ class ChipDelegate(QStyledItemDelegate):
         h = min(box.height() - 4, 21.0)
         chip = QRectF(box.center().x() - w / 2, box.center().y() - h / 2, w, h)
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QBrush(QColor(color)))
+        painter.setBrush(rating_brush(color, chip))
         painter.drawRoundedRect(chip, 4, 4)
         painter.setPen(QColor(T("ink")))
         painter.drawText(chip, int(ALIGN_CENTER.value), text)
@@ -415,7 +425,7 @@ class DataTable(QTableWidget):
                 if text:
                     centered.setdefault(c, flag)
                 if isinstance(value, dict):
-                    if value["color"]:
+                    if value["color"] and value["color"] != RAINBOW:
                         item.setForeground(QBrush(QColor(value["color"])))
                     if value["bold"]:
                         item.setFont(bold)
@@ -932,12 +942,14 @@ class PotentialBar(QWidget):
         p.setBrush(QBrush(QColor(T("border_soft"))))
         p.drawRoundedRect(QRectF(0, 0, w, 12), 6, 6)
         if self.pot > self.ovr:
-            band = QColor(ovr_color(self.pot))
-            band.setAlpha(120)
-            p.setBrush(QBrush(band))
-            p.drawRoundedRect(QRectF(0, 0, max(8.0, X(self.pot)), 12), 6, 6)
-        p.setBrush(QBrush(QColor(ovr_color(self.ovr))))
-        p.drawRoundedRect(QRectF(0, 0, max(8.0, X(self.ovr)), 12), 6, 6)
+            room = QRectF(0, 0, max(8.0, X(self.pot)), 12)
+            p.setOpacity(0.47)
+            p.setBrush(rating_brush(overall_color(self.pot), room))
+            p.drawRoundedRect(room, 6, 6)
+            p.setOpacity(1.0)
+        now = QRectF(0, 0, max(8.0, X(self.ovr)), 12)
+        p.setBrush(rating_brush(overall_color(self.ovr), now))
+        p.drawRoundedRect(now, 6, 6)
         p.setPen(QColor(T("muted")))
         for v in (65, 77, 84, 90):                 # backup, average starter, Pro Bowl, elite
             p.drawLine(QPointF(X(v), 13), QPointF(X(v), 17))

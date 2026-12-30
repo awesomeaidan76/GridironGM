@@ -11,7 +11,7 @@ from team import TACTIC_SLIDERS
 from ui_art import Face
 from ui_menu import ShortLabel, label, panel
 from ui_screens_club import Screen
-from ui_theme import GAP, T, accent, ovr_color
+from ui_theme import GAP, T, accent, overall_color
 from ui_widgets import ALIGN_RIGHT, DataTable, TeamBadge, cell, clear_layout
 
 
@@ -485,7 +485,7 @@ class GamePlanScreen(Screen):
             row.addWidget(Face(p, opp, 28))
             row.addWidget(ShortLabel(p.name, "strong"), 1)
             row.addWidget(label(p.position + (f" · speed {p.attrs.get('speed', 0)}" if p.position == "QB" else ""), "muted"))
-            row.addWidget(label(str(p.ovr), "h3", ovr_color(p.ovr)))
+            row.addWidget(label(str(p.ovr), "h3", overall_color(p.ovr)))
             lay.addLayout(row)
         self.scout.addWidget(box)
 
