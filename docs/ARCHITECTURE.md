@@ -484,36 +484,70 @@ expected-points model (down, distance, yard line) fitted to this engine by
 `tools/fit_ep.py`. EPA, success rate, air yards (aDOT, CAY), pressures,
 coverage allowed and first downs are credited to players and teams.
 
-**Development** (`development.py`) works out an expected change from age
-and potential, multiplied by these factors:
-- work rate and ambition;
-- coaching and facilities;
-- playing time (`development.snap_share`: starts out of 17 or snaps out of `SEASON_SNAPS`, whichever is
-  more, so rotation players, fill-ins and rookies who play without starting get the credit);
-- production vs ability (percentiles computed at season end);
-- injuries and morale;
-- complacency;
-- scheme fit;
-- a veteran mentor;
-- contract year;
-- team culture.
+**Potential and development** (`development.py`, `player.py`, `draft.py`). `Player.pa` is a hidden ceiling (CA
+scale); the game shows it as the scouts' range (`scouted_pa_range`). Each offseason before his peak a player closes a
+share of the gap to it:
 
-A random draw is then applied on top. The ceiling (`Player.pa`) is dynamic: before
-his peak it drifts each offseason (`_drift_potential`: work, ambition, coaching,
-snaps, production, `DRIFT_SPREAD`), and half of each year's growth surprise
-(the lognormal growth luck, `GROWTH_LUCK_SD`, against its mean) carries into it
-(`_carry_growth`, also at mid-season), so a player who jumps gains ceiling and
-one who stalls loses it. Measured over simulated leagues, the ceiling ends up
-near the 75th percentile of a young player's eventual peak, the same meaning
-Football GM gives its potential. Young players enter well below it
-(`player.YOUTH_GAP`, `draft.AGE_GAP`: about 18 OVR at 21) and grow about 3 OVR
-a year at 21-23 (`GROWTH_PACE`). Quarterbacks and kickers keep the plain gap
-(they already grow slowly until 29). Generated young players keep the ceiling
-their target implies and start lower, except a new league's starters, which
-the match engine is calibrated around. `tools/dev_probe.py` measures all of
-this. The report shown to the user splits the change between those factors. The staff's view gets noisier the weaker
-the coaches are. Young players also get a smaller mid-season change after
-week 9.
+    change = (PA - CA) x growth_share x growth_rate slider x circumstances x luck + wobble
+    growth_share = (1 - GROWTH_LEFT ^ (1 / growing years)) x (0.78 at 21 ... 1.22 at his peak)
+    circumstances = product of the factors below;  luck = lognormal (mean 1.075, sd 0.45);  wobble = N(0, 2.4)
+
+The share does not depend on how many years he has left, so nobody is carried to his ceiling on schedule: with
+ordinary circumstances `GROWTH_LEFT` (16%) of the gap is still open when his growing years end, and a slow developer
+who sits ends far short for good. (The old rule divided the gap by the years left, which cancelled every bad
+year.) The factors (1.0 = ordinary):
+
+| Factor | Formula |
+|---|---|
+| Development speed (`Player.dev_rate`) | 0.5-2.0, his own trait: lognormal, sd 0.42 Raw, 0.35 Normal, 0.28 Polished |
+| Work rate, ambition | 0.60 + 0.75 x work/100; 0.88 + 0.22 x ambition/100 |
+| Coaching (`staff.dev_rating`), facilities | 0.49 + 0.90 x rating/20; 0.86 + 0.28 x facilities/20 |
+| Playing time (`snap_share`) | 0.76 + 0.52 x share; 0.88 on the practice squad |
+| Injuries (weeks missed) | 0.88 for 4-9, 0.62 for 10+ (and the ceiling's drift loses 3 CA from 8 weeks) |
+| Production vs ability, morale, scheme fit, mentor, second position, contract year, culture, complacency | small, as before |
+
+In his prime he still closes `PRIME_SHARE` of that share, less a growing wear; past it he declines (`curve()`, slowed
+by work rate, durability, production and coaching). A young player who goes backwards loses technique, not speed.
+
+The ceiling moves too: `_drift_potential` (work, ambition, coaching, snaps, production, injuries), half of each
+year's growth surprise (`_carry_growth`), and `_fade_ceiling`, which removes 30% a year of the room he no longer has
+the years to use (`projected_peak`). Breakouts, busts and late bloomers (`LATE_BLOOM`: a player in his prime gains
+ceiling and 1.5-3 new growing years through `Player.bloom_late`) also move his development speed, and outplaying or
+underplaying his rating with real snaps moves it by up to about 15% a year.
+
+*Creation.* Draft prospects get a ceiling first (`PA_MEAN`, `PA_SD`, position offsets), then a gap below it:
+`AGE_GAP x youth_gap x DEV_GAP[profile] + CEILING_GAP x (PA - 100)`, with a spread of 60% (`GAP_SPREAD`), so prospects
+with one rating have very different ceilings. `PA_MEAN` is set so that the league's talent level stays where the match
+engine is calibrated; re-check it with `tools/career_probe.py` after any change here.
+
+*Who uses it.* `projected_peak` (ceiling, speed and years left, no luck) is the common currency.
+`front_office.seen_rate` and `seen_peak` are a club's scouted view of it, used by trade value (`trades.trade_value`),
+the draft board, and early extensions (`rising`). Roster cuts and signings use `free_agency.player_value`.
+`contracts.market_value` adds `UPSIDE_PAY` (25%) of the growth the league expects from the *scouted* range, so an asking
+price never reveals the hidden ceiling, and an ambitious player with a lot of room asks for a 2-3 year deal.
+
+*What the user sees.* POT range, development speed as his staff read it (Slow, Steady, Quick, Rapid), the trend
+(`development.trend`), a rating-and-potential bar, a projection chart with a good and a poor outcome
+(`projection_path`), the expected peak, and how each offseason moved the scouted range. The staff report splits each
+change between the factors, with more noise the weaker the coaches are. Young players also get a smaller mid-season
+change after week 9.
+
+*Measured* over three 12-season leagues before and after (`tools/career_probe.py`):
+
+| | Before | After |
+|---|---|---|
+| Potential of 21-23 year olds rated 56-59: spread (sd), share 85+ | 6.5, 2% | 8.6, 6% |
+| ... with little room (potential 7 points above at most) | 15% | 34% |
+| Rookies who beat their potential by 4+ / end near it / 4-11 short / 12+ short | 10 / 57 / 31 / 2% | 10 / 39 / 37 / 14% |
+| Late-round and undrafted players who became 82+ (three leagues) | 1 | 16 |
+| Growth a year: Slow, Steady, Quick, Rapid developers | one speed for all (+3) | +2.1, +3.0, +3.8, +5.5 OVR |
+| Growth a year: missed 8+ weeks against healthy | +3.0, +3.0 | +2.3, +3.0 |
+| Growth a year: weakest against strongest third of staffs | +3.0, +3.2 | +2.8, +3.2 |
+| Middle 80% of changes at 22 | +1 to +6 | 0 to +9 |
+| Draft position against true potential, rating held level (r) | 0.37 | 0.52 |
+| Talent, seasons 5-12: 90+, 82+, mean OVR | 52, 192, 63.1 | 51, 179, 62.7 |
+
+`tools/dev_probe.py` gives a quicker talent and growth check, and `tests/test_development.py` covers the model.
 
 **Settings.** Match Engine, League, Development and AI settings are stored in each league
 (`League.custom_settings`, activated by `settings.use_league`), like ZenGM's league settings; 1.0

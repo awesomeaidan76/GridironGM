@@ -89,14 +89,26 @@ RATING_DESC = [
     ("OVR (Overall)", "How good the player is right now at his position, 1-99. The scale is the same at "
                       "every position: 74 is an average starter, 82+ Pro Bowl level, 90+ elite. "
                       "A 74 kicker and a 74 quarterback are equally good at their jobs, not equally valuable."),
-    ("POT (Potential)", "The rating he reaches if his development goes well. About one young player in three "
-                        "gets there or beyond, most end a few points short and some well short. It is not fixed: "
-                        "each offseason (and at mid-season for young players) a year in which he grew faster than "
-                        "expected raises it, a stalled year lowers it, and work ethic, coaching, playing time and "
-                        "how he plays move it too, more the younger he is. Young players sit well below it (about "
-                        "18 points at 21 and 7 at 24) and grow fastest from 21 to 24, about 3 points a year; "
-                        "quarterbacks and kickers grow more slowly for longer. For players you haven't seen much "
-                        "it is a scouted range. Past his prime a player's potential is simply his current rating."),
+    ("POT (Potential)", "How good he could become if his development goes well. It is a ceiling, not a forecast: "
+                        "two 60s can be a 60 with room for 90 and a 60 with room for 65. About one young player in "
+                        "ten beats it, roughly four in ten finish close to it, and the rest fall short, some of them "
+                        "badly. It is shown as your scouts' range, wide for a rookie and narrow near his peak. It "
+                        "moves: each offseason work ethic, coaching, playing time, health and how he plays push it up "
+                        "or down, and room he no longer has the years to use slips away. Quarterbacks and kickers "
+                        "grow more slowly for longer. Past his prime a player's potential is simply his rating."),
+    ("Development speed", "How quickly he turns potential into ability: Slow, Steady, Quick or Rapid. A Rapid "
+                          "developer closes the gap to his ceiling about twice as fast as an ordinary one; a Slow "
+                          "one usually runs out of growing years first. It is your staff's read: reliable for your own "
+                          "players after a season, a guess for prospects and other clubs' young players. Outplaying his "
+                          "rating speeds him up a little, struggling slows him down."),
+    ("Development trend", "Which way his rating has moved over the last year or two: Surging, Improving, Stalled "
+                          "(still has room but isn't growing), Near his ceiling, Slipping, In his prime, Holding on, "
+                          "Declining or Fading fast."),
+    ("What makes a young player grow", "Each year he closes a share of the gap between his rating and his ceiling. "
+     "That share depends on his development speed, work ethic, position coach, playing time, facilities, health, "
+     "morale, scheme fit and a veteran mentor, plus luck. It does not speed up to catch up: a talented player who "
+     "sits, gets hurt or is coached badly falls short for good. Some break out, some bust, and a few bloom late in "
+     "their prime."),
     ("Role ratings", "How well a player fits each role at his position (for example Power Back vs Receiving "
                      "Back). They use the same 1-99 scale but weight the attributes that role needs."),
     ("Scheme overall (Sch OVR)", "His rating in a particular club's system. Each offense and defense leans on "
@@ -604,7 +616,11 @@ COLUMN_DESC = {
            "90+ elite. For a club, its rating from its starters this season (74 = the league's average club).",
     "OFF": "Offense rating: a club's starters on offense, quarterback included (74 = the league's average offense).",
     "DEF": "Defense rating: a club's starters on defense (74 = the league's average defense).",
-    "POT": "Potential: the best he is likely to become (a scouted range for young players).",
+    "POT": "Potential: how good he could become if his development goes well (your scouts' range for young players).",
+    "Speed": "Development speed: how quickly he turns potential into ability (Slow, Steady, Quick, Rapid), as your "
+             "staff read it. A guess for prospects and other clubs' players; a dash once his growing years are over.",
+    "Trend": "Which way his rating has gone over the last year or two (hover a cell for points a year). Stalled "
+             "means he still has room but isn't growing into it.",
     "OVR est": "Your scouts' estimate of his overall rating. More scouting narrows the error.",
     "POT est": "Your scouts' estimate of his potential. More scouting narrows the error.",
     "Overall": "Overall rating. For players 1-99 (74 = average starter); for coaches, staff and scouts, "

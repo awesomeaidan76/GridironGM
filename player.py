@@ -7,6 +7,7 @@ nudge the relevant attributes until the computed CA hits the target. That
 gives real variety inside a tier (two 150-CA receivers can look completely
 different) while keeping quality gaps between tiers clear.
 """
+import math
 import random
 from collections import Counter
 
@@ -338,6 +339,7 @@ class Player:
     cond = None             # conditioning 1-100, rolled each camp
     inj_clock = None        # years his body clock runs ahead (-) or behind (+) his decline age
     lasting = None          # [(season, injury, [(attr, change)])]
+    dev_speed_rate = None   # development speed (dev_rate); derived from his id when missing
 
     def __init__(self, name, position, age):
         self.id = next_player_id()
@@ -568,10 +570,41 @@ class Player:
         prof = getattr(self, "_dev_profile", None)
         if prof is None:
             import zlib
-            u = random.Random(zlib.crc32(f"devprof:{self.id}".encode())).random()
-            prof = "Raw" if u < 0.18 else "Polished" if u >= 0.55 else "Normal"
+            prof = random_profile(random.Random(zlib.crc32(f"devprof:{self.id}".encode())))
             self._dev_profile = prof
         return prof
+
+    def set_profile(self, prof):
+        self._dev_profile = prof
+
+    def dev_rate(self):
+        """
+        How fast he develops: 1.0 is ordinary, 0.5 to 2.0 in all. A trait of his own, a little
+        higher for hard workers and more extreme for Raw players; how he plays moves it slowly
+        (development.develop).
+        """
+        r = self.dev_speed_rate
+        if r is None:
+            import zlib
+            rng = random.Random(zlib.crc32(f"devrate:{self.id}".encode()))
+            work = self.hidden.get("work_rate", 50)
+            r = math.exp(rng.gauss((work - 55) / 50.0 * 0.12 - 0.06, DEV_RATE_SD[self.dev_profile()]))
+            self.set_dev_rate(r)
+        return self.dev_speed_rate
+
+    def set_dev_rate(self, rate):
+        self.dev_speed_rate = round(max(0.5, min(2.0, rate)), 3)
+
+    def dev_speed(self):
+        """His development speed as a word: Slow, Steady, Quick or Rapid."""
+        return dev_speed_word(self.dev_rate())
+
+    def bloom_late(self, years):
+        """Move his peak so that he has this many growing years left from now."""
+        grow, prime_end, _ = self.curve()
+        g, d = self.curve_shift
+        shift = self.age + years - grow
+        self.curve_shift = (round(g + shift, 2), round(d + max(0.0, self.age + years + 1 - prime_end), 2))
 
     def years_to_peak(self):
         return max(0.0, self.curve()[0] - self.age)
@@ -620,10 +653,26 @@ class Player:
         return f"<{self.position} {self.name} {self.age}y CA{self._ca} PA{self.pa}>"
 
 
+# Development speed (Player.dev_rate): its spread by development profile, and the words for it
+DEV_RATE_SD = {"Raw": 0.42, "Normal": 0.35, "Polished": 0.28}
+DEV_SPEEDS = ((1.55, "Rapid"), (1.18, "Quick"), (0.78, "Steady"), (0.0, "Slow"))
+
+
+def random_profile(rng=random):
+    u = rng.random()
+    return "Raw" if u < 0.18 else "Polished" if u >= 0.55 else "Normal"
+
+
+def dev_speed_word(rate):
+    return next(w for floor, w in DEV_SPEEDS if rate >= floor)
+
+
 # Width of the scouted potential range by development profile (see Player.dev_profile)
 DEV_RANGE = {"Raw": 1.25, "Normal": 0.90, "Polished": 0.72}
 # How far a player's true ceiling moves each offseason, and how often he breaks out or busts
 DEV_SWING = {"Raw": 1.45, "Normal": 1.0, "Polished": 0.75}
+# Room to grow at entry by profile: raw prospects are furthest from their ceiling (average 1.0)
+DEV_GAP = {"Raw": 1.40, "Normal": 1.07, "Polished": 0.78}
 DEV_SURPRISE = {"Raw": 1.6, "Normal": 1.0, "Polished": 0.6}
 
 
@@ -736,7 +785,7 @@ def generate_player(position, age, target_ca, pa=None, archetype=None,
         if exp_growth:
             # Growth is front-loaded: ~6.5 a year while young, tapering in the last seasons before
             # the peak (matches what development.py actually produces)
-            gap = max(0.0, random.gauss(exp_growth, exp_growth * 0.42 + 3))
+            gap = max(0.0, random.gauss(exp_growth, exp_growth * 0.50 + 3)) * DEV_GAP[p.dev_profile()]
             if random.random() < 0.10:
                 gap += abs(random.gauss(12, 6))
         else:

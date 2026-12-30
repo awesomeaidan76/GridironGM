@@ -67,6 +67,37 @@ def pot_cell(p, scouting=10):
     return cell(pot_text(p, scouting), sort=hi, color=ovr_color((lo + hi) // 2))
 
 
+SPEED_COLORS = {"Rapid": "gold", "Quick": "good", "Steady": None, "Slow": "bad"}
+SPEED_ORDER = {"Slow": 0, "Steady": 1, "Quick": 2, "Rapid": 3}
+
+
+def speed_word(p, team):
+    """His development speed as your staff read it ("" once his growing years are over)."""
+    if p.years_to_peak() <= 0:
+        return ""
+    from front_office import seen_rate
+    from player import dev_speed_word
+    return dev_speed_word(seen_rate(team, p))
+
+
+def speed_cell(p, team):
+    """Development speed cell; players past their growing years show a dash."""
+    w = speed_word(p, team)
+    if not w:
+        return cell("—", -1, color=T("muted"))
+    col = SPEED_COLORS[w]
+    return cell(w, SPEED_ORDER[w], color=T(col) if col else None)
+
+
+def trend_cell(p, year):
+    """Trend cell: which way his rating is going, with the points a year on hover."""
+    from development import trend
+    word, d, way = trend(p, year)
+    arrow = "▲ " if way > 0 else "▼ " if way < 0 else ""
+    return cell(arrow + word, d, color=T("good") if way > 0 else T("bad") if way < 0 else None,
+                tip=f"{d:+.1f} OVR a year lately." if word != "New" else "No full season to judge him on yet.")
+
+
 def team_cell(value, unit, scale=None):
     """Team unit strength shown on the 1-99 team scale (scale: League.unit_scale())."""
     from ratings import unit_ovr
@@ -622,6 +653,42 @@ class MeterBar(QWidget):
             p.drawRoundedRect(QRectF(0, 0, lw, h), h / 2, h / 2)
             p.setBrush(QBrush(QColor(T("info"))))
             p.drawRoundedRect(QRectF(lw, 0, w - lw, h), h / 2, h / 2)
+        p.end()
+
+
+class PotentialBar(QWidget):
+    """His rating (solid) and the scouts' range for his potential (shaded band) on one 40-99 scale."""
+
+    LOW, HIGH = 40.0, 99.0
+
+    def __init__(self, ovr, lo, hi, parent=None):
+        super().__init__(parent)
+        self.ovr, self.lo, self.hi = ovr, lo, hi
+        self.setMinimumHeight(34)
+        self.setMinimumWidth(260)
+
+    def paintEvent(self, event):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        w = self.width()
+
+        def X(v):
+            return (max(self.LOW, min(self.HIGH, v)) - self.LOW) / (self.HIGH - self.LOW) * w
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QBrush(QColor(T("border_soft"))))
+        p.drawRoundedRect(QRectF(0, 0, w, 12), 6, 6)
+        if self.hi > self.ovr:
+            band = QColor(ovr_color(int((self.lo + self.hi) // 2)))
+            band.setAlpha(120)
+            p.setBrush(QBrush(band))
+            a = X(self.lo)
+            p.drawRoundedRect(QRectF(a, 0, max(6.0, X(self.hi) - a), 12), 6, 6)
+        p.setBrush(QBrush(QColor(ovr_color(self.ovr))))
+        p.drawRoundedRect(QRectF(0, 0, max(8.0, X(self.ovr)), 12), 6, 6)
+        p.setPen(QColor(T("muted")))
+        for v in (55, 74, 82, 90):                 # backup, average starter, Pro Bowl, elite
+            p.drawLine(QPointF(X(v), 13), QPointF(X(v), 17))
+            p.drawText(QRectF(X(v) - 15, 18, 30, 14), int(ALIGN_CENTER.value), str(v))
         p.end()
 
 

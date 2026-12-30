@@ -179,12 +179,15 @@ def _offseason_heal(p, lg=None, team=None):
 
 def _development_news(lg, p, team, old, new, note):
     from ratings import ovr_from_ca
-    if team.abbr != lg.user_abbr and new < 155:
+    if team.abbr != lg.user_abbr and new < (125 if note == "late bloomer" else 155):
         return
     o_old, o_new = ovr_from_ca(old, p.position), ovr_from_ca(new, p.position)
     if note == "breakout":
         lg.add_news("Development", f"{p.name} ({p.position}, {team.abbr}) had a breakout "
                                    f"offseason: {o_old} → {o_new} OVR", team.abbr)
+    elif note == "late bloomer":
+        lg.add_news("Development", f"{p.name} ({p.position}, {team.abbr}, {p.age}) is blooming late: "
+                                   f"{o_old} → {o_new} OVR", team.abbr)
     elif note == "bust" and team.abbr == lg.user_abbr:
         lg.add_news("Development", f"Scouts are worried {p.name} ({p.position}) has hit "
                                    f"his ceiling.", team.abbr)

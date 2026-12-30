@@ -31,6 +31,7 @@ On other systems: `pip install PyQt6` then `python main.py`.
   - GMs learn from their draft hits and misses. Owners fire GMs and coaches who miss the mark, and front-office fashions spread when they win titles.
   - See Teams → Front Offices, the Front Office tab on any club, and the news.
 - **Potential.** About one in six young players is *Raw*: his potential range stays wide until he is close to his peak, and he breaks out or busts more often. *Polished* players are easier to project, with a higher floor and a lower ceiling.
+- **Development speed.** Every player develops at his own pace (Slow, Steady, Quick or Rapid), and work ethic, coaching, playing time and health decide how much of his potential he ever reaches. Some beat it, many fall short, and a few bloom late.
 - **Awards.** The MVP is judged against each position's starters, so a dominant receiver, back or pass rusher can win it. Quarterbacks no longer win it almost every year. Offensive Player of the Year is spread across positions.
 - **Slow era drift.** Generational talent waves at each position, and a league football culture that drifts with what keeps working, so passing or running generations can last decades.
 - **Quality of life.** A shortlist with alerts, a player comparison view, sims that stop when a starter is hurt or an offer arrives, and "Sim to the trade deadline". More is planned in `docs/ROADMAP.md`.

@@ -370,7 +370,7 @@ def main():
     user.depth_overrides.pop("NCB", None)
     starting_cbs = {p.id for p in user.depth("CB")[:2]}
     assert user.depth("NCB")[0].id not in starting_cbs, "auto NCB list should add the next corner"
-    nb = user.depth("S")[2]
+    nb = next(p for p in user.depth("S")[2:] if not p.converted_from)      # not the corner just moved there
     slot_wr = user.depth("WR")[3]
     dc.slots.setCurrentRow(DEPTH_SLOTS.index("NCB"))
     assert dc.slot_title.text() == "Nickel and Dime Backs"
