@@ -910,8 +910,8 @@ def column_tip(label, group=None):
 
 SETTING_DESC = {
     # Display
-    "theme": "Dark or light colours for the whole game.",
-    "accent": "The highlight colour used for buttons, headings and your club's rows.",
+    "theme": "Dark (easier on the eyes, the default) or light colors for the whole game.",
+    "accent": "The highlight color used for buttons, the menu and your club's rows.",
     "font_size": "Base text size in points. Tables and headings scale with it.",
     "table_density": "Row height in tables: compact fits more players on screen, comfortable is easier to read.",
     "show_ca_number": "Show overall ratings as numbers (1-99), or as tier names (Elite, Pro Bowl, Starter, "

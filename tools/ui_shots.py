@@ -1,0 +1,195 @@
+"""
+Screen preview: renders every screen and the main dialogs to PNG files with the real PyQt6
+(no display needed), and reports names that are cut off and how long each screen takes to open.
+
+    python tools/ui_shots.py [out_dir] [--size 1440x900] [--theme dark|light] [--weeks 6] [--seed 3]
+                             [--only home,roster] [--save league.pkl] [--font 14]
+
+--save keeps the simulated league in that file (and reuses it next time), so before and after
+pictures show the same league. Your own settings, saves and table layouts are never touched.
+Needs PyQt6 (on a bare Linux box also: libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3).
+"""
+import argparse
+import os
+import pickle
+import random
+import sys
+import tempfile
+import time
+
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, HERE)
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+NAME_COLUMNS = ("Name", "Player", "Team", "Play", "Club", "Home", "Away", "Coach", "Head Coach")
+
+
+def parse_args():
+    ap = argparse.ArgumentParser(description="Render every screen to PNG files.")
+    ap.add_argument("out", nargs="?", default=os.path.join(tempfile.gettempdir(), "gridiron_shots"))
+    ap.add_argument("--size", default="1440x900")
+    ap.add_argument("--theme", default="dark", choices=["dark", "light"])
+    ap.add_argument("--weeks", type=int, default=6)
+    ap.add_argument("--seed", type=int, default=3)
+    ap.add_argument("--only", default="")
+    ap.add_argument("--save", default="")
+    ap.add_argument("--font", type=int, default=0)
+    return ap.parse_args()
+
+
+def make_league(args):
+    """A league a few weeks into its first season (or the one kept in --save)."""
+    import season
+    import ui_dialogs
+    if args.save and os.path.exists(args.save):
+        with open(args.save, "rb") as f:
+            return pickle.load(f)
+    random.seed(args.seed)
+    dlg = ui_dialogs.NewGameDialog()
+    dlg.generate()
+    dlg.table.setCurrentCell(5, 0)
+    dlg._show(dlg.table.selected_key())
+    dlg._start()
+    lg = dlg.league
+    while lg.phase != "regular":
+        season.advance(lg)
+    for _ in range(args.weeks):
+        season.advance(lg)
+    if args.save:
+        with open(args.save, "wb") as f:
+            pickle.dump(lg, f)
+    return lg
+
+
+def cut_names(widget):
+    """(cut, total): names in visible tables that do not fit their column."""
+    from PyQt6.QtGui import QFont, QFontMetrics
+    from PyQt6.QtWidgets import QTableWidget
+    cut = total = 0
+    for table in widget.findChildren(QTableWidget):
+        if not table.isVisible():
+            continue
+        fonts = {}
+        for b in (False, True):
+            f = QFont(table.font())
+            f.setBold(b)
+            fonts[b] = QFontMetrics(f)
+        for c in range(table.columnCount()):
+            head = table.horizontalHeaderItem(c)
+            if head is None or table.isColumnHidden(c) or head.text() not in NAME_COLUMNS:
+                continue
+            for r in range(table.rowCount()):
+                item = table.item(r, c)
+                if item is not None and item.text():
+                    total += 1
+                    fm = fonts[item.font().bold()]
+                    cut += fm.horizontalAdvance(item.text()) + 10 > table.columnWidth(c)
+    return cut, total
+
+
+def main():
+    args = parse_args()
+    width, height = (int(v) for v in args.size.lower().split("x"))
+    os.makedirs(args.out, exist_ok=True)
+    scratch = tempfile.mkdtemp(prefix="gridiron_shots_")
+
+    import settings as settings_mod
+    settings_mod.SETTINGS_FILE = os.path.join(scratch, "settings.json")
+    st = settings_mod.settings
+    st._data = dict(settings_mod.DEFAULTS)
+    st.set("autosave", False)
+    st.set("theme", args.theme)
+    if args.font:
+        st.set("font_size", args.font)
+    import ui_state
+    ui_state.STATE_FILE = os.path.join(scratch, "ui_state.json")
+    ui_state.reset()
+
+    from PyQt6.QtWidgets import QApplication
+    import ui_dialogs
+    import ui_main
+    from ui_live import LiveGameDialog, has_live_data
+    app = QApplication([])
+    app.setStyle("Fusion")
+    ui_main.apply_palette(app)
+    only = {k for k in args.only.split(",") if k}
+
+    def shoot(widget, name):
+        app.processEvents()
+        app.processEvents()
+        widget.grab().save(os.path.join(args.out, f"{name}.png"))
+
+    def wanted(name):
+        return not only or name in only
+
+    lg = make_league(args)
+    if wanted("start"):
+        dlg = ui_dialogs.StartDialog()
+        dlg.show()
+        shoot(dlg, "start")
+        dlg.close()
+    win = ui_main.MainWindow(lg)
+    win.resize(width, height)
+    win.show()
+    app.processEvents()
+    all_cut = all_names = 0
+    for key in ui_main.SCREENS:
+        if not wanted(key):
+            continue
+        t0 = time.perf_counter()
+        win.goto(key)
+        app.processEvents()
+        ms = (time.perf_counter() - t0) * 1000
+        shoot(win, key)
+        cut, total = cut_names(win.screens[key])
+        all_cut += cut
+        all_names += total
+        print(f"{key:10} {ms:5.0f} ms   names cut off {cut}/{total}")
+    if wanted("player"):
+        star = max(lg.user_team.roster, key=lambda p: p.ovr)
+        dlg = ui_dialogs.PlayerDialog(win, star)
+        dlg.show()
+        shoot(dlg, "player")
+        dlg.close()
+    if wanted("team"):
+        other = next(t for a, t in lg.teams.items() if a != lg.user_abbr)
+        dlg = ui_dialogs.TeamDialog(win, other)
+        dlg.show()
+        shoot(dlg, "team")
+        dlg.close()
+    if wanted("settings"):
+        dlg = ui_dialogs.SettingsDialog(win)
+        dlg.show()
+        shoot(dlg, "settings")
+        dlg.close()
+    if wanted("live"):
+        res = user_result(lg, has_live_data)
+        if res is not None:
+            dlg = LiveGameDialog(win, res)
+            dlg.show()
+            dlg.timer.stop()
+            for _ in range(60):
+                dlg.step()
+            dlg.playview.anim.stop()
+            dlg.playview.t = 1.0
+            shoot(dlg, "live")
+            dlg.close()
+    print(f"{len(os.listdir(args.out))} pictures in {args.out}; names cut off {all_cut}/{all_names}")
+    return 0
+
+
+def user_result(lg, has_live_data):
+    """The user's latest result that can be replayed."""
+    found = None
+    for v in vars(lg).values():
+        rows = list(v.values()) if isinstance(v, dict) else v if isinstance(v, list) else []
+        for x in rows:
+            for g in (x if isinstance(x, list) else [x]):
+                if hasattr(g, "plays") and lg.user_abbr in (getattr(g, "home", ""), getattr(g, "away", "")) \
+                        and has_live_data(g):
+                    found = g
+    return found
+
+
+if __name__ == "__main__":
+    sys.exit(main())

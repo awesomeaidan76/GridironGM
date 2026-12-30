@@ -26,7 +26,7 @@ from settings import settings
 from stats import summary_line, total_tackles
 from position_fit import DEPTH_SLOTS, RETURN_SLOTS, STARTERS
 from team import TACTIC_SLIDERS
-from ui_theme import T, accent, attr_color, ca_color, morale_color, ovr_color, result_color
+from ui_theme import GAP, PAGE, ROW, T, accent, attr_color, ca_color, morale_color, ovr_color, result_color
 from ui_widgets import (AttrBar, Card, Chip, DataTable, DragTable, StatTile, TeamBadge, attr_cell, ovr_cell,
                         fit_cell, pot_cell, speed_cell, trend_cell, cell, clear_layout, confirm, divider,
                         filter_chips, form_cell, h_label, info, money, pot_text, personality, screen_header,
@@ -64,8 +64,8 @@ class Screen(QWidget):
         self.setObjectName("screen")
         self.main = main
         self.outer = QVBoxLayout(self)
-        self.outer.setContentsMargins(22, 18, 22, 18)
-        self.outer.setSpacing(12)
+        self.outer.setContentsMargins(*PAGE)
+        self.outer.setSpacing(ROW)
         self.header = screen_header(self.title, self.subtitle)
         self.outer.addWidget(self.header)
 
@@ -96,8 +96,8 @@ class HomeScreen(Screen):
         self.inner = QWidget()
         self.inner.setObjectName("screen")
         self.lay = QVBoxLayout(self.inner)
-        self.lay.setContentsMargins(0, 0, 4, 0)
-        self.lay.setSpacing(12)
+        self.lay.setContentsMargins(0, 0, 0, 0)
+        self.lay.setSpacing(GAP)
         scroll.setWidget(self.inner)
         self.outer.addWidget(scroll, 1)
 
@@ -140,7 +140,7 @@ class HomeScreen(Screen):
 
         # Tiles
         tiles = QHBoxLayout()
-        tiles.setSpacing(10)
+        tiles.setSpacing(GAP)
         ds = lg.division_standings(conf, div)
         div_rank = [r.abbr for r in ds].index(team.abbr) + 1
         t = StatTile("Record", rec.wlt(), f"{_ordinal(div_rank)} in {conf} {div}")
@@ -172,7 +172,7 @@ class HomeScreen(Screen):
         self.lay.addLayout(tiles)
 
         grid = QGridLayout()
-        grid.setSpacing(12)
+        grid.setSpacing(GAP)
         grid.addWidget(self._next_game(), 0, 0)
         grid.addWidget(self._division(conf, div), 0, 1)
         grid.addWidget(self._last_game(), 1, 0)
@@ -447,7 +447,7 @@ def inbox_row(main, item):
     row = QWidget()
     lay = QHBoxLayout(row)
     lay.setContentsMargins(0, 2, 0, 2)
-    lay.setSpacing(10)
+    lay.setSpacing(ROW)
     col = T(PRIORITY_COLORS[item["priority"]])
     text = QLabel(f"<span style='color:{col}; font-weight:800'>{PRIORITY_WORDS[item['priority']]}</span>"
                   f"&nbsp; <b>{item['title']}</b><br><span style='color:{T('text2')}'>{item['detail']}</span>")
@@ -489,8 +489,8 @@ class InboxScreen(Screen):
         self.inner = QWidget()
         self.inner.setObjectName("screen")
         self.lay = QVBoxLayout(self.inner)
-        self.lay.setContentsMargins(0, 0, 4, 0)
-        self.lay.setSpacing(12)
+        self.lay.setContentsMargins(0, 0, 0, 0)
+        self.lay.setSpacing(GAP)
         scroll.setWidget(self.inner)
         self.outer.addWidget(scroll, 1)
 
@@ -676,9 +676,10 @@ class DepthChartScreen(Screen):
     def __init__(self, main):
         super().__init__(main)
         body = QHBoxLayout()
-        body.setSpacing(12)
+        body.setSpacing(GAP)
         self.slots = QListWidget()
-        self.slots.setMaximumWidth(190)
+        self.slots.setMaximumWidth(222)
+        self.slots.setMinimumWidth(222)
         for s in DEPTH_SLOTS:
             if packages.is_package(s):
                 label = f"{s} · {packages.label(s)}"
@@ -696,7 +697,7 @@ class DepthChartScreen(Screen):
         self.tabs = QTabWidget()
         page = QWidget()
         mid = QVBoxLayout(page)
-        mid.setContentsMargins(0, 8, 0, 0)
+        mid.setContentsMargins(0, ROW, 0, 0)
         top = QHBoxLayout()
         self.slot_title = h_label("", "h2")
         top.addWidget(self.slot_title)
@@ -780,7 +781,7 @@ class DepthChartScreen(Screen):
 
         mpage = QWidget()
         mlay = QVBoxLayout(mpage)
-        mlay.setContentsMargins(0, 8, 0, 0)
+        mlay.setContentsMargins(0, ROW, 0, 0)
         note = QLabel("Every player's rating at every position today (his own in bold). "
                       "Double-click a rating to put him at that slot.")
         note.setObjectName("muted")
@@ -1288,7 +1289,7 @@ class DepthChartScreen(Screen):
     def _build_game_day(self):
         page = QWidget()
         lay = QVBoxLayout(page)
-        lay.setContentsMargins(0, 8, 0, 0)
+        lay.setContentsMargins(0, ROW, 0, 0)
         top = QHBoxLayout()
         top.addWidget(QLabel("Inactives:"))
         self.gd_mode = QComboBox()
@@ -1479,7 +1480,7 @@ class TacticsScreen(Screen):
     def __init__(self, main):
         super().__init__(main)
         body = QHBoxLayout()
-        body.setSpacing(12)
+        body.setSpacing(GAP)
         left = Card("Game Plan")
         self.sliders = {}
         for key, (label, desc) in TACTIC_SLIDERS.items():
@@ -1499,6 +1500,7 @@ class TacticsScreen(Screen):
             left.body.addLayout(row)
             d = QLabel(desc)
             d.setObjectName("muted")
+            d.setWordWrap(True)
             left.add(d)
             self.sliders[key] = (s, val)
         reset = QPushButton("Reset to Coach Defaults")
@@ -1713,8 +1715,8 @@ class StaffScreen(Screen):
         # Head coach
         hc = QWidget()
         body = QHBoxLayout(hc)
-        body.setContentsMargins(0, 8, 0, 0)
-        body.setSpacing(12)
+        body.setContentsMargins(0, ROW, 0, 0)
+        body.setSpacing(GAP)
         self.coach_card = Card("Head Coach")
         self.coach_box = QVBoxLayout()
         self.coach_card.body.addLayout(self.coach_box)
@@ -1743,8 +1745,8 @@ class StaffScreen(Screen):
         # Assistants
         asst = QWidget()
         al = QHBoxLayout(asst)
-        al.setContentsMargins(0, 8, 0, 0)
-        al.setSpacing(12)
+        al.setContentsMargins(0, ROW, 0, 0)
+        al.setSpacing(GAP)
         mine = Card("Your Coaching Staff")
         self.staff_table = DataTable(["Role", "Name", "Age", "Overall", "Teaching", "Tactics",
                                       "Motivation", "Seasons"], stretch=1, sortable=False)
@@ -1770,8 +1772,8 @@ class StaffScreen(Screen):
         # Scouts
         sc = QWidget()
         sl = QHBoxLayout(sc)
-        sl.setContentsMargins(0, 8, 0, 0)
-        sl.setSpacing(12)
+        sl.setContentsMargins(0, ROW, 0, 0)
+        sl.setSpacing(GAP)
         mine_s = Card("Your Scouts")
         self.scout_table = DataTable(["Name", "Age", "Region", "Judge Ability", "Judge Potential"],
                                      stretch=0, sortable=False)
@@ -1809,7 +1811,7 @@ class StaffScreen(Screen):
         # Owner
         ow = QWidget()
         ol = QVBoxLayout(ow)
-        ol.setContentsMargins(0, 8, 0, 0)
+        ol.setContentsMargins(0, ROW, 0, 0)
         self.owner_card = Card("Owner")
         self.owner_text = QLabel()
         self.owner_text.setTextFormat(Qt.TextFormat.RichText)
@@ -1986,7 +1988,7 @@ class FinancesScreen(Screen):
     def __init__(self, main):
         super().__init__(main)
         tiles = QHBoxLayout()
-        tiles.setSpacing(10)
+        tiles.setSpacing(GAP)
         self.t_cap = StatTile("Salary Cap")
         self.t_pay = StatTile("Payroll")
         self.t_space = StatTile("Cap Space")
@@ -2279,7 +2281,7 @@ class GamePlanScreen(Screen):
         super().__init__(main)
         import defense as dlib
         body = QHBoxLayout()
-        body.setSpacing(12)
+        body.setSpacing(GAP)
         left = QVBoxLayout()
         self.scout_card = Card("Scouting Report")
         self.scout_text = QLabel()

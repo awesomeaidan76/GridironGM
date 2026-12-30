@@ -14,7 +14,7 @@ from PyQt6.QtWidgets import (QDialog, QHBoxLayout, QLabel, QListWidget, QListWid
 
 import weather as wx
 from settings import settings
-from ui_theme import T, accent
+from ui_theme import GAP, T, accent
 from ui_widgets import ALIGN_CENTER, Card, TeamBadge, h_label
 
 DELAYS = [1700, 1250, 950, 720, 520, 380, 260, 160, 80, 25]
@@ -52,11 +52,11 @@ class FieldWidget(QWidget):
             return ez + field_w * yd / 100.0
 
         p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QBrush(QColor("#2f6b3a")))
+        p.setBrush(QBrush(QColor(T("turf"))))
         p.drawRect(QRectF(0, 0, w, h))
         for i in range(10):
             if i % 2 == 0:
-                p.setBrush(QBrush(QColor("#357642")))
+                p.setBrush(QBrush(QColor(T("turf_alt"))))
                 p.drawRect(QRectF(X(i * 10), 0, field_w / 10.0, h))
         # End zones
         p.setBrush(QBrush(QColor(self.home.colors[0])))
@@ -203,7 +203,7 @@ class PlayView(QWidget):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         w, h = self.width(), self.height()
         p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QBrush(QColor("#2f6b3a")))
+        p.setBrush(QBrush(QColor(T("turf"))))
         p.drawRect(QRectF(0, 0, w, h))
         d = self.diag
         los = d.get("los", 25) if d else 25
@@ -453,7 +453,7 @@ class LiveGameDialog(QDialog):
         self.resize(1200, 900)
 
         root = QVBoxLayout(self)
-        root.setSpacing(10)
+        root.setSpacing(GAP)
 
         # Scoreboard
         board = Card()
@@ -474,12 +474,18 @@ class LiveGameDialog(QDialog):
             sc = QLabel("0")
             sc.setObjectName("bigvalue")
             self.score_lbl[abbr] = sc
-            box.addWidget(sc)
+            if side == "home":        # score next to the clock on both sides
+                box.insertWidget(0, sc)
+                box.insertStretch(1, 1)
+            else:
+                box.addStretch(1)
+                box.addWidget(sc)
             if side == "home":
                 box.addWidget(TeamBadge(team, 52))
             row.addLayout(box, 1)
             if side == "away":
                 mid = QVBoxLayout()
+                mid.setContentsMargins(18, 0, 18, 0)
                 self.clock_lbl = h_label("Kickoff", "h2")
                 self.clock_lbl.setAlignment(ALIGN_CENTER)
                 mid.addWidget(self.clock_lbl)

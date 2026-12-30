@@ -14,16 +14,16 @@ SETTINGS_FILE = os.path.join(_DIR, "settings.json")
 SPEC = {
     # ── Display ──────────────────────────────────────────────────────────────
     "theme":               ("dark", "Display", "Theme", "choice", ["dark", "light"]),
-    "accent":              ("crimson", "Display", "Accent colour", "choice",
-                            ["crimson", "royal", "emerald", "amber", "violet", "teal"]),
-    "font_size":           (13, "Display", "Font size", "int", (10, 18, 1)),
+    "accent":              ("sky", "Display", "Accent color", "choice",
+                            ["sky", "emerald", "crimson", "royal", "amber", "violet", "teal"]),
+    "font_size":           (14, "Display", "Font size", "int", (10, 18, 1)),
     "table_density":       ("normal", "Display", "Table density", "choice",
                             ["compact", "normal", "comfortable"]),
     "show_ca_number":      (True, "Display", "Show overall ratings as numbers (off = tier names)", "bool", None),
     "show_pa_number":      (True, "Display", "Show scouted potential", "bool", None),
     "show_archetype":      (True, "Display", "Show player archetypes", "bool", None),
     "show_hidden_stats":   (False, "Display", "Reveal hidden personality traits", "bool", None),
-    "color_attributes":    (True, "Display", "Colour-code attribute values", "bool", None),
+    "color_attributes":    (True, "Display", "Color-code attribute values", "bool", None),
     "highlight_player_team": (True, "Display", "Highlight your team in tables", "bool", None),
 
     # ── Match engine ─────────────────────────────────────────────────────────
@@ -105,6 +105,12 @@ LEAGUE_KEYS = frozenset(k for k, v in SPEC.items() if v[1] in LEAGUE_GROUPS)
 RETIRED_KEYS = ("cpu_intelligence", "gm_can_be_fired")
 
 
+# The settings file always holds every value, so an old default is stored like a real choice. Files
+# from before the December 2026 redesign get the new defaults where they still hold the old ones.
+LOOK_VERSION = 2
+OLD_LOOK_DEFAULTS = {"accent": "crimson", "font_size": 13}
+
+
 class Settings:
     def __init__(self):
         self._data = dict(DEFAULTS)
@@ -133,6 +139,10 @@ class Settings:
         try:
             with open(SETTINGS_FILE, "r", encoding="utf-8") as f:
                 saved = json.load(f)
+            if saved.get("look_version", 1) < LOOK_VERSION:
+                for k, old in OLD_LOOK_DEFAULTS.items():
+                    if saved.get(k) == old:
+                        del saved[k]
             for k, v in saved.items():
                 if k in DEFAULTS and type(v) is type(DEFAULTS[k]):
                     self._data[k] = v
@@ -145,7 +155,7 @@ class Settings:
     def save(self):
         try:
             with open(SETTINGS_FILE, "w", encoding="utf-8") as f:
-                json.dump(self._data, f, indent=2)
+                json.dump({**self._data, "look_version": LOOK_VERSION}, f, indent=2)
         except OSError as e:
             print(f"Could not save settings: {e}")
 

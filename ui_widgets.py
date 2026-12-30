@@ -1,19 +1,20 @@
 """
 ui_widgets.py — reusable widgets: sortable tables, cards, tiles, bars, charts.
 """
-from PyQt6.QtCore import Qt, QRectF, QPointF
-from PyQt6.QtGui import QColor, QFont, QPainter, QPen, QBrush, QPainterPath
+from PyQt6.QtCore import Qt, QRectF, QPointF, QSize
+from PyQt6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPen, QBrush, QPainterPath
 from PyQt6.QtWidgets import (QAbstractItemView, QFrame, QHBoxLayout, QHeaderView, QLabel, QMenu,
-                             QMessageBox, QPushButton, QSizePolicy, QTableWidget,
-                             QTableWidgetItem, QVBoxLayout, QWidget)
+                             QMessageBox, QPushButton, QSizePolicy, QStyledItemDelegate,
+                             QStyleOptionViewItem, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from contracts import fmt_money
 from ratings import stars_text
 import ui_state
 from settings import settings
-from ui_theme import T, accent, attr_color, ca_color, ovr_color, fs
+from ui_theme import PAD, T, accent, attr_color, ca_color, ovr_color, fs
 
 USER_ROLE = Qt.ItemDataRole.UserRole
+CHIP_ROLE = Qt.ItemDataRole.UserRole.value + 1        # colour of a cell drawn as a rating chip
 ALIGN_LEFT = Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
 ALIGN_CENTER = Qt.AlignmentFlag.AlignCenter
 ALIGN_RIGHT = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
@@ -25,10 +26,10 @@ def money(v):
     return fmt_money(int(v))
 
 
-def cell(text, sort=None, color=None, bold=False, tip=None, align=None):
-    """A table cell spec: display text plus optional sort key, colour, etc."""
+def cell(text, sort=None, color=None, bold=False, tip=None, align=None, chip=None):
+    """A table cell spec: display text plus optional sort key, colour, etc. chip: draw it on this colour."""
     return {"text": "" if text is None else str(text), "sort": sort, "color": color,
-            "bold": bold, "tip": tip, "align": align}
+            "bold": bold, "tip": tip, "align": align, "chip": chip}
 
 
 def ovr_cell(v, show=True):
@@ -36,7 +37,7 @@ def ovr_cell(v, show=True):
     if not show:
         from ratings import ovr_tier
         return cell(ovr_tier(v), sort=v)
-    return cell(v, sort=v, color=ovr_color(v), bold=True)
+    return cell(v, sort=v, color=ovr_color(v), bold=True, chip=ovr_color(v))
 
 
 def fit_cell(p, team, base=None, show=True):
@@ -184,7 +185,6 @@ def h_label(text, kind="h2"):
 def divider():
     f = QFrame()
     f.setObjectName("divider")
-    f.setFrameShape(QFrame.Shape.HLine)
     return f
 
 
@@ -223,6 +223,72 @@ class SortItem(QTableWidgetItem):
         return str(a) < str(b)
 
 
+class ChipDelegate(QStyledItemDelegate):
+    """Draws rating cells as solid chips; every other cell looks as it always did."""
+
+    def initStyleOption(self, option, index):
+        super().initStyleOption(option, index)
+        if index.data(CHIP_ROLE):
+            option.text = ""                  # the chip carries the number
+
+    def paint(self, painter, option, index):
+        super().paint(painter, option, index)
+        color = index.data(CHIP_ROLE)
+        if not color:
+            return
+        text = str(index.data() or "")
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        f = QFont(option.font)
+        f.setBold(True)
+        painter.setFont(f)
+        box = QRectF(option.rect)
+        w = min(box.width() - 2, max(30.0, painter.fontMetrics().horizontalAdvance(text) + 12.0))
+        h = min(box.height() - 4, 21.0)
+        chip = QRectF(box.center().x() - w / 2, box.center().y() - h / 2, w, h)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(QColor(color)))
+        painter.drawRoundedRect(chip, 4, 4)
+        painter.setPen(QColor(T("ink")))
+        painter.drawText(chip, int(ALIGN_CENTER.value), text)
+        painter.restore()
+
+
+# Columns that hold a name: they never get narrower than the names in them (up to NAME_MAX pixels)
+NAME_COLUMNS = ("Name", "Player", "Team", "Play", "Club", "Home", "Away", "Opponent", "Coach")
+NAME_MAX = 300
+
+
+class SlimHeader(QHeaderView):
+    """
+    Column headers only as wide as their text. Qt keeps room for a sort arrow in every column;
+    here only the sorted column gets it, which saves about 25 px a column on the wide tables.
+    """
+
+    ARROW = 26
+
+    def __init__(self, table):
+        super().__init__(Qt.Orientation.Horizontal, table)
+        self._table = table
+        self.setSectionsClickable(True)
+        self._fm = None
+
+    def sectionSizeFromContents(self, section):
+        size = super().sectionSizeFromContents(section)
+        item = self._table.horizontalHeaderItem(section)
+        if item is None:
+            return size
+        if self._fm is None:
+            f = QFont(self._table.font())
+            f.setPixelSize(max(9, settings["font_size"] - 2))
+            f.setBold(True)
+            self._fm = QFontMetrics(f)
+        width = int(self._fm.horizontalAdvance(item.text())) + 14
+        if section == self.sortIndicatorSection():
+            width += self.ARROW
+        return QSize(width, size.height())
+
+
 class DataTable(QTableWidget):
     """
     Read-only, sortable table. Fill it with set_rows(); each cell is either a
@@ -233,6 +299,7 @@ class DataTable(QTableWidget):
     def __init__(self, columns, stretch=None, sortable=True, parent=None):
         super().__init__(parent)
         self.columns = list(columns)
+        self.setHorizontalHeader(SlimHeader(self))
         self.setColumnCount(len(columns))
         self.setHorizontalHeaderLabels(self.columns)
         self.verticalHeader().setVisible(False)
@@ -251,7 +318,12 @@ class DataTable(QTableWidget):
             hh.setSectionResizeMode(stretch, QHeaderView.ResizeMode.Stretch)
         else:
             hh.setStretchLastSection(True)
-        row_h = {"compact": 24, "normal": 30, "comfortable": 36}.get(settings["table_density"], 30)
+        self._stretch = stretch
+        self._name_floor = 0          # width the stretched column needs to show its names in full
+        self._chips = ChipDelegate(self)
+        self._chip_cols = set()
+        self._fit_rows = None         # row count fit_height() sized this table for
+        row_h = {"compact": 24, "normal": 28, "comfortable": 34}.get(settings["table_density"], 28)
         self.verticalHeader().setDefaultSectionSize(row_h)
         self._sortable = sortable
         self._user_sorted = False
@@ -310,6 +382,7 @@ class DataTable(QTableWidget):
         self._header_tips()
         bold = QFont()
         bold.setBold(True)
+        centered = {}                 # column -> alignment of its first filled cell
         for r, row in enumerate(rows):
             for c, value in enumerate(row):
                 if c >= len(self.columns):
@@ -324,6 +397,8 @@ class DataTable(QTableWidget):
                 align = value.get("align") if isinstance(value, dict) else None
                 flag = align if align is not None else (ALIGN_CENTER if numeric else ALIGN_LEFT)
                 item.setTextAlignment(int(flag.value))
+                if text:
+                    centered.setdefault(c, flag)
                 if isinstance(value, dict):
                     if value["color"]:
                         item.setForeground(QBrush(QColor(value["color"])))
@@ -331,6 +406,11 @@ class DataTable(QTableWidget):
                         item.setFont(bold)
                     if value["tip"]:
                         item.setToolTip(value["tip"])
+                    if value.get("chip"):
+                        item.setData(CHIP_ROLE, value["chip"])
+                        if c not in self._chip_cols:
+                            self._chip_cols.add(c)
+                            self.setItemDelegateForColumn(c, self._chips)
                 if c == 0 and keys is not None and r < len(keys):
                     item.setData(USER_ROLE, keys[r])
                 self.setItem(r, c, item)
@@ -343,9 +423,82 @@ class DataTable(QTableWidget):
                 hh.setSortIndicator(-1, Qt.SortOrder.AscendingOrder)
                 self.setSortingEnabled(True)
             self._internal = False
+        # Headers line up with what is under them. Signals off: each change would otherwise make
+        # Qt measure every column again.
+        self.model().blockSignals(True)
+        for c, flag in centered.items():
+            head = self.horizontalHeaderItem(c)
+            if head is not None:
+                head.setTextAlignment(int(flag.value))
+        self.model().blockSignals(False)
+        self._measure_names(rows)
+        self._fit_names()
         # Keep the scroll position when the same table is refilled
         bar = self.verticalScrollBar()
         bar.setValue(min(scroll, bar.maximum()))
+
+    def _measure_names(self, rows):
+        """How wide the stretched column must be to show every name in it."""
+        self._name_floor = 0
+        c = self._stretch
+        if c is None or c >= len(self.columns) or not self._is_name_column(c):
+            return
+        texts = {str(row[c]["text"] if isinstance(row[c], dict) else row[c] or "")
+                 for row in rows if c < len(row)}
+        if not texts:
+            return
+        self.ensurePolished()         # the stylesheet's font, not the system's
+        f = QFont(self.font())
+        f.setBold(True)
+        fm = QFontMetrics(f)
+        longest = sorted(texts, key=len, reverse=True)[:12]
+        self._name_floor = min(NAME_MAX, max(int(fm.horizontalAdvance(t)) for t in longest) + 22)
+
+    def _is_name_column(self, c):
+        head = self.horizontalHeaderItem(c)
+        text = head.text() if head is not None else self.columns[c]
+        return text in NAME_COLUMNS
+
+    def _fit_names(self):
+        """Stretch the name column while there is room; otherwise fix it at the width the names
+        need and let the table scroll sideways."""
+        c = self._stretch
+        if c is None or not self._name_floor:
+            return
+        hh = self.horizontalHeader()
+        if self.optional:
+            self._hide_optional(hh)
+        others = sum(self.columnWidth(i) for i in range(self.columnCount())
+                     if i != c and not self.isColumnHidden(i))
+        if self.viewport().width() - others >= self._name_floor:
+            mode = QHeaderView.ResizeMode.Stretch
+        else:
+            mode = QHeaderView.ResizeMode.Fixed
+        if hh.sectionResizeMode(c) != mode:
+            hh.setSectionResizeMode(c, mode)
+        if mode == QHeaderView.ResizeMode.Fixed and self.columnWidth(c) != self._name_floor:
+            hh.resizeSection(c, self._name_floor)
+
+    # Groups of column headers that may be left out when space is short, first to go first
+    optional = ()
+
+    def _hide_optional(self, hh):
+        width = {i: max(self.sizeHintForColumn(i), hh.sectionSizeHint(i))
+                 for i in range(self.columnCount()) if i != self._stretch}
+        spare = self.viewport().width() - self._name_floor - sum(width.values())
+        for group in self.optional:
+            hide = spare < 0
+            for name in group:
+                i = self.columns.index(name)
+                self.setColumnHidden(i, hide)
+                if hide:
+                    spare += width[i]
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._fit_names()
+        if self._fit_rows is not None:
+            self._apply_height()
 
     # What a header means in this table when it differs from the glossary's general meaning:
     # {label: text}, or {column index: text} where two columns share a label ("" = no hover text)
@@ -394,21 +547,31 @@ class DataTable(QTableWidget):
         menu.exec(event.globalPos())
 
     def fit_height(self, max_rows=None):
-        n = self.rowCount() if max_rows is None else min(self.rowCount(), max_rows)
-        h = self.verticalHeader().defaultSectionSize() * n + 34
-        self.setMinimumHeight(h)
-        self.setMaximumHeight(h)
+        """Show every row (or max_rows of them) without an up-down scroll bar."""
+        self._fit_rows = self.rowCount() if max_rows is None else min(self.rowCount(), max_rows)
+        if max_rows is None:
+            self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self._apply_height()
+
+    def _apply_height(self):
+        wide = sum(self.columnWidth(i) for i in range(self.columnCount()) if not self.isColumnHidden(i))
+        h = self.verticalHeader().defaultSectionSize() * self._fit_rows + 32
+        if self.isVisible() and wide > self.viewport().width():
+            h += 12                   # room for the sideways scroll bar
+        if self.minimumHeight() != h or self.maximumHeight() != h:
+            self.setMinimumHeight(h)
+            self.setMaximumHeight(h)
 
 
 # ── Containers ────────────────────────────────────────────────────────────────
 
 class Card(QFrame):
-    def __init__(self, title=None, right=None, parent=None, margins=14):
+    def __init__(self, title=None, right=None, parent=None, margins=PAD):
         super().__init__(parent)
         self.setObjectName("card")
         self.body = QVBoxLayout(self)
-        self.body.setContentsMargins(margins, margins - 2, margins, margins)
-        self.body.setSpacing(8)
+        self.body.setContentsMargins(margins, margins - 3, margins, margins - 1)
+        self.body.setSpacing(5)
         if title is not None or right is not None:
             head = QHBoxLayout()
             head.setSpacing(8)
@@ -466,9 +629,9 @@ class StatTile(QFrame):
         super().__init__(parent)
         self.setObjectName("tile")
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(14, 10, 14, 10)
-        lay.setSpacing(2)
-        self.lbl = QLabel(label.upper())
+        lay.setContentsMargins(PAD, 5, PAD, 5)
+        lay.setSpacing(0)
+        self.lbl = QLabel(label)
         self.lbl.setObjectName("caps")
         self.val = QLabel(str(value))
         self.val.setObjectName("bigvalue")
@@ -695,8 +858,8 @@ class PotentialBar(QWidget):
 def screen_header(title, subtitle=""):
     w = QWidget()
     lay = QVBoxLayout(w)
-    lay.setContentsMargins(0, 0, 0, 4)
-    lay.setSpacing(2)
+    lay.setContentsMargins(4, 0, 0, 2)
+    lay.setSpacing(0)
     t = QLabel(title)
     t.setObjectName("h1")
     lay.addWidget(t)
@@ -717,9 +880,10 @@ def filter_chips(options, on_change, initial=None, state_key=None):
         if saved in [v for v, _ in options]:
             initial = saved
     w = QWidget()
-    lay = QHBoxLayout(w)
-    lay.setContentsMargins(0, 0, 0, 0)
-    lay.setSpacing(6)
+    outer = QVBoxLayout(w)
+    outer.setContentsMargins(0, 0, 0, 0)
+    outer.setSpacing(4)
+    per_row = len(options) if len(options) <= 13 else (len(options) + 1) // 2    # long lists: two rows
     buttons = []
     state = {"value": initial if initial is not None else options[0][0]}
 
@@ -731,7 +895,11 @@ def filter_chips(options, on_change, initial=None, state_key=None):
             b.setChecked(v == value)
         on_change(value)
 
-    for value, label in options:
+    for i, (value, label) in enumerate(options):
+        if i % per_row == 0:
+            lay = QHBoxLayout()
+            lay.setSpacing(6)
+            outer.addLayout(lay)
         b = QPushButton(label)
         b.setObjectName("chipbtn")
         b.setCheckable(True)
@@ -739,7 +907,8 @@ def filter_chips(options, on_change, initial=None, state_key=None):
         b.clicked.connect(lambda _checked=False, v=value: pick(v))
         lay.addWidget(b)
         buttons.append((b, value))
-    lay.addStretch(1)
+        if i % per_row == per_row - 1 or i == len(options) - 1:
+            lay.addStretch(1)
     w.pick = pick
     return w, (lambda: state["value"])
 

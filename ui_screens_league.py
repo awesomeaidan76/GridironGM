@@ -21,7 +21,7 @@ from season import playoff_round_name
 from settings import settings
 from stats import fantasy_like_value, summary_line, total_tackles
 from ui_screens_club import Screen, news_html, NEWS_COLORS
-from ui_theme import T, accent, ca_color, ovr_color, result_color
+from ui_theme import GAP, ROW, T, accent, ca_color, ovr_color, result_color
 from ui_widgets import (Card, DataTable, LineChart, StatTile, TeamBadge, ovr_cell, fit_cell, pot_cell,
                         speed_cell, trend_cell, team_cell, cell, clear_layout, filter_chips, h_label, money,
                         pot_text, personality)
@@ -43,7 +43,7 @@ class ScheduleScreen(Screen):
         top.addStretch(1)
         self.outer.addLayout(top)
         body = QHBoxLayout()
-        body.setSpacing(12)
+        body.setSpacing(GAP)
         wk_card = Card("Games")
         self.games = DataTable(["Away", "", "Home", "", "Status", "Notes"], stretch=5, sortable=False)
         self.games.header_tips = {"Status": "Final score, or when the game kicks off."}
@@ -259,7 +259,7 @@ class GameCenterScreen(Screen):
         lg = self.lg
         card = Card()
         row = QHBoxLayout()
-        row.setSpacing(16)
+        row.setSpacing(10)
         for abbr, score, side in ((g.away, g.away_score, "away"), (g.home, g.home_score, "home")):
             t = lg.teams[abbr]
             box = QHBoxLayout()
@@ -276,9 +276,13 @@ class GameCenterScreen(Screen):
             sc.setObjectName("bigvalue")
             if g.winner == abbr:
                 sc.setStyleSheet(f"color: {accent()};")
-            box.addWidget(sc)
-            if side == "home":
+            if side == "home":        # score next to the middle on both sides
+                box.insertWidget(0, sc)
+                box.insertStretch(1, 1)
                 box.addWidget(TeamBadge(t, 48))
+            else:
+                box.addStretch(1)
+                box.addWidget(sc)
             row.addLayout(box, 1)
             if side == "away":
                 mid = QLabel("FINAL" + (" / OT" if g.overtime else ""))
@@ -315,7 +319,7 @@ class GameCenterScreen(Screen):
         lg = self.lg
         w = QWidget()
         lay = QHBoxLayout(w)
-        lay.setContentsMargins(0, 8, 0, 0)
+        lay.setContentsMargins(0, ROW, 0, 0)
         for abbr in (g.away, g.home):
             scroll = QScrollArea()
             scroll.setWidgetResizable(True)
@@ -514,8 +518,8 @@ class StandingsScreen(Screen):
         self.inner = QWidget()
         self.inner.setObjectName("screen")
         self.grid = QGridLayout(self.inner)
-        self.grid.setSpacing(12)
-        self.grid.setContentsMargins(0, 0, 4, 0)
+        self.grid.setSpacing(GAP)
+        self.grid.setContentsMargins(0, 0, 0, 0)
         scroll.setWidget(self.inner)
         self.outer.addWidget(scroll, 1)
 
@@ -531,7 +535,7 @@ class StandingsScreen(Screen):
         mine = r.abbr == lg.user_abbr
         name = (f"{seed}. " if seed else "") + t.full_name
         return [cell(name, bold=mine, color=accent() if mine else None), r.w, r.l, r.t,
-                cell(f"{r.pct:.3f}", r.pct), r.pf, r.pa,
+                cell(f"{r.pct:.3f}".lstrip("0"), r.pct), r.pf, r.pa,
                 cell(f"{r.diff:+d}", r.diff, color=T("good") if r.diff > 0 else T("bad") if r.diff < 0 else None),
                 f"{r.div_w}-{r.div_l}" + (f"-{r.div_t}" if r.div_t else ""),
                 f"{r.conf_w}-{r.conf_l}" + (f"-{r.conf_t}" if r.conf_t else ""),
@@ -547,6 +551,7 @@ class StandingsScreen(Screen):
                 for div in divs:
                     card = Card(f"{conf} {div}")
                     t = DataTable(self.COLS, stretch=0, sortable=False)
+                    t.optional = (("Home", "Away"), ("T",), ("Diff",))
                     recs = lg.division_standings(conf, div)
                     t.set_rows([self._row(r) for r in recs], [r.abbr for r in recs])
                     t.fit_height()
@@ -944,7 +949,7 @@ class TeamsScreen(Screen):
         self.tabs.addTab(self.table, "Teams")
         fo_w = QWidget()
         fl = QVBoxLayout(fo_w)
-        fl.setContentsMargins(0, 8, 0, 0)
+        fl.setContentsMargins(0, ROW, 0, 0)
         self.fo_note = QLabel()
         self.fo_note.setObjectName("sub")
         self.fo_note.setWordWrap(True)
@@ -1012,8 +1017,8 @@ class PlayoffsScreen(Screen):
         self.inner = QWidget()
         self.inner.setObjectName("screen")
         self.lay = QVBoxLayout(self.inner)
-        self.lay.setContentsMargins(0, 0, 4, 0)
-        self.lay.setSpacing(12)
+        self.lay.setContentsMargins(0, 0, 0, 0)
+        self.lay.setSpacing(GAP)
         scroll.setWidget(self.inner)
         self.outer.addWidget(scroll, 1)
 
@@ -1034,7 +1039,7 @@ class PlayoffsScreen(Screen):
         self.set_subtitle(("Projected field if the season ended today" if projected else
                            f"{lg.year} playoffs") + f" · {n} teams per conference")
         cols = QHBoxLayout()
-        cols.setSpacing(12)
+        cols.setSpacing(GAP)
         for conf in lg.structure:
             seeds = lg.playoff_seeds.get(conf) or lg.conference_seeds(conf, n)
             card = Card(f"{conf} Bracket")
@@ -1096,7 +1101,7 @@ class HistoryScreen(Screen):
         # Trends
         tw = QWidget()
         tl = QVBoxLayout(tw)
-        tl.setContentsMargins(0, 8, 0, 0)
+        tl.setContentsMargins(0, ROW, 0, 0)
         bar = QHBoxLayout()
         bar.addWidget(QLabel("Metric:"))
         self.metric = QComboBox()
@@ -1123,7 +1128,7 @@ class HistoryScreen(Screen):
                                       "INT %", "Sack %", "Rush Att", "Y/C", "FG %", "Top scheme",
                                       "QB pipe", "RB pipe", "WR pipe", "DB pipe"], stretch=None)
         tl.addWidget(self.trend_table, 2)
-        self.tabs.addTab(tw, "Eras & Trends")
+        self.tabs.addTab(tw, "Eras && Trends")
         # Awards
         self.awards = DataTable(["Year"] + ["MVP", "OPOY", "DPOY", "OROY", "DROY", "Coach", "Comeback",
                                             "Special Teams"], stretch=None)
@@ -1132,7 +1137,7 @@ class HistoryScreen(Screen):
         # Records
         rw = QWidget()
         rl = QVBoxLayout(rw)
-        rl.setContentsMargins(0, 8, 0, 0)
+        rl.setContentsMargins(0, ROW, 0, 0)
         rbar = QHBoxLayout()
         self.rec_kind = QComboBox()
         self.rec_kind.addItem("Single season", "season")
