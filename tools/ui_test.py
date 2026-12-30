@@ -36,6 +36,7 @@ ui_main.apply_palette(app)
 import save_manager  # noqa: E402
 import ui_dialogs  # noqa: E402
 import ui_menu  # noqa: E402
+import ui_profile  # noqa: E402
 import tempfile  # noqa: E402
 _saves = tempfile.mkdtemp(prefix="gridiron_ui_test_")            # never touch the player's own saves
 save_manager.SAVE_DIR = _saves
@@ -99,7 +100,7 @@ def select_key(table, key):
 
 NEGOTIATIONS = []
 MOVE = {"slot": None}          # the position a PositionChangeDialog should move its player to
-from ui_screens_club import DEPTH_SLOTS  # noqa: E402
+from ui_depth import DEPTH_SLOTS  # noqa: E402
 import position_fit as fit  # noqa: E402
 DEPTH_SLOT_DT = DEPTH_SLOTS.index("DT")
 DEPTH_SLOT_LB = DEPTH_SLOTS.index("LB")
@@ -117,9 +118,6 @@ def on_exec(dlg):
             dlg._submit()
         NEGOTIATIONS.append((dlg.p.name, dlg.result(), dlg.hint.text()))
         return dlg.result()
-    if name == "PlayerDialog":
-        # Toggle 'show every attribute' and visit tabs by rebuilding
-        return 0
     if name == "PositionChangeDialog":
         for i in range(dlg.combo.count()):
             dlg.combo.setCurrentIndex(i)           # every position's preview
@@ -137,6 +135,9 @@ def on_exec(dlg):
         dlg.toggle()
         dlg._speed_changed(8)
         dlg.next_drive()
+        for mode in ("score", "key", "all"):
+            dlg._set_show(mode)
+            dlg._tick()
         dlg.next_quarter()
         for wdg in (dlg.field, dlg.mom):
             wdg.paintEvent(None)
@@ -155,6 +156,9 @@ def on_exec(dlg):
         else:
             dlg.open_box()
         assert dlg.game_over
+        import live_stats
+        official = live_stats.final(dlg.res)[dlg.res.home]
+        assert dlg.total_lbl[0][1].text() == str(official["rush"] + official["pass"]), "the final totals are official"
         return 1
     if name == "JobOffersDialog":
         dlg.table.selectRow(0)
@@ -190,6 +194,56 @@ def exercise_cap_planner(win, tag):
         assert not cp.what_if
         cp._negotiate()
     step(f"cap planner {tag}")
+
+
+def exercise_graphics(win):
+    """Your own pictures: the folder is made with instructions, new files are found, broken ones ignored."""
+    import tempfile
+    import ui_art
+    real = ui_art.FOLDER
+    with tempfile.TemporaryDirectory() as tmp:
+        ui_art.FOLDER = os.path.join(tmp, "graphics")
+        win.open_graphics()
+        assert os.path.exists(os.path.join(ui_art.FOLDER, "READ ME.txt"))
+        for kind, name in (("logos", "nol.png"), ("players", "Someone Else.jpg"), ("coaches", "notes.txt")):
+            open(os.path.join(ui_art.FOLDER, kind, name), "w").close()
+        win.reload_graphics()
+        assert ui_art.own("logos", "NOL") and not ui_art.own("coaches", "notes"), ui_art._files
+    ui_art.FOLDER = real
+    ui_art.reload()
+    step("own pictures")
+
+
+def exercise_search(win):
+    """Type in the search box, move through the results and open one of each kind."""
+    lg, box = win.lg, win.search
+    star = max(lg.team_list()[4].roster, key=lambda p: p.reputation)
+    for text, kind, lands in ((star.name, "player", "player"), (lg.team_list()[9].full_name, "club", "team"),
+                              ("cap plan", "screen", "capplan"), (lg.team_list()[9].coach.name, "coach", "team"),
+                              ("development speed", "glossary", "glossary")):
+        win.goto("home")
+        box.setText(text)
+        assert box.hits, text
+        n = next(i for i, h in enumerate(box.hits) if h["kind"] == kind)
+        box.step(-1)
+        box.step(1)
+        assert box.row == 0
+        box.step(n)
+        box.pick()
+        assert win.current == lands, (text, win.current)
+        assert not box.text() and box.index is None
+    win.screens["glossary"].search.setText("")
+    box.setText("zzzz")
+    assert not box.hits
+    box.pick()                                   # nothing to open
+    box.leave()
+    win.sidebar.toggle()
+    assert win.sidebar.collapsed
+    for g, (b, _badge) in win.sidebar.heads.items():
+        b.click()
+    win.sidebar.toggle()
+    win.goto("home")
+    step("search and sidebar")
 
 
 INBOX_KINDS = set()
@@ -266,23 +320,27 @@ def main():
     scr = win.screens["roster"]
     for f, _ in __import__("ui_screens_club").POS_GROUP_FILTERS:
         scr._set_filter(f)
-    scr._set_filter("ALL")
+    for v in __import__("ui_screens_club").ROSTER_VIEWS:
+        scr._set_view(v)
+        scr._set_filter("QB")
+        scr._set_filter("ALL")
+    scr._set_view("overview")
     step("roster filters")
     dc = win.screens["depth"]
-    dc.slots.setCurrentRow(DEPTH_SLOT_DT)
+    dc.slots.setCurrentIndex(DEPTH_SLOT_DT)
     dc.rot_combo.setCurrentIndex(4)
     assert lg.user_team.rotation.get("DL") == "heavy", lg.user_team.rotation
     dc.rot_combo.setCurrentIndex(0)
     assert "DL" not in lg.user_team.rotation, lg.user_team.rotation       # back to the head coach's style
     dc.rot_combo.setCurrentIndex(4)
-    dc.slots.setCurrentRow(DEPTH_SLOT_LB)
+    dc.slots.setCurrentIndex(DEPTH_SLOT_LB)
     dc.rot_combo.setCurrentIndex(2)
     dc.inj_combo.setCurrentIndex(2)
     assert lg.user_team.injury_policy == "protect"
     dc.inj_combo.setCurrentIndex(0)
     assert lg.user_team.injury_policy is None
     for i in range(dc.slots.count()):
-        dc.slots.setCurrentRow(i)
+        dc.slots.setCurrentIndex(i)
         if dc.order.rowCount() > 1:
             dc.order.selectRow(1)
             dc._move(-1)
@@ -291,10 +349,20 @@ def main():
             dc.order.selectRow(1)
             dc._to_top()
             dc._reset()
+    # Every formation, and a click on every man in it
+    for unit, forms in __import__("formation").FORMATIONS.items():
+        for name, _what, men in forms:
+            dc._set_formation(unit, name)
+            assert (dc.unit, dc.form) == (unit, name), (dc.unit, dc.form)
+            assert len({s[0].pid for s in dc.field.spots}) == len(men) or unit == "st", name
+            for spot in [s[0] for s in dc.field.spots]:
+                dc._pick_spot(spot.slot, spot.pid)
+                assert dc._slot() == spot.slot and (dc.unit, dc.form) == (unit, name)
+    dc.field.paintEvent(None)
     step("depth chart")
     # Anyone at any slot: the Everyone list, adding a receiver at running back, locks, auto sort
     user = lg.user_team
-    dc.slots.setCurrentRow(DEPTH_SLOTS.index("RB"))
+    dc.slots.setCurrentIndex(DEPTH_SLOTS.index("RB"))
     dc.everyone.setChecked(True)
     n_listed = len(dc._listed_ids)
     assert dc.order.rowCount() > n_listed, "Everyone should list the whole roster"
@@ -325,7 +393,7 @@ def main():
     dc._lineup()
     assert "Warnings" in dc.lineup_text.text() or wr.position == "RB"
     for i in range(dc.slots.count()):
-        dc.slots.setCurrentRow(i)
+        dc.slots.setCurrentIndex(i)
     dc.tabs.setCurrentIndex(1)
     assert dc.matrix.rowCount() > 40
     dc._matrix_pick(0, 3 + __import__("ratings").POSITIONS.index("S"))
@@ -333,14 +401,14 @@ def main():
     assert dc.tabs.currentIndex() == 0
     dc.everyone.setChecked(False)
     # Leave the receiver at running back for the season so the engine and learning paths run
-    dc.slots.setCurrentRow(DEPTH_SLOTS.index("RB"))
+    dc.slots.setCurrentIndex(DEPTH_SLOTS.index("RB"))
     ids = [wr.id] + [i for i in user.depth_overrides.get("RB", []) if i != wr.id]
     user.depth_overrides["RB"] = ids
     OOP_PLAYER = (wr, fit.familiarity(wr, "RB"))
     step("depth chart: anyone at any slot")
     # Permanent position change: a corner to safety from the right-click menu, then his profile
     cb = max((p for p in user.roster if p.position == "CB" and not p.ps), key=lambda p: p.ca)
-    dc.slots.setCurrentRow(DEPTH_SLOTS.index("S"))
+    dc.slots.setCurrentIndex(DEPTH_SLOTS.index("S"))
     dc.everyone.setChecked(True)
 
     def menu_for(p):
@@ -365,13 +433,18 @@ def main():
     dc.order.selectRow(next(r for r in range(dc.order.rowCount()) if dc.order.key_at(r) == cb.id))
     dc._show_fit()
     assert "converted from CB" in dc.fit_note.text(), dc.fit_note.text()
-    pdlg = ui_dialogs.PlayerDialog(win, cb)
+    win.goto("depth")
+    win.open_player(cb.id)
+    pdlg = win.screens["player"]
+    pdlg.open_tab("_positions_tab")
     pdlg.train_combo.setCurrentIndex(pdlg.train_combo.findData("LB"))
     assert cb.train_pos == "LB"
     pdlg.train_combo.setCurrentIndex(0)
     assert cb.train_pos is None
     pdlg._change_position("CB")                  # the dialog opens; nothing is moved
     assert cb.position == "S"
+    win.go_back()
+    assert win.current == "depth", win.current
     dc.everyone.setChecked(False)
     CONVERTED = (cb, fit.familiarity(cb, "S"))
     step(f"position change: CB to S ({cb.ovr} OVR, pot {cb.pot})")
@@ -382,8 +455,8 @@ def main():
     assert user.depth("NCB")[0].id not in starting_cbs, "auto NCB list should add the next corner"
     nb = next(p for p in user.depth("S")[2:] if not p.converted_from)      # not the corner just moved there
     slot_wr = user.depth("WR")[3]
-    dc.slots.setCurrentRow(DEPTH_SLOTS.index("NCB"))
-    assert dc.slot_title.text() == "Nickel and Dime Backs"
+    dc.slots.setCurrentIndex(DEPTH_SLOTS.index("NCB"))
+    assert dc.slots.currentText() == "Nickel and Dime Backs"
     assert "Package" in dc.fit_note.text() or "nickel" in dc.fit_note.text(), dc.fit_note.text()
     dc.everyone.setChecked(True)
     row = next(r for r in range(dc.order.rowCount()) if dc.order.key_at(r) == nb.id)
@@ -401,12 +474,12 @@ def main():
     from ui_widgets import pot_text
     assert pot_text(nb, user.scouting).isdigit()          # potential is one number, never a range
     dc.everyone.setChecked(False)
-    dc.slots.setCurrentRow(DEPTH_SLOTS.index("SLOT"))
+    dc.slots.setCurrentIndex(DEPTH_SLOTS.index("SLOT"))
     dc._to_top(slot_wr.id)
     assert user.depth("SLOT")[0] is slot_wr
     dc._lineup()
     assert "Packages" in dc.lineup_text.text() and nb.name in dc.lineup_text.text()
-    dc.slots.setCurrentRow(DEPTH_SLOTS.index("3DRB"))
+    dc.slots.setCurrentIndex(DEPTH_SLOTS.index("3DRB"))
     dc._auto()
     PACKAGE = (nb, fit.familiarity(nb, "CB"), slot_wr)
     step(f"package slots: S {nb.name} at NCB ({nb.ovr_at('NCB')}), WR {slot_wr.name} in the slot")
@@ -488,6 +561,8 @@ def main():
     for r in range(3):
         drs.table.selectRow(r)
         drs._focus()
+    for view in ("combine", "board"):
+        drs._set_view(view)
     step("scouting focus")
     fin = win.screens["finances"]
     win.goto("finances")
@@ -501,16 +576,45 @@ def main():
     # Profiles & team dialogs
     some = [lg.user_team.roster[0], lg.free_agents[0], lg.team_list()[3].roster[2]]
     for p in some:
-        dlg = ui_dialogs.PlayerDialog(win, p)
-        for b in buttons_in(dlg):
-            if b.text() in ("Release",):
+        win.goto("players")
+        win.open_player(p.id)
+        page = win.screens["player"]
+        for tab, _title in page.TABS:
+            page.open_tab(tab)
+        page.open_tab("_attributes_tab")
+        page.every_attribute = True
+        page.refresh()
+        for b in buttons_in(page):
+            if b.text() in ("Release",) or b.objectName() == "bandtab":
                 continue
             b.click()
-        step(f"player dialog {p.position}")
-    td = ui_dialogs.TeamDialog(win, lg.team_list()[7])
-    step("team dialog")
-    ui_dialogs.TeamDialog(win, lg.user_team)
-    html = ui_dialogs.front_office_html(lg, next(t for t in lg.team_list() if t.abbr != lg.user_abbr))
+        step(f"player page {p.position}")
+    page = win.screens["player"]
+    for pos in ui_profile.POSITIONS:                        # the overview at every position, then without a season
+        win.open_player(next(p for p in lg.all_players() if p.position == pos).id)
+        page.open_tab("_overview_tab")
+    win.open_player(lg.free_agents[0].id)
+    step("player overview, every position")
+    exercise_graphics(win)
+    win.goto("teams")
+    win.open_team(lg.team_list()[7].abbr)
+    assert win.current == "team" and win.here.text().endswith(lg.team_list()[7].full_name), win.here.text()
+    for tab, _title in win.screens["team"].TABS:
+        win.screens["team"].open_tab(tab)
+    guest = lg.team_list()[7].roster[0]
+    win.open_player(guest.id)
+    assert (win.crumb.text(), win._parent()) == ("Teams", "teams"), win.crumb.text()
+    win.go_back()
+    assert win.current == "team" and win.screens["team"].key == lg.team_list()[7].abbr
+    win.go_forward()
+    assert win.current == "player" and win.screens["player"].p is guest
+    win._up()
+    assert win.current == "teams"
+    win.open_team(lg.user_abbr)
+    assert win.current == "roster"
+    step("club page, path, back and forward between pages")
+    exercise_search(win)
+    html = ui_profile.front_office_html(lg, next(t for t in lg.team_list() if t.abbr != lg.user_abbr))
     assert "General Manager" in html and "Plan:" in html, html
     step("front office views")
     sdlg = ui_dialogs.SettingsDialog(win)
@@ -570,6 +674,10 @@ def main():
     win.watch_game(gc.games[0])
     win.watch_act.setChecked(False)
     win.watch_act.setChecked(True)
+    old = gc.games[0].diagrams                 # a CPU game or an old save has no play diagrams
+    gc.games[0].diagrams = []
+    win.watch_game(gc.games[0])
+    gc.games[0].diagrams = old
     step("game center")
     assert len(LIVE) >= 3, len(LIVE)
     gp = win.screens["gameplan"]
@@ -624,6 +732,17 @@ def main():
     pl.pos.setCurrentIndex(3)
     pl.team.setCurrentIndex(1)
     pl.min_ca.setValue(60)
+    from ui_screens_league import PLAYER_VIEWS
+    for view in PLAYER_VIEWS:
+        pl._set_view(view)
+        assert pl.table.rowCount() and pl.table.columnCount() == len(PLAYER_VIEWS[view]), view
+    pl.table.selectRow(1)
+    man = pl.card.p
+    assert man is not None and man.id == pl.table.selected_key(), "the card follows the table"
+    pl.refresh()
+    assert pl.card.p is man, "the same man stays selected when the table is refilled"
+    for _ in range(2):
+        pl.card.short_btn.click()
     step("players")
     win.goto("schedule")
     sch = win.screens["schedule"]
@@ -809,7 +928,9 @@ def main():
     win.goto("draft")
     dr = win.screens["draft"]
     dr._sim()
+    assert dr.card.p is None, "nobody is up for drafting until he is clicked"
     dr.table.selectRow(0)
+    assert dr.pick_btn.text() == f"Draft {dr.card.p.name}"
     dr._pick()
     dr._sim()
     dr._auto()
@@ -941,7 +1062,7 @@ def main():
     import front_office as fo
     import trades
     from ratings import POSITION_DISPLAY_GROUPS
-    from ui_dialogs import front_office_html
+    from ui_profile import front_office_html
     cpu = [t for t in lg2.teams.values() if t.abbr != lg2.user_abbr]
     star_club, star = max(((t, p) for t in cpu for p in t.roster), key=lambda tp: trades.trade_value(tp[1], lg2, None))
     depth = sorted([p for p in lg2.user_team.roster if p.position not in ("QB", "K", "P") and p.ovr <= 79],

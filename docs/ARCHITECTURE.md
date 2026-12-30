@@ -10,8 +10,11 @@ there, so porting is a matter of translating it, not inventing it.
 ```
 ┌──────────────────────────────────────────────────────────────┐
 │ UI (PyQt6 today, Unreal UMG later)                           │
-│   ui_main.py, ui_screens_*.py, ui_dialogs.py, ui_live.py,    │
-│   ui_menu.py, ui_widgets.py, ui_theme.py, ui_stats.py        │
+│   ui_main.py, ui_shell.py, ui_home.py, ui_screens_*.py,      │
+│   ui_profile.py, ui_dialogs.py, ui_live.py, ui_menu.py,      │
+│   ui_depth.py, ui_tactics.py, ui_card.py, ui_art.py,         │
+│   ui_widgets.py,                                             │
+│   ui_theme.py, ui_stats.py                                   │
 ├──────────────────────────────────────────────────────────────┤
 │ Game flow (no UI code at all)                                │
 │   season.py   — the Continue button: weeks, playoffs, phases │
@@ -48,6 +51,37 @@ Tables go through `ui_widgets.DataTable`: name columns are never narrower than t
 scrolls sideways instead), headers line up with the values under them, and overall ratings are drawn as colored
 chips. `settings.LOOK_VERSION` moves people who never changed the old look to the new one and leaves their own
 choices alone. `tools/ui_shots.py` draws every screen to pictures.
+
+**The window frame.** `ui_shell.py` holds what surrounds every page: the sidebar (`NAV` lists the five groups of
+screens; Ctrl+B shrinks it to icons), the band in the club's colors with the group's tabs, and the search box
+(Ctrl+K). A screen's `set_subtitle` text appears beside the tabs. Search itself is `search.py`, which has no UI code.
+`ui_main.py` keeps the history as `(screen, about)` pairs, so Back also returns to a player or club page.
+`ui_profile.py` holds those pages (`PlayerPage`, `TeamPage`): `MainWindow.open_player(id)` and `open_team(abbr)`
+open them from anywhere. Tasks that end in a decision (contract offers, position changes) stay dialogs.
+
+**Home and the player page.** `ui_home.py` is the first page: next match (or what the phase asks of you), division,
+last result, leaders, decisions, injuries and news. It only reads the league. The player page opens on an Overview
+tab: skills, ratings history with the staff's projection, this season, career and a profile column.
+
+**The player card.** `ui_card.py` is the summary beside the Players, Free Agency and Draft tables: it follows the
+table's selection and carries that screen's buttons. A prospect's card shows only what your scouts believe, never his
+real skills. On draft day nobody is selected until you click, so a refilled board can't put the wrong man on the button.
+
+**The match view.** `ui_live.py` replays the recorded snaps: the play on the field, both sides' calls, the drive, the
+feed and running team totals. The engine keeps only final totals, so `live_stats.py` (no UI) adds them up from the
+play-by-play text; a few games drift by a play or two (a fumbled sack's yards are not in the text), and the official
+totals replace them at the final whistle. Games without play diagrams (CPU games, old saves) show the whole field.
+If the wording of a play changes in the engine, check `live_stats.py` and `tests/test_live_stats.py`.
+
+**The depth chart.** `ui_depth.py` draws the lineup on a field beside the list of the slot you clicked. Which men
+stand where is data in `formation.py` (no UI code): personnel groups and defensive packages, together covering every
+slot, filled in the order the engine uses (one spot per man, package lists set by hand first).
+
+**Faces and badges.** `faces.py` (no UI code) draws a person as SVG from their id with its own dice, so a face is
+always the same, needs nothing in the save and never disturbs the simulation. The parts in `assets/faces/` come from
+facesjs (Apache 2.0). `ui_art.py` turns faces and club badges into pictures, caches them, and uses your own files
+first when they exist: `graphics/logos/NOL.png`, `graphics/players/<name>.png`, `graphics/coaches/<name>.png`
+(Game > Open Graphics Folder, then Reload Graphics).
 
 **Before a career is open.** `ui_menu.py` holds the main menu, New Career and Load Game. Every save writes a small
 JSON file next to itself (`career.gsav.json`, built by `menu_summary.build`) with the club, latest scores,

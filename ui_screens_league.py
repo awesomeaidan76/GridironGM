@@ -2,10 +2,11 @@
 ui_screens_league.py — League screens: Schedule, Game Center, Standings,
 Stats, Players, Teams, Playoffs, History and News.
 """
+import re
 from collections import Counter
 
 from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import (QCheckBox, QComboBox, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
+from PyQt6.QtWidgets import (QCheckBox, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
                              QPushButton, QScrollArea, QSpinBox, QTabWidget, QTextBrowser,
                              QVBoxLayout, QWidget)
 
@@ -18,11 +19,15 @@ from ui_live import has_live_data
 from eras import TREND_KEYS
 from ratings import POSITIONS
 from season import playoff_round_name
+from contracts import market_value
 from settings import settings
 from stats import fantasy_like_value, summary_line, total_tackles
 from ui_screens_club import Screen, news_html, NEWS_COLORS
 from ui_theme import GAP, ROW, T, accent, ca_color, ovr_color, result_color
-from ui_widgets import (Card, DataTable, LineChart, StatTile, TeamBadge, ovr_cell, fit_cell, pot_cell,
+from ui_art import badge_icon, face_icon
+from ui_card import PlayerCard
+from ui_menu import label
+from ui_widgets import (ALIGN_CENTER, ALIGN_RIGHT, Card, DataTable, LineChart, StatTile, TeamBadge, ovr_cell, fit_cell, pot_cell,
                         speed_cell, trend_cell, team_cell, cell, clear_layout, filter_chips, h_label, money,
                         pot_text, personality)
 
@@ -30,7 +35,6 @@ from ui_widgets import (Card, DataTable, LineChart, StatTile, TeamBadge, ovr_cel
 # ── Schedule ──────────────────────────────────────────────────────────────────
 
 class ScheduleScreen(Screen):
-    title = "Schedule & Results"
 
     def __init__(self, main):
         super().__init__(main)
@@ -185,12 +189,54 @@ BOX_GROUPS = [("Passing", "pass_att"), ("Rushing", "rush_att"), ("Receiving", "t
               ("Snaps", None), ("Grades", None)]
 
 
+def _amount(value):
+    """The size of a stat for its bar: '7/12 (58%)' is 58, '3-25' is 3, '31:04' is minutes."""
+    text = str(value)
+    if "%" in text:
+        return float(text.split("(")[1].split("%")[0])
+    if ":" in text:
+        minutes, seconds = text.split(":")
+        return int(minutes) + int(seconds) / 60
+    m = re.match(r"[+-]?\d+(\.\d+)?", text)
+    return max(0.0, float(m.group())) if m else 0.0
+
+
+class CompareRow(QFrame):
+    """One team stat for both clubs, with a bar split by their shares; the larger side is brighter."""
+
+    def __init__(self, name, away, away_value, home, home_value):
+        super().__init__()
+        self.setObjectName("panel")
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(12, 5, 12, 7)
+        lay.setSpacing(4)
+        row = QHBoxLayout()
+        a, h = _amount(away_value), _amount(home_value)
+        row.addWidget(label(away, "muted"))
+        row.addWidget(label(str(away_value), "strong"))
+        row.addStretch(1)
+        row.addWidget(label(name, "sub"))
+        row.addStretch(1)
+        row.addWidget(label(str(home_value), "strong"))
+        row.addWidget(label(home, "muted"))
+        lay.addLayout(row)
+        bar = QHBoxLayout()
+        bar.setSpacing(2)
+        for mine, other in ((a, h), (h, a)):
+            piece = QFrame()
+            piece.setFixedHeight(5)
+            piece.setStyleSheet(f"background: {accent() if mine > other else T('border')}; border: none;")
+            bar.addWidget(piece, max(1, round(1000 * mine / (a + h))) if a + h else 1)
+        lay.addLayout(bar)
+
+
 class GameCenterScreen(Screen):
-    title = "Game Center"
 
     def __init__(self, main):
         super().__init__(main)
+        self.outer.setSpacing(1)
         top = QHBoxLayout()
+        top.setSpacing(GAP)
         top.addWidget(QLabel("Game:"))
         self.picker = QComboBox()
         self.picker.setMinimumWidth(420)
@@ -201,7 +247,12 @@ class GameCenterScreen(Screen):
         self.only_mine.toggled.connect(lambda _c: self.refresh())
         top.addWidget(self.only_mine)
         top.addStretch(1)
+        self.replay = QPushButton("Watch Replay")
+        self.replay.setObjectName("primary")
+        self.replay.clicked.connect(lambda _c=False: self.main.watch_game(self.games[self.picker.currentIndex()]))
+        top.addWidget(self.replay)
         self.outer.addLayout(top)
+        self.outer.addSpacing(GAP)
         self.board = QVBoxLayout()
         self.outer.addLayout(self.board)
         self.tabs = QTabWidget()
@@ -223,8 +274,7 @@ class GameCenterScreen(Screen):
         self.picker.blockSignals(True)
         self.picker.clear()
         for g in self.games:
-            label = (g.playoff or f"Week {g.week}") + f":  {g.summary()}"
-            self.picker.addItem(label)
+            self.picker.addItem((g.playoff or f"Week {g.week}") + f":  {g.summary()}")
         idx = 0
         if self.pending is not None and self.pending in self.games:
             idx = self.games.index(self.pending)
@@ -243,9 +293,10 @@ class GameCenterScreen(Screen):
             lbl.setObjectName("muted")
             self.board.addWidget(lbl)
             self.set_subtitle("")
+            self.replay.setEnabled(False)
             return
         g = self.games[i]
-        lg = self.lg
+        self.replay.setEnabled(has_live_data(g))
         self.set_subtitle(f"{g.season} · {g.playoff or 'Week ' + str(g.week)}")
         self.board.addWidget(self._scoreboard(g))
         self.tabs.addTab(self._box(g), "Box Score")
@@ -256,77 +307,76 @@ class GameCenterScreen(Screen):
         self.tabs.addTab(self._highlights(g), "Highlights")
 
     def _scoreboard(self, g):
+        """Both clubs with the line score between them, in one strip."""
         lg = self.lg
-        card = Card()
-        row = QHBoxLayout()
-        row.setSpacing(10)
-        for abbr, score, side in ((g.away, g.away_score, "away"), (g.home, g.home_score, "home")):
-            t = lg.teams[abbr]
-            box = QHBoxLayout()
-            if side == "away":
-                box.addWidget(TeamBadge(t, 48))
+        away, home = lg.teams[g.away], lg.teams[g.home]
+        bar = QFrame()
+        bar.setObjectName("panel")
+        bar.setStyleSheet(f"QFrame#panel {{ border-left: 6px solid {away.colors[0]}; "
+                          f"border-right: 6px solid {home.colors[0]}; }}")
+        row = QHBoxLayout(bar)
+        row.setContentsMargins(14, 8, 14, 8)
+        row.setSpacing(12)
+        for t in (away, home):
+            align = ALIGN_RIGHT if t is home else None
             col = QVBoxLayout()
-            name = h_label(t.full_name, "h3")
-            col.addWidget(name)
-            rec = QLabel(lg.standings[abbr].wlt() if abbr in lg.standings else "")
-            rec.setObjectName("muted")
-            col.addWidget(rec)
-            box.addLayout(col)
-            sc = QLabel(str(score))
-            sc.setObjectName("bigvalue")
-            if g.winner == abbr:
-                sc.setStyleSheet(f"color: {accent()};")
-            if side == "home":        # score next to the middle on both sides
-                box.insertWidget(0, sc)
-                box.insertStretch(1, 1)
-                box.addWidget(TeamBadge(t, 48))
+            col.setSpacing(0)
+            col.addStretch(1)
+            col.addWidget(label(t.full_name, "h2", align=align))
+            rec = lg.standings.get(t.abbr)
+            col.addWidget(label(rec.wlt() if rec else "", "muted", align=align))
+            col.addStretch(1)
+            score = label(str(g.score_of(t.abbr)), "matchscore", accent() if g.winner == t.abbr else None)
+            if t is away:
+                row.addWidget(TeamBadge(t, 48))
+                row.addLayout(col)
+                row.addStretch(1)
+                row.addWidget(score)
+                row.addSpacing(GAP)
+                row.addLayout(self._line_score(g))
+                row.addSpacing(GAP)
             else:
-                box.addStretch(1)
-                box.addWidget(sc)
-            row.addLayout(box, 1)
-            if side == "away":
-                mid = QLabel("FINAL" + (" / OT" if g.overtime else ""))
-                mid.setObjectName("caps")
-                row.addWidget(mid)
-        card.body.addLayout(row)
-        n = max(len(g.quarters[g.home]), len(g.quarters[g.away]))
-        cols = ["Team"] + [str(q + 1) if q < 4 else "OT" for q in range(n)] + ["T"]
-        qt = DataTable(cols, stretch=0, sortable=False)
-        qt.header_tips = {"T": "Final score.", "OT": "Points in overtime.", "1": "Points in the 1st quarter.",
-                          "2": "Points in the 2nd quarter.", "3": "Points in the 3rd quarter.",
-                          "4": "Points in the 4th quarter."}
-        rows = []
-        for abbr in (g.away, g.home):
-            q = g.quarters[abbr] + [0] * (n - len(g.quarters[abbr]))
-            rows.append([abbr] + q + [cell(g.score_of(abbr), bold=True)])
-        qt.set_rows(rows)
-        qt.fit_height()
-        card.add(qt)
-        foot = QHBoxLayout()
+                row.addWidget(score)
+                row.addStretch(1)
+                row.addLayout(col)
+                row.addWidget(TeamBadge(t, 48))
+        return bar
+
+    def _line_score(self, g):
+        """Points by quarter, with the venue under it."""
+        lg = self.lg
+        n = max(4, len(g.quarters[g.home]), len(g.quarters[g.away]))
+        col = QVBoxLayout()
+        col.setSpacing(2)
+        grid = QGridLayout()
+        grid.setHorizontalSpacing(16)
+        grid.setVerticalSpacing(0)
+        grid.addWidget(label("Final" + (" / OT" if g.overtime else ""), "strong"), 0, 0)
+        for q in range(n):
+            grid.addWidget(label(str(q + 1) if q < 4 else "OT", "muted", align=ALIGN_CENTER), 0, q + 1)
+        for r, abbr in enumerate((g.away, g.home), 1):
+            grid.addWidget(label(abbr, "strong"), r, 0)
+            for q, pts in enumerate(g.quarters[abbr] + [0] * (n - len(g.quarters[abbr]))):
+                grid.addWidget(label(str(pts), align=ALIGN_CENTER), r, q + 1)
+        col.addLayout(grid)
         w = getattr(g, "weather", None)
-        wl = QLabel(f"{lg.teams[g.home].city} · {weather.describe(w)}" if w else lg.teams[g.home].city)
-        wl.setObjectName("muted")
-        foot.addWidget(wl)
-        foot.addStretch(1)
-        if has_live_data(g):
-            watch = QPushButton("▶  Watch replay")
-            watch.clicked.connect(lambda _c=False, game=g: self.main.watch_game(game))
-            foot.addWidget(watch)
-        card.body.addLayout(foot)
-        return card
+        city = lg.teams[g.home].city
+        col.addWidget(label(f"{city} · {weather.describe(w)}" if w else city, "muted", align=ALIGN_CENTER))
+        return col
 
     def _box(self, g):
         lg = self.lg
         w = QWidget()
         lay = QHBoxLayout(w)
         lay.setContentsMargins(0, ROW, 0, 0)
+        lay.setSpacing(1)
         for abbr in (g.away, g.home):
             scroll = QScrollArea()
             scroll.setWidgetResizable(True)
             inner = QWidget()
             col = QVBoxLayout(inner)
-            col.setContentsMargins(0, 0, 6, 0)
-            col.addWidget(h_label(lg.teams[abbr].full_name, "h3"))
+            col.setContentsMargins(0, 0, 4, 0)
+            col.setSpacing(1)
             lines = [(pid, line) for pid, line in g.player_stats.items() if g.player_meta[pid][2] == abbr]
             for group, key in BOX_GROUPS:
                 if group == "Defense":
@@ -347,15 +397,18 @@ class GameCenterScreen(Screen):
                     sel.sort(key=lambda x: -x[1][sk])
                 if not sel:
                     continue
-                lbl = QLabel(group.upper())
-                lbl.setObjectName("caps")
-                col.addWidget(lbl)
+                head = QHBoxLayout()
+                head.setContentsMargins(6, 6, 0, 2)
+                head.addWidget(label(f"{lg.teams[abbr].name} {group.lower()}", "h3"))
+                col.addLayout(head)
                 table = DataTable(["Player"] + ui_stats.columns(group), stretch=0)
                 table.header_tips = group_tips(group)
                 rows, keys = [], []
                 for pid, l in sel:
                     name, pos, _, num = g.player_meta[pid]
-                    rows.append([f"{name} ({pos})"] + ui_stats.values(group, l))
+                    man = lg.find_player(pid)
+                    icon = face_icon(man, lg.teams[abbr]) if man else None
+                    rows.append([cell(f"{name} ({pos})", icon=icon)] + ui_stats.values(group, l))
                     keys.append(pid)
                 table.set_rows(rows, keys)
                 table.fit_height()
@@ -368,8 +421,6 @@ class GameCenterScreen(Screen):
 
     def _team_stats(self, g):
         a, h = g.team_stats[g.away], g.team_stats[g.home]
-        table = DataTable(["", g.away, g.home], stretch=0, sortable=False)
-
         def pct(n, d):
             return f"{n}/{d}" + (f" ({100 * n / d:.0f}%)" if d else "")
 
@@ -400,12 +451,32 @@ class GameCenterScreen(Screen):
                 ["Success rate", pct(a["succ"], a["epa_plays"]), pct(h["succ"], h["epa_plays"])],
                 ["Pressured dropbacks", pct(a["pressured"], a["dropbacks"]), pct(h["pressured"], h["dropbacks"])],
             ]
-        table.set_rows(rows)
-        return table
+        box = QWidget()
+        box.setObjectName("lines")
+        grid = QGridLayout(box)
+        grid.setContentsMargins(0, 0, 0, 0)
+        grid.setSpacing(1)
+        half = (len(rows) + 1) // 2
+        for i, (name, av, hv) in enumerate(rows):
+            grid.addWidget(CompareRow(name, g.away, av, g.home, hv), i % half, i // half)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        page = QWidget()
+        lay = QVBoxLayout(page)
+        lay.setContentsMargins(0, ROW, 0, 0)
+        lay.addWidget(box)
+        lay.addStretch(1)
+        scroll.setWidget(page)
+        return scroll
+
+    def _club(self, abbr):
+        """A club's cell: its badge and short name."""
+        team = self.lg.teams.get(abbr)
+        return cell(abbr, icon=badge_icon(team) if team else None)
 
     def _scoring(self, g):
         table = DataTable(["Qtr", "Time", "Team", "Play", g.away, g.home], stretch=3, sortable=False)
-        table.set_rows([[q, clk, team, text, aw, hm] for q, clk, team, text, hm, aw in g.scoring])
+        table.set_rows([[q, clk, self._club(team), text, aw, hm] for q, clk, team, text, hm, aw in g.scoring])
         return table
 
     def _drives(self, g):
@@ -414,7 +485,7 @@ class GameCenterScreen(Screen):
         for abbr in (g.away, g.home):
             for d in g.drives[abbr]:
                 start = d["start"]
-                rows.append([abbr, cell(f"Q{d['quarter']}" if d["quarter"] <= 4 else "OT", d["quarter"]),
+                rows.append([self._club(abbr), cell(f"Q{d['quarter']}" if d["quarter"] <= 4 else "OT", d["quarter"]),
                              cell(f"Own {start}" if start <= 50 else f"Opp {100 - start}", start),
                              d["plays"], d["yards"],
                              cell(d["result"], color=T("good") if d["result"] in ("Touchdown", "Field goal")
@@ -437,7 +508,7 @@ class GameCenterScreen(Screen):
                 col = T("warn")
             elif kind == "note":
                 col = T("muted")
-            rows.append([q, clk, team, sit, cell(text, color=col, bold=kind == "score")])
+            rows.append([q, clk, self._club(team), sit, cell(text, color=col, bold=kind == "score")])
         if not rows:
             rows.append(["", "", "", "", "Play-by-play was not recorded for this game."])
         table.set_rows(rows)
@@ -505,7 +576,6 @@ class GameCenterScreen(Screen):
 # ── Standings ─────────────────────────────────────────────────────────────────
 
 class StandingsScreen(Screen):
-    title = "Standings"
 
     def __init__(self, main):
         super().__init__(main)
@@ -534,7 +604,7 @@ class StandingsScreen(Screen):
         t = lg.teams[r.abbr]
         mine = r.abbr == lg.user_abbr
         name = (f"{seed}. " if seed else "") + t.full_name
-        return [cell(name, bold=mine, color=accent() if mine else None), r.w, r.l, r.t,
+        return [cell(name, bold=mine, color=accent() if mine else None, icon=badge_icon(t)), r.w, r.l, r.t,
                 cell(f"{r.pct:.3f}".lstrip("0"), r.pct), r.pf, r.pa,
                 cell(f"{r.diff:+d}", r.diff, color=T("good") if r.diff > 0 else T("bad") if r.diff < 0 else None),
                 f"{r.div_w}-{r.div_l}" + (f"-{r.div_t}" if r.div_t else ""),
@@ -598,7 +668,6 @@ STAT_TABS = [("Passing", "Passing"), ("Rushing", "Rushing"), ("Receiving", "Rece
 
 
 class StatsScreen(Screen):
-    title = "League Stats"
 
     def __init__(self, main):
         super().__init__(main)
@@ -849,17 +918,25 @@ class StatsScreen(Screen):
 
 # ── Players search ────────────────────────────────────────────────────────────
 
+PLAYER_VIEWS = {
+    "overview": ["Name", "Pos", "Team", "Age", "OVR", "Your Sch", "POT", "Trend", "Salary", "Yrs"],
+    "growth": ["Name", "Pos", "Team", "Age", "OVR", "POT", "Speed", "Trend", "Personality"],
+    "fit": ["Name", "Pos", "Team", "Age", "OVR", "Sch OVR", "Your Sch", "Best Role"],
+    "contract": ["Name", "Pos", "Team", "Age", "OVR", "Salary", "Yrs", "Market Value", "Rep"],
+}
+
+
 class PlayersScreen(Screen):
-    title = "Player Search"
     subtitle = "Every player in the league, including free agents."
 
     def __init__(self, main):
         super().__init__(main)
         bar = QHBoxLayout()
+        bar.setSpacing(GAP)
         self.name = QLineEdit()
         self.name.setPlaceholderText("Search by name…")
         self.name.textChanged.connect(lambda _t: self.refresh())
-        bar.addWidget(self.name, 2)
+        bar.addWidget(self.name, 1)
         self.pos = QComboBox()
         self.pos.addItem("All positions", None)
         for p in POSITIONS:
@@ -881,12 +958,25 @@ class PlayersScreen(Screen):
         self.min_ca.setValue(55)
         self.min_ca.valueChanged.connect(lambda _v: self.refresh())
         bar.addWidget(self.min_ca)
+        views, get_view = filter_chips([(k, k.capitalize()) for k in PLAYER_VIEWS], self._set_view,
+                                       state_key="players_view")
+        self.view = get_view()
+        bar.addWidget(views)
         self.outer.addLayout(bar)
-        self.table = DataTable(["Name", "Pos", "Team", "Age", "OVR", "Sch OVR", "Your Sch", "POT", "Speed", "Trend",
-                                "Best Role", "Personality", "Salary", "Yrs", "Rep"], stretch=0)
+        body = QHBoxLayout()
+        body.setSpacing(1)
+        self.table = DataTable(PLAYER_VIEWS[self.view], stretch=0)
         self.table.on_activate = self.main.open_player
-        self.outer.addWidget(self.table, 1)
+        body.addWidget(self.table, 1)
+        self.card = PlayerCard(main)
+        self.card.follow(self.table)
+        body.addWidget(self.card)
+        self.outer.addLayout(body, 1)
         self._teams_loaded = False
+
+    def _set_view(self, view):
+        self.view = view
+        self.refresh()
 
     def refresh(self):
         lg = self.lg
@@ -902,8 +992,13 @@ class PlayersScreen(Screen):
         q = self.name.text().strip().lower()
         pos = self.pos.currentData()
         tf = self.team.currentData()
-        scouting = lg.user_team.scouting if lg.user_team else 10
-        rows, keys = [], []
+        user = lg.user_team
+        scouting = user.scouting if user else 10
+        show, cap = settings["show_ca_number"], lg.salary_cap
+        cols = PLAYER_VIEWS[self.view]
+        if self.table.columns != cols:
+            self.table.set_columns(cols)
+        found = []
         for p in lg.all_players(include_fa=True):
             if q and q not in p.name.lower():
                 continue
@@ -918,26 +1013,32 @@ class PlayersScreen(Screen):
             ovr = p.scouted_ovr(scouting)
             if p.age > self.age.value() or ovr < self.min_ca.value():
                 continue
-            rows.append([p.name, cell(p.position, POSITIONS.index(p.position)), p.team or "FA", p.age,
-                         ovr_cell(ovr, settings["show_ca_number"]),
-                         fit_cell(p, lg.teams.get(p.team) if p.team else None, ovr, settings["show_ca_number"]),
-                         fit_cell(p, lg.user_team, ovr, settings["show_ca_number"]),
-                         pot_cell(p, scouting), speed_cell(p, lg.user_team), trend_cell(p, lg.year),
-                         cell("{} {}".format(*p.best_role), p.best_role[1]),
-                         personality(p), cell(money(p.salary) if p.contract else "—", p.salary),
-                         p.contract_years, p.reputation])
-            keys.append(p.id)
-            if len(rows) >= 1500:
-                break
-        order = sorted(range(len(rows)), key=lambda i: -rows[i][4]["sort"])
-        self.table.set_rows([rows[i] for i in order], [keys[i] for i in order])
+            found.append((ovr, p))
+        found.sort(key=lambda x: -x[0])
+        del found[1500:]
+        rows = []
+        for ovr, p in found:
+            club = lg.teams.get(p.team) if p.team else None
+            role = p.best_role
+            made = {
+                "Name": lambda: p.name, "Pos": lambda: cell(p.position, POSITIONS.index(p.position)),
+                "Team": lambda: cell(p.team, icon=badge_icon(club)) if club else "FA", "Age": lambda: p.age,
+                "OVR": lambda: ovr_cell(ovr, show), "Sch OVR": lambda: fit_cell(p, club, ovr, show),
+                "Your Sch": lambda: fit_cell(p, user, ovr, show), "POT": lambda: pot_cell(p, scouting),
+                "Speed": lambda: speed_cell(p, user), "Trend": lambda: trend_cell(p, lg.year),
+                "Best Role": lambda: cell("{} {}".format(*role), role[1]), "Personality": lambda: personality(p),
+                "Salary": lambda: cell(money(p.salary) if p.contract else "—", p.salary),
+                "Yrs": lambda: p.contract_years, "Rep": lambda: p.reputation,
+                "Market Value": lambda: cell(money(market_value(p, cap)), market_value(p, cap)),
+            }
+            rows.append([made[c]() for c in cols])
+        self.card.fill(rows, [p.id for _ovr, p in found])
         self.set_subtitle(f"{len(rows)} players match · double-click for the full profile")
 
 
 # ── Teams ─────────────────────────────────────────────────────────────────────
 
 class TeamsScreen(Screen):
-    title = "Teams"
     subtitle = "Double-click a team for its roster, coach and history."
 
     def __init__(self, main):
@@ -969,7 +1070,7 @@ class TeamsScreen(Screen):
             u = t.unit_ratings()
             r = lg.standings[t.abbr]
             mine = t.abbr == lg.user_abbr
-            rows.append([cell(t.full_name, bold=mine, color=accent() if mine else None), t.conference,
+            rows.append([cell(t.full_name, bold=mine, color=accent() if mine else None, icon=badge_icon(t)), t.conference,
                          t.division, cell(r.wlt(), r.pct), team_cell(u["OVR"], "OVR", sc),
                          team_cell(u["OFF"], "OFF", sc), team_cell(u["DEF"], "DEF", sc), t.coach.name, t.coach.off_scheme,
                          t.coach.def_scheme, cell(money(t.payroll), t.payroll), t.titles])
@@ -987,7 +1088,7 @@ class TeamsScreen(Screen):
             o = fo.owner_traits(t.owner)
             mine = t.abbr == lg.user_abbr
             plan = t.plan or {}
-            rows.append([cell(t.full_name, bold=mine, color=accent() if mine else None),
+            rows.append([cell(t.full_name, bold=mine, color=accent() if mine else None, icon=badge_icon(t)),
                          "—" if mine else fo.plan_of(t), ", ".join(plan.get("focus") or []) if not mine else "",
                          "You" if g is None else g.name, "" if g is None else g.archetype,
                          "" if g is None else ", ".join(g.trait_words(3)),
@@ -1008,7 +1109,6 @@ class TeamsScreen(Screen):
 # ── Playoffs ──────────────────────────────────────────────────────────────────
 
 class PlayoffsScreen(Screen):
-    title = "Playoffs"
 
     def __init__(self, main):
         super().__init__(main)
@@ -1088,7 +1188,6 @@ AWARD_ORDER = ["MVP", "Offensive Player of the Year", "Defensive Player of the Y
 
 
 class HistoryScreen(Screen):
-    title = "League History"
 
     def __init__(self, main):
         super().__init__(main)
@@ -1317,7 +1416,6 @@ class HistoryScreen(Screen):
 # ── News ──────────────────────────────────────────────────────────────────────
 
 class NewsScreen(Screen):
-    title = "News"
 
     def __init__(self, main):
         super().__init__(main)
@@ -1355,7 +1453,6 @@ class NewsScreen(Screen):
 # ── Glossary ──────────────────────────────────────────────────────────────────
 
 class GlossaryScreen(Screen):
-    title = "Glossary"
     subtitle = "What every rating, attribute, trait, stat, table column, setting and play call means."
 
     def __init__(self, main):

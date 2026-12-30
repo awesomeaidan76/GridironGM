@@ -40,8 +40,15 @@ class ShortLabel(QLabel):
         self.setMinimumWidth(1)
         self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
 
+    def set_text(self, text):
+        self._full = text
+        self._fit()
+
     def resizeEvent(self, event):
         super().resizeEvent(event)
+        self._fit()
+
+    def _fit(self):
         short = self.fontMetrics().elidedText(self._full, Qt.TextElideMode.ElideRight, self.width())
         if short != self.text():
             self.setText(short)

@@ -104,7 +104,7 @@ def _split(category, text):
     return text.rstrip("."), ""
 
 
-def _headlines(lg):
+def headlines(lg):
     """The best recent stories: newest week first, your club and big events ahead of routine moves."""
     weeks, order = {}, []
     for item in reversed(lg.news):
@@ -260,7 +260,7 @@ def build(lg):
         "teams": {a: {"name": t.name, "city": t.full_name, "colors": list(t.colors)}
                   for a, t in lg.teams.items()},
         "scores": _scores(lg), "next": _next_game(lg), "waiting": _waiting(lg),
-        "headlines": _headlines(lg), "star": _star(lg),
+        "headlines": headlines(lg), "star": _star(lg),
         "leaders": _leaders(everyone),
         "club_leaders": _leaders([(p, team.abbr) for p in team.roster]),
         "table": [{"abbr": r.abbr, "record": r.wlt(), "diff": r.diff, "streak": r.streak}

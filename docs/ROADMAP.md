@@ -28,7 +28,7 @@ Franchise, NBA 2K MyLeague/MyGM, Draft Day Sports, Pro Strategy Football and Mot
   position when it refreshes; filter chips (Roster, Finances, Standings, Stats, News, Draft, Free
   Agency) are remembered too (`ui_state.json`). Back and forward buttons in the top bar, or
   Alt+Left / Alt+Right, step through the screens you visited (the top complaints about FM26).
-- ✅ **Trading block.** Put players and picks on the block (Transactions → Trading Block), ask every
+- ✅ **Trading block.** Put players and picks on the block (Recruitment → Trading Block), ask every
   club for offers made of anything, players only or picks only, then accept one or open it in Trades
   to haggle. The Trades screen has a "What would make this work?" button that finds the smallest
   addition from your side the other GM would accept (ZenGM). Logic in `market.py`.

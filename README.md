@@ -17,7 +17,9 @@ On other systems: `pip install PyQt6` then `python main.py`.
 
 ## Controls
 - Continue = Ctrl+Space, Save = Ctrl+S. The Sim menu jumps further ahead.
-- Back / Forward through the screens you visited = Alt+Left / Alt+Right (or the ◀ ▶ buttons).
+- Search for any player, club, coach, screen or glossary term = Ctrl+K. A position and a club work too: `wr buf`.
+- Back / Forward through the pages you visited = Alt+Left / Alt+Right (or the arrow buttons).
+- Shrink the sidebar to icons = Ctrl+B.
 - Tables remember how you sorted them and filter chips remember your choice (`ui_state.json`).
 - The main menu shows the news, scores, leaders and next match of your latest career. Its links open that
   career on the matching screen. Game -> Main Menu brings you back to it.
@@ -61,9 +63,11 @@ On other systems: `pip install PyQt6` then `python main.py`.
 Version 5: fatigue and rotation, snap counts, defensive game plans, per-league settings.
 
 ## Folders
+- `graphics/` your own club logos and player or coach photos (made by Game > Open Graphics Folder, with instructions)
 - `saves/` careers, autosaves and JSON exports (created on first run)
 - `playbooks/` your custom plays (JSON) — see `docs/PLAYBOOK_FORMAT.md`
 - `docs/` `ARCHITECTURE.md` (how the sim works, notes for the Unreal/C++ port)
 - `tools/` calibration scripts comparing the sim with NFL numbers, and the UI test
+- `assets/faces/` parts for the drawn faces, from facesjs (Apache 2.0)
 - `tests/fakeqt/` a strict fake PyQt6 used by `tools/ui_test.py`
 - `tests/test_inactives.py` game-day inactive checks (`python tests/test_inactives.py`)
