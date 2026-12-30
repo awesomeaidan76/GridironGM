@@ -69,6 +69,30 @@ POS_ROTATION = {"DT": 1.6, "EDGE": 1.6, "LB": 0.8, "CB": 0.55, "S": 0.55, "WR": 
 # How strongly a receiver's rating draws targets: weight per OVR point at his slot (1-99 scale,
 # so a tight end and a receiver of the same standing draw alike)
 RECV_DRAW = 0.02
+# Who is near the ball where a play ends (share of the chance before each man's pursuit and tackling).
+# Calibrated so the league's tackles split by position like the NFL's (1999-2025): linebackers about
+# 29%, safeties 24%, corners 21%, edge rushers 14%, interior linemen 12% of defensive tackles.
+TACKLE_ZONE = {
+    "line":   {"DT": 1.00, "EDGE": 0.95, "LB": 0.70, "S": 0.20, "CB": 0.10},
+    "second": {"DT": 0.40, "EDGE": 0.44, "LB": 0.70, "S": 0.60, "CB": 0.30},
+    "open":   {"DT": 0.06, "EDGE": 0.10, "LB": 0.42, "S": 0.90, "CB": 0.58},
+    "catch":  {"DT": 0.18, "EDGE": 0.22, "LB": 0.70, "S": 0.68, "CB": 0.40},
+}
+TACKLE_OUTSIDE = {"EDGE": 1.35, "CB": 1.35, "DT": 0.55, "LB": 0.95}
+PD_HELP = 0.22            # share of medium and deep breakups made by the safety help, not the man in coverage
+BATTED_SHARE = 0.035       # share of short and medium incompletions knocked down at the line
+OOB_TACKLE = 0.6           # a man who drives the runner out of bounds is credited with the tackle
+TACKLE_ASSIST = 0.30       # share of tackles shared by two defenders (NFL about 0.27-0.33)
+TACKLE_NORM = {"DT": 59.0, "EDGE": 69.0, "LB": 66.0, "S": 68.5, "CB": 67.5}   # a typical starter's mix
+TACKLE_SKILL = 32.0        # rating points per e-fold of tackle chance (pursuit, tackling, speed)
+RUSH_HELP = 0.15           # protection help toward a feared pass rusher (at reputation 100)
+SCRAMBLE_BASE = 0.08       # chance a pressured (not sacked) quarterback takes off, before his speed
+RUN_BASE_MEAN = 2.1        # the sure part of a run's gain before blocking and matchups
+READ_ORDER_SD = 0.9       # how much the play design, not the pecking order, decides the first read
+TWO_WAY_TOUCH = 0.30       # share of the backup back's carries a two-way star (a receiver, say) takes
+BACKFIELD_BASE = 0.70      # lead back's lean before committee, talent gap, stamina and style
+BACKFIELD_LOAD = 0.012     # lean given up per point of carried-over workload
+BACKFIELD_SLOPE = 4.4      # how fast that lean turns into a carry share (smooth, no floor or ceiling)
 ROT_GROUP = {"DT": "DL", "EDGE": "DL", "LB": "LB", "CB": "DB", "S": "DB", "WR": "WR", "TE": "TE",
              "RB": "RB", "OT": "OL", "IOL": "OL", "QB": "QB"}
 
@@ -251,21 +275,32 @@ class Side:
         rb1 = rbs[0]
         rb2 = rbs[1] if len(rbs) > 1 else None
         c = self.plan.get("committee", 0.45)
-        share = 1.04 - 0.30 * c
+        lean = BACKFIELD_BASE - 0.30 * c
         if rb2 is not None:
             # the depth chart decides who leads; a better back behind him only means a closer split
-            gap = rb1.rating_at("RB") - rb2.rating_at("RB")
-            share += max(-0.05, min(0.16, gap / 65.0))
-        share += (rb1.a("stamina") - 72) / 240.0
+            gap = (rb1.rating_at("RB") - rb2.rating_at("RB")) / 65.0
+            lean += 0.16 * math.tanh(gap / 0.16) if gap > 0 else 0.05 * math.tanh(gap / 0.05)
+        lean += (rb1.a("stamina") - 72) / 240.0
+        # The staff watches his body, not his stat line: a back carrying a heavy workload from
+        # recent weeks gets spelled more (a coach who protects his players spells him sooner)
+        lean -= BACKFIELD_LOAD * getattr(rb1, "load", 0.0) * (0.5 + getattr(self, "protect", 0.5))
         if rb2 is not None:
-            share += sub.REP_CARRY * (sub.rep_edge(rb1.reputation) - sub.rep_edge(rb2.reputation))
-        share += {"Workhorse": 0.08, "Power Back": 0.02, "Elusive Back": -0.02,
-                  "Receiving Back": -0.09}.get(rb1.archetype, 0.0)
-        share = max(0.42, min(0.93, share))
+            lean += sub.REP_CARRY * (sub.rep_edge(rb1.reputation) - sub.rep_edge(rb2.reputation))
+        lean += {"Workhorse": 0.08, "Power Back": 0.02, "Elusive Back": -0.02,
+                 "Receiving Back": -0.09}.get(rb1.archetype, 0.0)
+        # No hard floor or ceiling: a true workhorse on a one-back staff can carry almost
+        # every down, a committee can split it down the middle, but both ends get harder
+        # to reach the further out they are.
+        share = _sig(BACKFIELD_SLOPE * (lean - 0.5))
 
         third = self._specialist("3DRB", rb1)
         goal = self._specialist("PWRB", rb1)
-        self.bf = {"rb1": rb1, "rb2": rb2, "rb3": rbs[2] if len(rbs) > 2 else None,
+        # A star from another position listed second here (a two-way role) is a change of pace,
+        # not the backup's whole workload: a natural back behind him takes most of those carries
+        alt2 = None
+        if rb2 is not None and rb2.position not in ("RB", "FB"):
+            alt2 = next((p for p in rbs[2:] if p.position in ("RB", "FB")), None)
+        self.bf = {"rb1": rb1, "rb2": rb2, "rb3": rbs[2] if len(rbs) > 2 else None, "alt2": alt2,
                    "share": share, "third": third, "goal": goal, "committee": c}
 
     def _specialist(self, slot, rb1, margin=0.0):
@@ -2202,35 +2237,32 @@ class GameSim:
             pick = bf["third"]
             side.rb1_streak = 0 if pick is not rb1 else side.rb1_streak
             return pick
-        share = bf["share"]
+        # Today's lean, moved by what happens in the game (log-odds, so nothing hits a wall)
+        lean = math.log(bf["share"] / (1.0 - bf["share"]))
         # Fatigue: a winded back gets a breather (energy falls with every snap he plays)
-        share -= max(0.0, 88.0 - self.energy_of(rb1)) * 0.016
+        lean -= max(0.0, 88.0 - self.energy_of(rb1)) * 0.075
         if self._garbage(side):
-            share *= 0.35
+            lean -= 1.6
         # Ride the hot hand (or sit a struggling starter)
         line = self.res.player_stats.get(rb1.id)
         if line and line["rush_att"] >= 8:
             ypc = line["rush_yds"] / line["rush_att"]
-            share += _clip((ypc - 4.3) * 0.025, -0.10, 0.08)
+            lean += 0.45 * math.tanh((ypc - 4.3) / 4.0)
         # Closing out a win: feed the starter
         if self.quarter >= 4 and side.score - self.dfn.score >= 8:
-            share += 0.06
-        # Workload management: limit carries in a game and across a season
-        if line and line["rush_att"] > 22:
-            share -= (line["rush_att"] - 22) * 0.035
-        ss = rb1.season_stats
-        gp = ss.get("gp", 0)
-        if gp >= 3:
-            per_game = ss.get("rush_att", 0) / gp
-            if per_game > 20.5:
-                share -= (per_game - 20.5) * 0.05
-        share = _clip(share, 0.25, 0.95)
+            lean += 0.30
+        # A heavy day: staffs spare a back who is past his usual load (it tapers, it never stops)
+        if line and line["rush_att"] > 24:
+            lean -= (line["rush_att"] - 24) * 0.10
+        share = _sig(lean)
         if random.random() < share:
             side.rb1_streak += 1
             return rb1
         side.rb1_streak = 0
         if bf["rb3"] is not None and random.random() < 0.07:
             return bf["rb3"]
+        if bf.get("alt2") is not None and random.random() >= TWO_WAY_TOUCH:
+            return bf["alt2"]
         return bf["rb2"] or rb1
 
     def _slot_map(self, pers, wrs, tes, rb, fbp):
@@ -2633,16 +2665,10 @@ class GameSim:
         probs = trenches.contest_pass(e, prot, PASS_RUSH_BASE, time_req, stunt=stunt)
         probs = [(_sig(math.log(max(1e-6, p) / max(1e-6, 1 - p)) + edge_add / 15.0), mg + edge_add)
                  for p, mg in probs]
-        # Offenses scheme help toward a rusher who is wrecking games this season
-        adj = []
-        for x, (pp, mg) in zip(prot, probs):
-            ss_ = x["rusher"].season_stats
-            gp_ = ss_.get("gp", 0)
-            if gp_ >= 4:
-                spg = ss_.get("sacks", 0) / gp_
-                pp = pp / (1.0 + max(0.0, spg - 0.55) * 0.9)
-            adj.append((pp, mg))
-        probs = adj
+        # Offenses slide and chip toward a rusher they fear: his name around the league, not a
+        # count of this year's sacks, so a rusher having a monster year is never reined in by it
+        probs = [(pp / (1.0 + RUSH_HELP * sub.rep_edge(x["rusher"].reputation)), mg)
+                 for x, (pp, mg) in zip(prot, probs)]
         win_m, all_wins = trenches.resolve_pass_rush(e, prot, probs)
         pressured = win_m is not None
         self._prot_record(prot, all_wins, win_m)
@@ -2659,7 +2685,7 @@ class GameSim:
             mob = (e(qb, "speed") - 60) / 75.0
             hit_rusher = win_m["rusher"]
             self.st(hit_rusher, "pressures")
-            if random.random() < _clip(mob * 0.65, 0.03, 0.50) and not hail:
+            if random.random() < _clip(SCRAMBLE_BASE + mob * 0.70, 0.02, 0.75) and not hail:
                 self._adv["scramble"] = True
                 if self.cur_diag is not None:
                     self.cur_diag.update(run="scramble", carrier="QB", dir=random.choice([-1, 1]))
@@ -2779,18 +2805,28 @@ class GameSim:
         if r < p_int:
             return self._interception(qb, rec, dfnd, cbs + ss + lbs, air, ptype)
         if r < p_int + p_comp:
-            out = self._completion(qb, rec, dfnd, air, ptype, lbs + ss + cbs, pressured)
+            out = self._completion(qb, rec, dfnd, air, ptype, lbs + ss + cbs, pressured, front=dts + edges)
             if (pa or call) and "text" in out and out["kind"] == "pass":
                 out["text"] = out["text"].replace(" pass ", " pass " + self._call_label(call, pa), 1)
             return out
         # Incomplete
         why = "incomplete"
-        if random.random() < _clip(0.16 + (60 - catch) / 150.0, 0.04, 0.30) and openness > -6:
+        batter = self._batted_by(qb, front=dts + edges, ptype=ptype)
+        if batter is not None:
+            self.st(batter, "pd")
+            self.st(batter, "batted")
+            why = f"batted down at the line by {_short(batter.name)}"
+        elif random.random() < _clip(0.16 + (60 - catch) / 150.0, 0.04, 0.30) and openness > -6:
             self.st(rec, "drops")
             why = "DROPPED"
-        elif dfnd and random.random() < _clip(0.22 + e(dfnd, "pass_breakup") / 250.0, 0.2, 0.62):
-            self.st(dfnd, "pd")
-            why = f"broken up by {_short(dfnd.name)}"
+        elif dfnd and random.random() < _clip(0.19 + e(dfnd, "pass_breakup") / 250.0, 0.15, 0.62):
+            # over the middle and down the field the help defender often gets there first
+            hand = dfnd
+            helpers = [p for p in ss if p is not dfnd]
+            if ptype in ("medium", "deep") and helpers and random.random() < PD_HELP:
+                hand = random.choices(helpers, weights=[0.5 + e(p, "pass_breakup") / 100.0 for p in helpers])[0]
+            self.st(hand, "pd")
+            why = f"broken up by {_short(hand.name)}"
         depth = {"screen": "screen", "short": "short", "medium": "", "deep": "deep",
                  "hail": "Hail Mary"}[ptype]
         depth = self._call_label(call, pa) + depth
@@ -2820,7 +2856,7 @@ class GameSim:
         aggr = self._qb_aggression(qb)
         noise = _clip(8.0 - (dm - 60) / 6.0, 2.5, 11.0) * noise_mult
         max_reads = 2 + (reads >= 68) + (reads >= 82)
-        order = sorted(scored, key=lambda s_: -(s_[2] * random.lognormvariate(0, 0.35)))
+        order = sorted(scored, key=lambda s_: -(s_[2] * random.lognormvariate(0, READ_ORDER_SD)))
         if hot:
             order.sort(key=lambda s_: 0 if s_[1] in ("RB", "TE1", "FB") or s_[3] > 3 else 1)
         outlets = [s_ for s_ in scored if s_[1] in ("RB", "FB")] or \
@@ -2848,16 +2884,12 @@ class GameSim:
     def _receivers(self, wrs, tes, rb, fbp, ptype):
         out = []
         roles = ["WR1", "WR2", "WR3", "WR4"]
-        prior_wr = [1.0, 0.90, 0.74, 0.52]
+        prior_wr = [1.0, 0.88, 0.80, 0.76]
         def busy(p):
+            # within a game the defence rolls coverage toward the man who keeps getting the ball
             line = self.res.player_stats.get(p.id)
             tg = line["targets"] if line else 0
-            f = 1.0 / (1.0 + max(0, tg - 9) * 0.10)
-            ss = p.season_stats
-            if ss.get("gp", 0) >= 4:
-                tpg = ss.get("targets", 0) / ss["gp"]
-                f /= 1.0 + max(0.0, tpg - 8.5) * 0.26     # defenses scheme against a volume star
-            return f
+            return 1.0 / (1.0 + max(0, tg - 6) * 0.10)
         tw = self.poss.ogp["targets"]
 
         def draw(p, pos):
@@ -2870,12 +2902,12 @@ class GameSim:
                 pr *= 0.6
             out.append((w, roles[i], pr))
         for i, t in enumerate(tes):
-            pr = (0.94 if i == 0 else 0.40 if i == 1 else 0.18) * draw(t, "TE") * busy(t)
+            pr = (0.80 if i == 0 else 0.78 if i == 1 else 0.55) * draw(t, "TE") * busy(t)
             if ptype == "deep":
                 pr *= 0.55
             out.append((t, "TE1" if i == 0 else "TE2", pr))
         if rb:
-            pr = 1.85 * (0.45 + 0.55 * rb.a("catching") / 65.0) * busy(rb)
+            pr = 1.15 * (0.45 + 0.55 * rb.a("catching") / 65.0) * busy(rb)
             if ptype == "screen":
                 pr *= 2.6
             elif ptype == "medium":
@@ -2901,6 +2933,10 @@ class GameSim:
         cb_i = 0
         pool_s = list(ss)
         pool_lb = list(lbs)
+        if zone:
+            # in zone, whoever's area the route runs into has him: not always the same man
+            random.shuffle(pool_s)
+            random.shuffle(pool_lb)
         for r, role, _ in cands:
             if role.startswith("WR"):
                 if cb_i < len(cbs):
@@ -2957,7 +2993,7 @@ class GameSim:
             o += 6
         return o
 
-    def _completion(self, qb, rec, dfnd, air, ptype, tacklers, pressured):
+    def _completion(self, qb, rec, dfnd, air, ptype, tacklers, pressured, front=()):
         e = self.e
         off = self.poss
         to_goal = 100 - self.yl
@@ -3010,11 +3046,12 @@ class GameSim:
         out["oob"] = random.random() < ((0.26 if ptype != "screen" else 0.12) +
                                         (0.25 if mode == "hurry" else 0.0)) * (0.3 if mode == "milk" else 1.0)
         # Tackle & fumble
-        tackler = dfnd if (dfnd and random.random() < 0.55) else random.choice(tacklers[:6]) \
-            if tacklers else None
+        zone = "catch" if yards <= 9 else "open"
+        pool = list(dict.fromkeys(list(tacklers) + list(front)))
+        tackler = dfnd if (dfnd and random.random() < 0.25) else self._pick_tackler(pool, zone, False)
         self._missed(tacklers, yac)
-        if not out["oob"]:
-            self._tackle(tackler, tacklers)
+        if not out["oob"] or random.random() < OOB_TACKLE:
+            self._tackle(tackler, pool, zone=zone)
         out["text"] += f" for {yards} yard{'s' if abs(yards) != 1 else ''}"
         hit = (1.0 + (e(tackler, "hit_power") - 60) / 120.0) if tackler is not None else 1.0
         if random.random() < 0.0075 * (1.5 - e(rec, "ball_security") / 100.0) * self.to_rate \
@@ -3024,7 +3061,12 @@ class GameSim:
 
     def _interception(self, qb, rec, dfnd, defenders, air, ptype):
         e = self.e
-        picker = dfnd if dfnd and random.random() < 0.65 else random.choice(defenders[:6])
+        if dfnd and random.random() < 0.65:
+            picker = dfnd
+        else:
+            # a tipped or overthrown ball: the defender with the best hands nearby comes down with it
+            near = defenders[:6]
+            picker = random.choices(near, weights=[math.exp((e(p, "interception") - 60) / 15.0) for p in near])[0]
         self.st(qb, "pass_int")
         self.st(picker, "def_int")
         self.st(picker, "pd")
@@ -3268,7 +3310,7 @@ class GameSim:
                 w[k] *= prefs.get("run:" + k, 1.0)
         fast = max(wrs, key=lambda p: p.a("speed")) if wrs else None
         if fast is not None and fast.a("speed") >= 86 and not short:
-            w["jet sweep"] = 0.015 + 0.06 * out * (0.5 + plan["trick"])
+            w["jet sweep"] = 0.008 + 0.03 * out * (0.5 + plan["trick"])
         if fast is not None:
             w["wildcat"] = (0.003 + 0.015 * plan["trick"]) * prefs.get("run:wildcat", 1.0)
         if short:
@@ -3575,7 +3617,7 @@ class GameSim:
                 base = max(0.5, random.gauss(2.6 + 0.6 * mean_add + 0.6 * bd, 1.0 * sd_mult))
                 ext_m = 1.9
             else:
-                base = max(0.5, random.gauss(2.4 + 0.6 * mean_add + 0.55 * bd - (0.4 if to_goal <= 10 else 0.0),
+                base = max(0.5, random.gauss(RUN_BASE_MEAN + 0.6 * mean_add + 0.55 * bd - (0.4 if to_goal <= 10 else 0.0),
                                              1.3 * sd_mult))
                 ext_m = 3.4 * (0.8 if to_goal <= 10 else 1.0)
             extra = random.expovariate(1.0 / max(0.6, (ext_m + 0.70 * rd + 0.45 * bd) * sd_mult ** 0.5))
@@ -3756,16 +3798,14 @@ class GameSim:
         elif mode == "milk":
             oob_p *= 0.25              # stay in bounds, keep the clock running
         out["oob"] = random.random() < oob_p
-        if yards <= 2:
-            pool = front
-        elif yards <= 9:
-            pool = tacklers[:4] + front[-2:]
-        else:
-            pool = tacklers[-4:]
-        tackler = random.choice(pool) if pool else None
+        # Who gets there: everyone on the field has a chance, weighted by where the run ended
+        # (the line, the second level, the open field), the side it went to, and his pursuit
+        pool = list(dict.fromkeys(list(front) + list(tacklers)))
+        zone = "line" if yards <= 2 else "second" if yards <= 9 else "open"
+        tackler = self._pick_tackler(pool, zone, outside)
         self._missed(tacklers, yards)
-        if not out["oob"]:
-            self._tackle(tackler, pool, tfl=yards < 0)
+        if not out["oob"] or random.random() < OOB_TACKLE:
+            self._tackle(tackler, pool, tfl=yards < 0, zone=zone, outside=outside)
         out["text"] += f" for {yards} yard{'s' if abs(yards) != 1 else ''}"
         hit = (1.0 + (self.e(tackler, "hit_power") - 60) / 120.0) if tackler is not None else 1.0
         if random.random() < 0.0185 * (1.45 - self.e(carrier, "ball_security") / 100.0) \
@@ -3812,12 +3852,47 @@ class GameSim:
         w = [max(1.0, 105.0 - self.e(p, "tackling")) for p in pool[:6]]
         self.st(random.choices(pool[:6], weights=w, k=1)[0], "missed_tkl")
 
-    def _tackle(self, tackler, pool, tfl=False):
+    def _batted_by(self, qb, front, ptype):
+        """
+        Some incompletions never get past the line: a rusher reads the throw and gets a hand
+        on it. Tall linemen and short quarterbacks see more of them (NFL: about 1 in 30
+        incompletions, roughly one batted ball every two or three games for a team).
+        """
+        if not front or ptype not in ("screen", "short", "medium"):
+            return None
+        rate = BATTED_SHARE * (1.0 + (74 - getattr(qb, "height", 75)) * 0.10)
+        if random.random() >= max(0.0, rate):
+            return None
+        ws = [math.exp((getattr(p, "height", 76) - 76) / 2.0) * (0.6 + self.e(p, "pass_rush_iq") / 125.0)
+              for p in front]
+        return random.choices(front, weights=ws, k=1)[0]
+
+    def _pick_tackler(self, pool, zone, outside=False):
+        """
+        The man who makes the tackle. Where the play ends decides who is near it (linemen at
+        the line of scrimmage, linebackers at the second level, the secondary in the open
+        field); among those, the ones who pursue and tackle better get there more often.
+        """
+        if not pool:
+            return None
+        zw = TACKLE_ZONE[zone]
+        ws = []
+        for p in pool:
+            pos = self._pos(p)
+            w = zw.get(pos, 0.3)
+            if outside and pos in TACKLE_OUTSIDE:
+                w *= TACKLE_OUTSIDE[pos]
+            skill = self.e(p, "pursuit") * 0.45 + self.e(p, "tackling") * 0.35 + self.e(p, "speed") * 0.20
+            ws.append(w * math.exp((skill - TACKLE_NORM.get(pos, 67.0)) / TACKLE_SKILL))
+        return random.choices(pool, weights=ws, k=1)[0]
+
+    def _tackle(self, tackler, pool, tfl=False, zone=None, outside=False):
         self._last_tackler = tackler
         if tackler is None:
             return
-        if random.random() < 0.28 and len(pool) > 1:
-            other = random.choice([p for p in pool if p is not tackler])
+        if random.random() < TACKLE_ASSIST and len(pool) > 1:
+            rest = [p for p in pool if p is not tackler]
+            other = self._pick_tackler(rest, zone, outside) if zone else random.choice(rest)
             self.st(tackler, "tkl_ast")
             self.st(other, "tkl_ast")
         else:

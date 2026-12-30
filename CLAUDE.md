@@ -11,6 +11,9 @@ stay UI-free (see `docs/ARCHITECTURE.md`).
 - Sim calibration vs NFL averages: `python tools/calibrate.py [games] [seed]`.
 - Player-level distributions (carry/target shares, 1,000-yard seasons, leaders):
   `python tools/usage.py`.
+- Stats against NFL history (full leaderboards, team usage, league rates vs `nfl_history.py`, NFL 1999-2025
+  per 17 games): `python tools/stat_history.py [seasons] [seed]` (~20 s a season). Rebuild the reference from
+  nflverse CSVs with `tools/nfl_history_build.py`. No stat caps: totals are never limited by season counts.
 - Long-run stability / economy: `tools/longsim.py`, `tools/economy.py`.
 - The 100-season test: `python tools/century.py 100 <seed>` (~27 min; writes one JSON line per season,
   then a decade-by-decade report including front-office plans, GM styles and firings and the MVP/OPOY

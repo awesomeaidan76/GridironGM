@@ -244,6 +244,9 @@ and `dpkg|` snaps.
 
 1. **Setup.**
    - Each side gets a game plan from `Team.gameplan()`: coach tendencies, plus what the roster is good at, plus the user's sliders.
+     The planned pass rate is 0.545 + `PASS_LEAN_SPREAD` (0.15) × the coach's pass lean + a roster lean (tanh, ±0.07),
+     squashed smoothly toward 0.24-0.78 (no hard clip), so the run-heaviest and pass-happiest systems land near the
+     NFL's historical extremes once game script is added.
    - Each player gets a **game-day form** value. It comes from consistency, morale, motivation, home field and big-game ability, carried over from his last game (an AR(1) process) so that hot and cold streaks form.
    - The weather is rolled.
 2. **Every snap** (`snap()`):
@@ -253,8 +256,8 @@ and `dpkg|` snaps.
    3b. The defence makes its own call without seeing the offence's (`defense.choose_call`): a front (Over, Under, Wide 9, Bear, Odd, Tite, Penny, Goal Line), a named coverage (Cover 0/1/1 Robber/2/Tampa 2/2-Man/3 Sky/Buzz/Match/4/6/7/8/9, Palms, Cover 2 Invert, Three-High with three safeties on the field, Prevent, plus any custom coverages from playbook JSON via `defense.EXTRA_COVERAGES`), and sometimes a pressure (fire zone, nickel fire, edge zone blitz, corner blitz, Cover 1 and safety blitzes, double A-gap, Cover 0), a simulated pressure (Creeper, Amoeba, Double Mug; `call["sim"]` is its name) or a line stunt (TEX, ET, Twist, Pirate). Each has small opposite-signed effects: coverage-vs-route "beaters" (`defense.COV_EDGE`), run-fit changes by front and shell, extra rushers who leave receivers uncovered, stunts that a sharp line passes off. `defense.DISGUISE` (0-1) says how much a coverage changes after the snap: it adds noise to the QB's reads (`1 + 0.45 × disguise × (1 − read skill)`) and blunts motion's read bonus. In man coverage a linebacker whose back stays in to block may rush too (green dog); Cover 7 brackets the top receiver about 90% of the time; a corner blitz rotates a safety onto the corner's man.
    3c. **Pre-snap motion** (`GameSim._motion`, `playbook.MOTIONS`/`SCHEME_MOTION`/`choose_motion`): the share of snaps with motion is `playbook.motion_share(plan["motion"])` (cut in the two-minute drill and the no-huddle), the kind (jet, orbit, across, shift) follows the system and whether it is a run or a pass, and a formation's `motion` list or a play's `motion` entry can fix it. Effects: less read noise for the QB (`MOTION_READ` by kind, scaled by `1 − disguise`), +2 openness (more against press) for the motion man against man coverage and +0.6 against zone, screens helped by jet and orbit motion, a jet fake that holds the backside on runs (`bd` +0.1-0.3 by the jet man's speed), orbit helping misdirection runs, across motion adding a blocker, shifts catching slow-reading linebackers. A three-high shell halves these (and play-action's bonus is ×0.65 against it). The jet sweep and wildcat require jet motion. Illegal motion/shift flags scale with the team's motion rate. Calls are reported as `oc|Motion: <kind>` and `oc|No motion`; the team stat `motion_snaps` counts them.
    4. Pick personnel and formation, then the defensive package (section 2c).
-   5. **Pass:** choose the concept (screen/short/medium/deep, play-action, flea-flicker). Pressure is a sigmoid of pass rush minus protection; under pressure the QB is sacked, scrambles or throws it away. Each receiver gets an *openness* score from route skill vs coverage. The QB's read is a softmax over the receivers, sharper for better processors. Then roll completion, interception and drops, and draw yards after the catch from an exponential distribution plus breakaway chances.
-   6. **Run:** choose the concept (inside/outside zone, duo, split zone, power, counter, trap, lead, draw, toss, crack toss, pin and pull, buck sweep, jet sweep, reverse, wildcat, designed QB counter and QB power, and the option family: zone read, inverted veer, midline, speed and triple option) from the coach's system (`playbook.SCHEME_RUNS`). Split zone uses the tight end or fullback as the kick-out blocker and the QB runs use the back as a lead blocker (`lead` in `trenches.run_matchups`); crack toss depends on the receivers' run blocking; duo gains against two-high shells. Option plays read an unblocked defender: the QB's decision making against the defender's recognition decides give, keep or pitch and whether the read was right. Blocking vs the front (plus the defensive call) gives `bd`; carrier skill vs tacklers gives `rd`. These set the stuff chance, a short "sure" gain (Gaussian), a long-tailed extra (exponential) and breakaway chances — the NFL shape: median 3 yards, mean ~4.3, about 10% of runs going for 10+.
+   5. **Pass:** choose the concept (screen/short/medium/deep, play-action, flea-flicker). Pressure is a sigmoid of pass rush minus protection; under pressure the QB is sacked, scrambles (`SCRAMBLE_BASE` 0.08 + his speed) or throws it away. Each receiver gets an *openness* score from route skill vs coverage. The QB's read is a softmax over the receivers, sharper for better processors. Then roll completion, interception and drops, and draw yards after the catch from an exponential distribution plus breakaway chances.
+   6. **Run:** choose the concept (inside/outside zone, duo, split zone, power, counter, trap, lead, draw, toss, crack toss, pin and pull, buck sweep, jet sweep, reverse, wildcat, designed QB counter and QB power, and the option family: zone read, inverted veer, midline, speed and triple option) from the coach's system (`playbook.SCHEME_RUNS`). Split zone uses the tight end or fullback as the kick-out blocker and the QB runs use the back as a lead blocker (`lead` in `trenches.run_matchups`); crack toss depends on the receivers' run blocking; duo gains against two-high shells. Option plays read an unblocked defender: the QB's decision making against the defender's recognition decides give, keep or pitch and whether the read was right. Blocking vs the front (plus the defensive call) gives `bd`; carrier skill vs tacklers gives `rd`. These set the stuff chance, a short "sure" gain (Gaussian, mean `RUN_BASE_MEAN` 2.1 before blocking), a long-tailed extra (exponential) and breakaway chances — the NFL shape: median 3 yards, mean ~4.3, about 10% of runs going for 10+.
    7. Resolve: post-snap penalties, injuries, momentum swings, the clock, first downs and turnovers.
       Injuries (`GameSim._injury_check`): each check's chance is `INJURY_BASE (0.0122) × exposure × (1.55 − durability/100)
       × injury_rate × tiredness`, where the exposure comes from `injuries.EXPOSURE` by role: the ball carrier
@@ -337,8 +340,28 @@ and `dpkg|` snaps.
 7. **Quarterback decisions.** Each receiver's read weight (`_receivers`) is his slot prior (WR1-4, TE1-2,
    back) × `e^(RECV_DRAW × (OVR at his slot − 74))` (`RECV_DRAW` 0.02, so a tight end and a receiver of the
    same standing draw alike) × up to `REP_TOUCH` (8%) for reputation × the game plan's target weights ×
-   `busy` (a receiver already getting a big share draws extra attention). The lead back's share of carries
-   moves `REP_CARRY` per point of reputation edge over his backup. `_progression` orders the concept's reads, the QB perceives openness with noise
+   `busy` (within a game, a receiver past six targets draws extra attention; nothing looks at his season
+   totals). The concept, not only the pecking order, picks the first read: the read weight is shaken by a
+   lognormal with sd `READ_ORDER_SD` (0.9), so the third receiver or the second tight end is the primary on
+   some plays. **No stat caps:** carries, targets and sacks are never limited by a season count; extremes
+   are rare because the mechanisms that produce them (talent, scheme, workload, coverage) are.
+   **Backfield split** (`Side._backfield`): the lead back's lean is `BACKFIELD_BASE` (0.70) − 0.30 × the
+   coach's committee + a talent-gap term (smooth, tanh) + stamina + archetype + `REP_CARRY` per point of
+   reputation edge − `BACKFIELD_LOAD` (0.012) × his carried-over workload (`Player.load`) × (0.5 + the coach's
+   protectiveness), turned into a share by a logistic (`BACKFIELD_SLOPE` 4.4) with no floor or ceiling.
+   In a game `_pick_rb` moves it in log-odds: fatigue, garbage time, the hot hand (tanh), closing out a win,
+   and a taper past 24 carries. A two-way star listed as the second back (`Team.cpu_role`) takes only
+   `TWO_WAY_TOUCH` (30%) of the backup's carries when a natural back is behind him. Protection slides toward
+   a feared rusher by his reputation (`RUSH_HELP`), not by this season's sacks.
+   **Who makes the tackle** (`_pick_tackler`): every defender near the play has a chance, weighted by where
+   it ended (`TACKLE_ZONE`: line, second level, open field, after a catch), the side for outside runs
+   (`TACKLE_OUTSIDE`) and his pursuit/tackling/speed against his position's norm (`TACKLE_NORM`, e-fold
+   `TACKLE_SKILL` 32 points); the man in coverage makes 25% of tackles after a catch himself. `TACKLE_ASSIST`
+   (0.30) of tackles are shared; driving a runner out of bounds credits a tackle `OOB_TACKLE` (60%) of the
+   time. Incompletions: `BATTED_SHARE` (3.5%) of short and medium ones are batted at the line (taller
+   linemen, shorter quarterbacks: a pass defended for the lineman); `PD_HELP` (22%) of medium and deep
+   breakups go to the safety help. A tipped interception goes to the nearby defender with the best hands.
+   `_progression` orders the concept's reads, the QB perceives openness with noise
    that shrinks with decision making, throws when a read clears his threshold (gunslingers lower, later reads
    lower), else checks down, forces it or throws it away. Each extra read adds time for the rush. Smart QBs
    spot blitzes pre-snap and throw hot.
@@ -351,10 +374,14 @@ and `dpkg|` snaps.
 10. **Momentum** is a single value from -1 to +1 that shifts on big plays and turnovers, then fades. It nudges effective attributes, scaled by each player's temperament.
 
 Every probability in the engine has a **calibration constant**. The NFL
-targets are checked by `tools/calibrate.py` (league averages) and
+targets are checked by `tools/calibrate.py` (league averages),
 `tools/usage.py` (player-level distributions: carry shares, target shares,
-1,000-yard seasons, stat leaders, upset rates). Port those two harnesses
-first. If the C++ engine reproduces their numbers, the port is correct.
+1,000-yard seasons, stat leaders, upset rates) and `tools/stat_history.py`
+(full leaderboards, team usage and league rates against `nfl_history.py`:
+NFL 1999-2025 per 17 games, each figure a mean with the lowest and highest
+season, rebuilt from nflverse data by `tools/nfl_history_build.py`). Port
+those harnesses first. If the C++ engine reproduces their numbers, the port
+is correct.
 
 **Plays.** For a pass, the engine:
 1. picks the depth of the call;

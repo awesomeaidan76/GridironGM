@@ -153,6 +153,14 @@ RATING_DESC = [
      "choose between two players, the quarterback looks his way a little more often, his coach gives him a few "
      "more snaps when rotating, and a famous lead back keeps a slightly bigger share of the carries. Never "
      "enough to bench a clearly better player."),
+    ("Who gets the ball, and who makes the tackle", "Nothing in the game limits a player's totals. A lead back's "
+     "share of the carries comes from his coach (a one-back staff or a committee), how much better he is than the "
+     "next man, his stamina and style, and how worn down he is from recent weeks; a coach who protects his players "
+     "spells a tired back sooner. Receivers get the ball when the play is designed for them and when they get open, "
+     "and a defence rolls coverage toward a man who keeps getting it within a game. Tackles go to whoever is near "
+     "the ball where the play ends (linemen at the line, linebackers at the second level, the secondary in the open "
+     "field), and better pursuers and tacklers get there more often. Record seasons can happen, but only when the "
+     "talent, the scheme and the season line up."),
     ("Attributes (1-100)", "90+ world class, 75-89 quality, 60-74 solid starter level, 45-59 backup, below 45 poor."),
     ("Development", "Each offseason a player grows, holds or declines depending on age, potential, work ethic, "
                     "coaching, playing time, production, injuries, scheme fit, mentors and some luck. Playing "
@@ -666,7 +674,7 @@ COLUMN_DESC = {
     # Defense
     "Tkl": "Total tackles.", "Solo": "Solo tackles.", "Ast": "Assisted tackles.",
     "TFL": "Tackles for loss.", "Sacks": "Sacks.", "FF": "Forced fumbles.", "FR": "Fumble recoveries.",
-    "PD": "Passes defended (broken up or intercepted).",
+    "PD": "Passes defended: passes broken up, batted down at the line or intercepted.",
     "Stops": "Tackles that ended a play as a failure for the offense (negative EPA).",
     "Missed": "Missed tackles (charged when a whiff let the play go for a big gain).",
     "Miss %": "Missed tackles as a share of tackle attempts (tackles plus misses).",
