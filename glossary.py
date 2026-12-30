@@ -978,20 +978,6 @@ def setting_reading(key, avgs, when):
         # Nothing played yet: the NFL figure alone
         return f"NFL: {nfl}{sep}{label}" if nfl else ""
     out = f"{when.capitalize()}: {fmt.format(avgs[stat])}{sep}{label}"
-    return out + (f" (NFL {nfl})" if nfl else "")
-
-# The Depth Chart's Game Day tab (game-day inactives)
-COLUMN_DESC.update({
-    "Game Day": "Whether he dresses for the next game: Active, Inactive (hurt, holding out or a healthy "
-                "scratch) or Emergency QB (inactive, doesn't count against the 48, and plays only if both "
-                "active quarterbacks go down).",
-    "Depth": "His place on the depth chart at his own position (WR #6 is the sixth receiver), counting "
-             "injured players.",
-    "ST": "Special-teams coverage value: speed, tackling, pursuit, strength and awareness, the same mix the "
-          "game uses for coverage and return units. Staffs keep good special-teamers dressed.",
-    "Reason": "Why he sits (injury, your choice, healthy scratch and where he is on the depth chart) or "
-              "why he must dress (starter, package player, returner).",
-})
     return out + (f" (NFL {nfl}{'%' if sep == '' else ''})" if nfl else "")
 
 
@@ -1031,3 +1017,17 @@ def setting_entries(lg=None):
             text += " " + reading + "."
         out.append((f"{group} · {label}", text))
     return out
+
+
+# The Depth Chart's Game Day tab (game-day inactives)
+COLUMN_DESC.update({
+    "Game Day": "Whether he dresses for the next game: Active, Inactive (hurt, holding out or a healthy "
+                "scratch) or Emergency QB (inactive, doesn't count against the 48, and plays only if both "
+                "active quarterbacks go down).",
+    "Depth": "His place on the depth chart at his own position (WR #6 is the sixth receiver), counting "
+             "injured players.",
+    "ST": "Special-teams coverage value: speed, tackling, pursuit, strength and awareness, the same mix the "
+          "game uses for coverage and return units. Staffs keep good special-teamers dressed.",
+    "Reason": "Why he sits (injury, your choice, healthy scratch and where he is on the depth chart) or "
+              "why he must dress (starter, package player, returner).",
+})
