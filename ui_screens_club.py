@@ -1303,7 +1303,7 @@ class DepthChartScreen(Screen):
         note.setObjectName("muted")
         note.setWordWrap(True)
         lay.addWidget(note)
-        self.gd_table = DataTable(["Status", "Name", "Pos", "Age", "OVR", "Depth", "ST", "Role / Reason"],
+        self.gd_table = DataTable(["Game Day", "Name", "Pos", "Age", "OVR", "Depth", "ST", "Reason"],
                                   stretch=7)
         self.gd_table.remember("depth_gameday")
         self.gd_table.on_activate = lambda pid: self._gd_toggle(pid)
