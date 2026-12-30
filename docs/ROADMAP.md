@@ -48,6 +48,20 @@ Franchise, NBA 2K MyLeague/MyGM, Draft Day Sports, Pro Strategy Football and Mot
   stat-group meanings separately) and every setting with its tab and current reading.
   Checked by `tests/test_glossary.py`, which fails if a new table header has no explanation.
 
+## Potential and development (December 2026)
+- ✅ **Ceilings that differ.** Prospects with the same rating have very different potential: a 60 with room for 90 and a
+  60 with room for 65 both exist (Football GM, EA Sports FC).
+- ✅ **Development speed.** Slow, Steady, Quick or Rapid, a trait seen through your staff's eyes, shaped by work ethic
+  and by how he plays (Madden's development traits, without in-game powers).
+- ✅ **Careers that can fail or surprise.** Growth no longer catches up on schedule: talent that sits, gets hurt or is
+  badly coached falls short for good. Breakouts, busts, stalled years and late bloomers.
+- ✅ **Clubs act on it.** Draft boards, trade values, early extensions, cuts and contract asks all use the peak a club
+  expects from the potential and speed its scouts see.
+- ✅ **Presentation.** Rating-and-potential bar, projection chart, Speed and Trend columns (Roster, Players, Free Agency,
+  Draft, team view), how each offseason moved the scouted range.
+- 💡 Individual development plans: pick a few young players for extra coaching time (Football Manager), for the CPU too.
+- 💡 Work ethic and interview grades in pre-draft scouting reports.
+
 ## Depth charts and positions
 The owner set the order of this work in October 2026.
 - ✅ **Anyone at any slot.** Every depth slot (14 positions plus KR and PR) takes any player, rated

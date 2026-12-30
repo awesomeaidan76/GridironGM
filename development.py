@@ -33,6 +33,7 @@ def _weights_for_change(player, growing):
     from ratings import ATTRIBUTES
     w = {}
     pos_w = POSITION_WEIGHTS[player.position]
+    young = player.years_to_peak() > 0
     focus = getattr(player, "training_focus", None)
     second = getattr(player, "train_pos", None)
     if second == player.position or second not in POSITION_WEIGHTS:
@@ -50,6 +51,11 @@ def _weights_for_change(player, growing):
                 base *= 1.2 if player.age >= 24 else 0.9
             if focus and ATTRIBUTES[attr][2] == focus:
                 base *= 2.5
+            w[attr] = base
+        elif young:
+            # a young player who goes backwards loses his technique and confidence, not his body
+            if base <= 0 or attr in PHYSICAL_ATTRS or attr in ATHLETIC_ATTRS:
+                continue
             w[attr] = base
         else:
             if attr in ATHLETIC_ATTRS:
@@ -178,6 +184,7 @@ def _ca_to_ovr_delta(player, d_ca):
 
 
 FACTOR_LABELS = {
+    "speed": "Development speed",
     "age": "Age & career stage", "talent": "Untapped potential", "work": "Work ethic",
     "ambition": "Ambition", "coaching": "Coaching", "facilities": "Facilities",
     "playing_time": "Playing time", "production": "On-field production",
@@ -218,24 +225,25 @@ def yearly_change(player, team, gp=None, gs=None, last_season=None, detail=False
         ev = {}
 
     m = {}
-    m["work"] = 0.55 + work / 100.0 * 0.75
-    m["ambition"] = 0.85 + amb / 100.0 * 0.30
-    m["coaching"] = 0.80 + coach_dev / 20.0 * 0.35
-    m["facilities"] = 0.90 + facilities / 20.0 * 0.20
+    m["speed"] = player.dev_rate()
+    m["work"] = 0.60 + work / 100.0 * 0.75
+    m["ambition"] = 0.88 + amb / 100.0 * 0.22
+    m["coaching"] = 0.49 + coach_dev / 20.0 * 0.90      # 1.0 for a league-average staff (about 11.4)
+    m["facilities"] = 0.86 + facilities / 20.0 * 0.28
     # Playing time: snaps matter more than the depth chart
     share = max(snap_share(player, gs), min(0.5, gp / 34.0))
     if getattr(player, "was_ps", None) == last_season and gp < 4:
-        m["playing_time"] = 0.97
+        m["playing_time"] = 0.88            # practice reps every day, but no games
     elif player.years_pro == 0 and gp == 0:
-        m["playing_time"] = 0.95
+        m["playing_time"] = 0.85
     else:
-        m["playing_time"] = 0.82 + share * 0.36
+        m["playing_time"] = 0.76 + share * 0.52
     # Production relative to his ability (outplaying his rating builds confidence)
     if ev.get("prod_pct") is not None and gp >= 4:
         m["production"] = 1.0 + (ev["prod_pct"] - ev.get("ca_pct", 0.5)) * 0.35
     weeks_missed = sum(w for (yr, _, w) in player.injury_history if yr == last_season)
     if weeks_missed >= 4:
-        m["injury"] = 0.95 if weeks_missed < 10 else 0.80
+        m["injury"] = 0.88 if weeks_missed < 10 else 0.62
     m["morale"] = 0.9 + player.morale / 100.0 * 0.2
     if player.reputation > 70 and work < 45:
         m["complacency"] = 0.85
@@ -243,7 +251,7 @@ def yearly_change(player, team, gp=None, gs=None, last_season=None, detail=False
     if fit:
         m["scheme"] = 1.06 if fit > 0 else 0.95
     if _mentor(player, team) is not None:
-        m["mentor"] = 1.06
+        m["mentor"] = 1.10
     tp = getattr(player, "train_pos", None)
     if tp and tp != player.position:
         m["second_position"] = 0.93            # practice time split with a second position
@@ -263,17 +271,17 @@ def yearly_change(player, team, gp=None, gs=None, last_season=None, detail=False
         mult *= v
 
     if age < grow:
-        years_left = max(1.0, grow - age + 1)
-        base = gap / years_left * GROWTH_PACE * settings["growth_rate"]
-        expected = base * mult
-        change = expected * random.lognormvariate(GROWTH_LUCK_MU, GROWTH_LUCK_SD)
+        # A share of the room left to his ceiling, whatever his age. It does not speed up to make
+        # up lost time: a player who develops slowly or never plays runs out of years short of it.
+        expected = gap * growth_share(player) * settings["growth_rate"] * mult
+        change = expected * random.lognormvariate(GROWTH_LUCK_MU, GROWTH_LUCK_SD) \
+            + random.gauss(0, GROWTH_WOBBLE)
     elif age <= prime_end:
         wear = 0.0 if age < grow + 2 else 0.8 + (age - grow - 2) * 0.35
-        base = gap * 0.20 * settings["growth_rate"]
-        expected = base * mult - wear
+        expected = gap * growth_share(player) * PRIME_SHARE * settings["growth_rate"] * mult - wear
         m["age"] = None
         base_age = -wear
-        change = expected + random.gauss(0, 2.2)
+        change = expected + random.gauss(0, 2.4)
     else:
         years_past = age - prime_end
         # Decline eases in rather than starting on a set birthday
@@ -359,6 +367,8 @@ def _staff_quote(player, ovr_change, seen, note, stage):
     first = player.name.split(" ")[0]
     if note == "breakout":
         return f"Something clicked for {first} this offseason. He looks like a different player."
+    if note == "late bloomer":
+        return f"{first} was written off by most people. He has put it all together late."
     if note == "bust":
         return f"We're worried {first} has hit his ceiling. The tools haven't translated."
     top = seen[0][0].lower() if seen else "natural development"
@@ -375,16 +385,101 @@ def _staff_quote(player, ovr_change, seen, note, stage):
     return f"{first} more or less held his level."
 
 
-# A young player's growth each year is his expected growth times some luck (a lognormal draw with
-# mean GROWTH_LUCK_MEAN): some years he jumps, some he stalls. A player who grows faster than his
-# staff expected has shown them more, so part of the surprise carries into his ceiling, and a year
-# that falls short lowers it. Potential follows development instead of sitting fixed.
-GROWTH_PACE = 1.05         # expected growth a year = room left to his ceiling / years left x this
-GROWTH_LUCK_SD = 0.40
+# A young player closes a share of the gap to his ceiling each year (growth_share), scaled by his
+# development speed and everything around him (yearly_change), times some luck (a lognormal draw
+# with mean GROWTH_LUCK_MEAN) plus a wobble that can cost him a year. With ordinary speed and
+# circumstances he has GROWTH_LEFT of the gap still open when his growing years end; a quick
+# developer who plays gets all the way, a slow one on the bench ends far short. A player who grows
+# faster than his staff expected has shown them more, so part of the surprise carries into his
+# ceiling, and a year that falls short lowers it.
+GROWTH_LEFT = 0.16         # share of the gap an ordinary career leaves open
+GROWTH_LUCK_SD = 0.45
 GROWTH_LUCK_MEAN = 1.075
 GROWTH_LUCK_MU = math.log(GROWTH_LUCK_MEAN) - GROWTH_LUCK_SD ** 2 / 2
+GROWTH_WOBBLE = 2.4        # CA points of year-to-year noise on top
 GROWTH_CARRY = 0.5
-DRIFT_SPREAD = 1.0         # how far a young player's ceiling can drift in one offseason (x the base swing)
+PRIME_SHARE = 0.65         # growth in his prime years, against his growing years
+DRIFT_SPREAD = 1.15        # how far a young player's ceiling can drift in one offseason (x the base swing)
+CEILING_FADE = 0.30        # share of the room he can no longer realistically use that he loses each year
+RATE_FORM = 0.14           # how much a year of out- or underplaying his rating moves his development speed
+LATE_BLOOM = 0.018         # yearly chance that a player in his prime who never got there blooms late
+
+
+def growth_share(player):
+    """
+    The share of the gap to his ceiling an ordinary player on his career curve closes in a year:
+    a little less at 21, a little more by the end of his growing years.
+    """
+    years = max(3.0, player.curve()[0] - 21.0)
+    along = max(0.0, min(1.0, (player.age - 21.0) / years))
+    return (1.0 - GROWTH_LEFT ** (1.0 / years)) * (0.78 + 0.44 * along)
+
+
+def projected_peak(player, pa=None, rate=None, ca=None):
+    """
+    The CA he is on course for: his growing years run forward at his development speed in ordinary
+    circumstances, without luck. pa, rate and ca are what the reader believes (default: the truth).
+    """
+    ca = player.ca if ca is None else ca
+    pa = player.pa if pa is None else pa
+    gap = max(0.0, pa - ca)
+    years = player.years_to_peak()
+    if years <= 0:
+        return float(ca)
+    rate = player.dev_rate() if rate is None else rate
+    share = min(0.95, growth_share(player) * rate)
+    # two more years of slower growth follow at the start of his prime
+    left = (1.0 - share) ** years * (1.0 - share * PRIME_SHARE) ** 2
+    return ca + gap * (1.0 - left)
+
+
+def projection_path(player, pa, rate=1.0, ca=None):
+    """[(age, CA)] a year at a time from now to his peak, on course for a ceiling of `pa`."""
+    share = min(0.95, growth_share(player) * rate)
+    v, age, end = float(player.ca if ca is None else ca), player.age, player.curve()[0]
+    out = [(age, v)]
+    while age < end + 1 and len(out) < 12:
+        v += max(0.0, pa - v) * share * (1.0 if age < end else PRIME_SHARE)
+        age += 1
+        out.append((age, v))
+    return out
+
+
+def trend(player, year):
+    """
+    Which way his career is going, from the last one or two years of ratings:
+    (word, OVR points a year, direction -1 to 1).
+    """
+    from ratings import ovr_from_ca
+    hist = player.ca_history or {}
+    base = max((y for y in hist if y <= year - 2), default=None)
+    if base is None or base < year - 3:
+        base = max((y for y in hist if y == year - 1), default=None)
+    if base is None:
+        return ("New", 0.0, 0)
+    d = (player.ovr - ovr_from_ca(hist[base], player.position)) / float(year - base)
+    stage = player.development_stage()
+    if stage == "Declining":
+        return ("Fading fast", d, -1) if d <= -3.0 else ("Declining", d, -1) if d < -0.5 else ("Holding on", d, 0)
+    if d >= 4.0:
+        return ("Surging", d, 1)
+    if d >= 1.5:
+        return ("Improving", d, 1)
+    if d <= -1.5:
+        return ("Slipping", d, -1)
+    if stage == "Developing":
+        lo, hi = player.scouted_pot_range(10)
+        return ("Stalled", d, -1) if (lo + hi) / 2.0 - player.ovr >= 6 else ("Near his ceiling", d, 0)
+    return ("In his prime", d, 0)
+
+
+def _fade_ceiling(player):
+    """Room he no longer has the years to use slips away, so his potential stays honest as he ages."""
+    gap = player.pa - player.ca
+    if gap <= 0:
+        return
+    lost = (player.pa - projected_peak(player)) * CEILING_FADE
+    player.pa = max(player.ca, int(round(player.pa - lost)))
 
 
 def _carry_growth(player, surprise):
@@ -419,7 +514,7 @@ def _drift_potential(player, team, last_season, surprise):
     if player.years_pro > 0:
         mu += (share - 0.4) * 1.5
     if weeks_missed >= 8:
-        mu -= 1.5
+        mu -= 3.0
     from player import DEV_SWING
     sd = (1.0 + min(8.0, years) * 0.75) * DRIFT_SPREAD * DEV_SWING[player.dev_profile()]
     d = random.gauss(mu - 0.6, sd)           # centred so the league's ceiling doesn't creep up
@@ -436,6 +531,8 @@ def develop(player, team, last_season=None):
     old = player.ca
     note = None
     age = player.age
+    sc = getattr(team, "scouting", 10) if team is not None else 10
+    pot_before = player.scouted_pot_range(sc)
     grow, prime_end, _ = player.curve()
 
     # Breakouts and busts (young players only) — more likely after a big or a bad year
@@ -444,19 +541,31 @@ def develop(player, team, last_season=None):
     _drift_potential(player, team, last_season, surprise)
     from player import DEV_SURPRISE
     swing = DEV_SURPRISE[player.dev_profile()]
-    if age <= grow - 1 and random.random() < (0.02 + max(0.0, surprise) * 0.05) * settings["breakout_rate"] * swing:
-        bump = random.randint(4, 15)
-        player.pa = min(200, player.pa + bump)
+    work = player.hidden.get("work_rate", 50)
+    if surprise and snap_share(player, player.last_season_gs or 0) >= 0.4:
+        player.set_dev_rate(player.dev_rate() * math.exp(surprise * RATE_FORM))
+    if age <= grow - 1 and random.random() < (0.025 + max(0.0, surprise) * 0.06) * settings["breakout_rate"] * swing:
+        player.pa = min(200, player.pa + random.randint(6, 20))
+        player.set_dev_rate(player.dev_rate() * 1.15)
         note = "breakout"
-    elif age <= grow - 2 and random.random() < (0.03 + max(0.0, -surprise) * 0.04) * settings["bust_rate"] * swing:
-        player.pa = max(player.ca, player.pa - random.randint(8, 25))
+    elif age <= grow - 1 and random.random() < (0.045 + max(0.0, -surprise) * 0.06) * settings["bust_rate"] * swing:
+        player.pa = max(player.ca, player.pa - random.randint(10, 32))
+        player.set_dev_rate(player.dev_rate() * 0.75)
         note = "bust"
+    elif grow <= age <= prime_end and random.random() < \
+            LATE_BLOOM * (0.4 + work / 80.0 + max(0.0, surprise) * 3.0) * settings["breakout_rate"]:
+        # it clicks late: he has a few growing years again
+        player.pa = min(200, max(player.pa, player.ca) + random.randint(12, 34))
+        player.bloom_late(random.uniform(1.5, 3.0))
+        player.set_dev_rate(max(1.3, player.dev_rate()))
+        note = "late bloomer"
+        grow, prime_end, _ = player.curve()
 
     change, expected, factors = yearly_change(player, team, last_season=last_season, detail=True)
     if age < grow and note is None:
         _carry_growth(player, change - expected * GROWTH_LUCK_MEAN)
-    if note == "breakout":
-        change += max(0, player.pa - player.ca) * 0.35
+    if note in ("breakout", "late bloomer"):
+        change = max(0.0, change) + max(0, player.pa - player.ca) * 0.35
     target = int(round(player.ca + change))
     if change > 0:
         target = min(target, player.pa)
@@ -474,11 +583,14 @@ def develop(player, team, last_season=None):
     player.recalc()
     if player.ca > player.pa:
         player.pa = player.ca
+    _fade_ceiling(player)
     if age > prime_end:
         player.pa = player.ca          # past his prime, his ceiling is what he is
     player.last_change = player.ca - old
     stage = "decline" if age > prime_end else "growth" if age < grow else "prime"
-    _report(player, team, last_season, player.ca - old, expected, factors, note, stage)
+    rep = _report(player, team, last_season, player.ca - old, expected, factors, note, stage)
+    if stage != "decline":
+        rep["pot"] = (pot_before, player.scouted_pot_range(sc))      # how the scouts' view moved
     return old, player.ca, note
 
 
@@ -496,7 +608,8 @@ def midseason(player, team, year):
     gap = max(0, player.pa - player.ca)
     work = player.hidden.get("work_rate", 50)
     snaps = s["gs"] / max(1, s["gp"])
-    base = gap * 0.06 * (0.6 + work / 100.0 * 0.6) * (0.7 + snaps * 0.5) * settings["growth_rate"]
+    base = gap * 0.06 * (0.6 + work / 100.0 * 0.6) * (0.7 + snaps * 0.5) \
+        * player.dev_rate() * settings["growth_rate"]
     form = getattr(player, "form_carry", 0.0)
     change = base + form * 0.25 + random.gauss(0, 1.2)
     if player.age < grow:

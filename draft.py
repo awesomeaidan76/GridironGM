@@ -10,18 +10,20 @@ import zlib
 
 from contracts import rookie_salary, make_contract
 from eras import POS_GROUP
-from player import generate_player, youth_gap
+from player import DEV_GAP, generate_player, random_profile, youth_gap
 from ratings import POSITION_VALUE
 from settings import settings
 
-PA_MEAN = 104.5
-PA_SD = 23.5
+PA_MEAN = 106.5
+PA_SD = 25.0
 # Positions where teams need more top-end talent than the raw draft supplies
 PA_POS_OFFSET = {"QB": 16, "RB": 14, "FB": -20, "WR": 6, "TE": 3, "OT": 5, "IOL": 1,
                  "DT": 6, "EDGE": 10, "LB": 8, "CB": 7, "S": 3, "K": 11, "P": 6}
-# How far below his ceiling a prospect enters the league (CA mean, sd), times player.youth_gap:
+# How far below his ceiling a prospect enters the league (CA), times player.youth_gap:
 # about 18 OVR points at 21 for most positions
-AGE_GAP = {21: (31, 9), 22: (25, 8), 23: (19, 7), 24: (13, 6)}
+AGE_GAP = {21: 31, 22: 25, 23: 19, 24: 13}
+GAP_SPREAD = 0.60          # spread of that gap (share of its mean): prospects with one rating differ widely
+CEILING_GAP = 0.20         # extra gap per CA point of ceiling: the highest ceilings are the furthest away
 
 DRAFT_POS_DIST = {"QB": 4, "RB": 7, "FB": 1, "WR": 14, "TE": 6, "OT": 8, "IOL": 9,
                   "DT": 9, "EDGE": 9, "LB": 9, "CB": 12, "S": 8, "K": 1.5, "P": 1.5}
@@ -59,10 +61,15 @@ def generate_class(lg):
         pa = 100 + (pa - 100) * scale
         pa = int(max(60, min(200, pa)))
         k = youth_gap(pos)
-        gap = max(4.0, random.gauss(AGE_GAP[age][0] * k, AGE_GAP[age][1] * k))
+        # What he is now says little about what he could be: a polished prospect may already be
+        # most of the player he will ever be, a raw one with the same rating may have it all ahead
+        prof = random_profile()
+        mean = AGE_GAP[age] * k * DEV_GAP[prof] + (pa - 100) * CEILING_GAP
+        gap = max(3.0, random.gauss(mean, AGE_GAP[age] * k * GAP_SPREAD))
         ca = int(max(45, min(pa, pa - gap)))
         p = generate_player(pos, age, ca, pa=pa,
                             archetype_weights=lg.archetype_weights.get(pos))
+        p.set_profile(prof)
         p.years_pro = 0
         p.reputation = int(max(1, min(60, (p.ca - 60) * 0.35 + random.gauss(0, 6))))
         p.combine = combine_numbers(p)
@@ -73,7 +80,8 @@ def generate_class(lg):
     # Media consensus big board (with noise) -> projected round
     def consensus(p):
         return p.ca * 0.5 + p.pa * 0.5 + POSITION_VALUE[p.position] * 18 \
-            + random.gauss(0, 9) - (p.age - 21) * 2
+            + random.gauss(0, 9) - (p.age - 21) * 2 \
+            - {"K": 22, "P": 22, "FB": 12}.get(p.position, 0)      # as every club's board does
     ranked = sorted(out, key=consensus, reverse=True)
     for i, p in enumerate(ranked):
         p.proj_rank = i + 1

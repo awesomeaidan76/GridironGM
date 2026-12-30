@@ -32,6 +32,7 @@ so front-office fashions come and go on their own over the decades.
 
 Everything here is plain tables and small functions so it ports cleanly.
 """
+import math
 import random
 import zlib
 
@@ -884,6 +885,27 @@ def seen_pa(lg, team, p):
     return max(p.ca, (lo + hi) / 2.0 + r.gauss(0, (hi - lo) * 0.15))
 
 
+def seen_rate(team, p):
+    """
+    The development speed a club believes a player has (Player.dev_rate): a club comes to know its
+    own players after a year; for others, and for prospects above all, it is mostly a guess that
+    leans toward ordinary. The user's screens read his club's view of it.
+    """
+    mine = team is not None and p.team == team.abbr
+    known = (0.65 if p.years_pro == 0 else 1.0) if mine else 0.35 if p.years_pro == 0 else 0.7
+    if known >= 1.0:
+        return p.dev_rate()
+    known = min(0.95, known * (0.85 + (getattr(team, "scouting", 10) if team is not None else 10) * 0.015))
+    r = random.Random(zlib.crc32(f"rate:{team.abbr if team is not None else ''}:{p.id}".encode()))
+    return max(0.5, min(2.0, math.exp(math.log(p.dev_rate()) * known + r.gauss(0, (1.0 - known) * 0.35))))
+
+
+def seen_peak(lg, team, p):
+    """The peak (CA scale) a club expects from him: the potential it sees, at the speed it sees."""
+    import development
+    return development.projected_peak(p, pa=seen_pa(lg, team, p), rate=seen_rate(team, p))
+
+
 # ── Packages: what a deal does to the roster ─────────────────────────────────
 # A player is only worth what he adds to the roster he joins: a third quarterback or a
 # seventh corner earns a club little, however good he is. Many good players are not one
@@ -1202,6 +1224,13 @@ def resign_choices(lg, team, rng=random):
     return keep, walked
 
 
+def rising(lg, team, p):
+    """Already a starter and on course to be a core player: cheaper to pay now than after he gets there."""
+    from ratings import ovr_from_ca
+    bar = EXTEND_QB if p.position == "QB" else EXTEND_OVR
+    return p.ovr >= bar - 5 and ovr_from_ca(seen_peak(lg, team, p), p.position) >= bar + 4
+
+
 def extension_targets(lg, team, rng=random):
     """Young core players in the last year of their deals this club extends now: [(player, apy, years)]."""
     from contracts import asking_salary, contract_length
@@ -1213,7 +1242,8 @@ def extension_targets(lg, team, rng=random):
     soft, _ = cap_plan(lg, team)
     cands = [p for p in team.roster if p.contract and p.contract["years"] == 1 and not p.holdout
              and p.contract.get("signed") != lg.year
-             and p.age <= EXTEND_AGE and p.ovr >= (EXTEND_QB if p.position == "QB" else EXTEND_OVR)]
+             and p.age <= EXTEND_AGE and (p.ovr >= (EXTEND_QB if p.position == "QB" else EXTEND_OVR)
+                                          or rising(lg, team, p))]
     if plan_of(team) in ("Rebuild", "Youth Movement"):
         cands = [p for p in cands if p.age <= 25]
     import trades
@@ -1281,7 +1311,10 @@ def board_value(lg, team, p, needs, est_ca, est_pa):
     mode = plan_of(team)
     w_pa = 0.42 + 0.26 * risk + (0.06 if mode in ("Rebuild", "Tank", "Youth Movement") else 0.0) \
         - (0.06 if mode in ("All-In", "Last Dance") else 0.0)
-    v = est_ca * (1 - w_pa) + est_pa * w_pa + position_value(lg, team, p.position) * 22
+    # half his ceiling, half the peak this club expects at the development speed it sees in him
+    import development
+    ceil = (est_pa + development.projected_peak(p, pa=est_pa, rate=seen_rate(team, p), ca=est_ca)) / 2.0
+    v = est_ca * (1 - w_pa) + ceil * w_pa + position_value(lg, team, p.position) * 22
     v -= (p.age - 21) * (1.2 + (g.t("youth") if g else 0.5) * 1.6)
     bpa = g.t("bpa") if g else 0.5
     v += needs.get(p.position, 0) * 9 * (1.6 - 1.2 * bpa)

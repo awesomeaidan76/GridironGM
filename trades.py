@@ -30,7 +30,7 @@ def asset_label(lg, asset):
 TV_BASE = 26.0        # an average starting quarterback (74 OVR) in his prime
 TV_SCALE = 10.0       # OVR points that multiply a player's value by e
 TV_KNEE = 16.0        # above 90 OVR the curve flattens (nobody trades a 99 for ten firsts)
-UPSIDE_SHARE = 0.65   # share of the gap to his projected peak that a club pays for now
+UPSIDE_SHARE = 0.75   # share of the gap to his projected peak that a club pays for now
 UPSIDE_DECAY = 0.92   # ...discounted for each year until he gets there
 AGE_DECAY = 0.14      # value lost per year past his position's usual prime (ratings.AGE_CURVES)
 
@@ -57,9 +57,9 @@ def trade_value(p, lg, team=None):
             v *= 0.85 + 0.30 * pos
         return v
     v = talent_value(p.ovr, p.position)
-    # Upside: what he could become, as far as this club's scouts can tell
-    peak = fo.seen_pa(lg, team, p)
-    if peak > p.ca and p.age <= 27:
+    # Upside: the peak this club expects, from the potential and development speed its scouts see
+    peak = fo.seen_peak(lg, team, p)
+    if peak > p.ca and p.years_to_peak() > 0:
         fut = talent_value(ovr_from_ca(peak, p.position), p.position)
         v += (fut - v) * UPSIDE_SHARE * UPSIDE_DECAY ** max(1.0, p.years_to_peak())
     v *= max(0.2, 1.0 - max(0, p.age - AGE_CURVES[p.position][1]) * AGE_DECAY)

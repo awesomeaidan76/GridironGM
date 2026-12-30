@@ -9,8 +9,10 @@ from PyQt6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QFor
                              QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton,
                              QScrollArea, QSlider, QSpinBox, QTabWidget, QVBoxLayout, QWidget)
 
+import development as dev
 import injuries as inj_mod
 import free_agency as fa
+import front_office as fo
 import position_fit as fit
 import save_manager
 from contracts import market_value, asking_salary, contract_length, POSITION_MAX_SHARE
@@ -22,9 +24,10 @@ from settings import settings, SPEC, GROUPS as SETTING_GROUPS
 from coach import COACH_RATINGS, COACH_RATING_LABELS
 from stats import merge, summary_line
 from ui_theme import T, accent, attr_color, ca_color, morale_color, ovr_color
-from ui_widgets import (AttrBar, Card, Chip, DataTable, LineChart, StatTile, TeamBadge,
-                        ovr_cell, fit_cell, cell, clear_layout, confirm, divider, h_label, info, money,
-                        pot_text, personality, team_cell, trait_word, ALIGN_CENTER)
+from ui_widgets import (AttrBar, Card, Chip, DataTable, LineChart, PotentialBar, StatTile, TeamBadge,
+                        SPEED_COLORS, ovr_cell, fit_cell, pot_cell, speed_cell, trend_cell, cell,
+                        clear_layout, confirm, divider, h_label, info, money, pot_text, personality,
+                        speed_word, team_cell, trait_word, ALIGN_CENTER)
 import ui_stats
 
 
@@ -96,6 +99,13 @@ class PlayerDialog(BaseDialog):
         chips.setSpacing(6)
         chips.addWidget(Chip(personality(p)))
         chips.addWidget(Chip(p.development_stage()))
+        sp = speed_word(p, user)
+        if sp and sp != "Steady":
+            col = SPEED_COLORS[sp]
+            chips.addWidget(Chip(f"{sp} developer", T(col) if col else None))
+        word, _d, way = dev.trend(p, lg.year)
+        if way:
+            chips.addWidget(Chip(("▲ " if way > 0 else "▼ ") + word, T("good") if way > 0 else T("bad")))
         if p.converted_from:
             chips.addWidget(Chip(fit.conversion_status(p), T("warn")))
         if p.years_to_peak() > 0 and p.dev_profile() != "Normal":
@@ -169,11 +179,16 @@ class PlayerDialog(BaseDialog):
             fl.setToolTip(scheme_ovr.explain(p, t) + " " + column_tip("Sch OVR"))
             right.addWidget(fl)
         if settings["show_pa_number"]:
-            pa = QLabel(f"Potential (scouted): {pot_text(p, scouting)}")
+            pa = QLabel(f"Potential (scouted): <b>{pot_text(p, scouting)}</b>")
             pa.setObjectName("sub")
             pa.setAlignment(Qt.AlignmentFlag.AlignRight)
             pa.setToolTip(column_tip("POT"))
             right.addWidget(pa)
+            if show:
+                bar = PotentialBar(shown, *p.scouted_pot_range(scouting))
+                bar.setToolTip("Solid: his rating today. Shaded: where your scouts think he could end up. "
+                               "The marks are a backup (55), an average starter (74), a Pro Bowler (82) and an elite player (90).")
+                right.addWidget(bar)
         hl.addLayout(right)
         self.root.addWidget(hero)
 
@@ -398,6 +413,31 @@ class PlayerDialog(BaseDialog):
         lay.addWidget(table)
         return w
 
+    def _seen_ca(self, p):
+        """His ability as your club sees it (only an estimate for prospects)."""
+        if p.team and p.team == self.lg.user_abbr:
+            return p.ca
+        return p.scouted_ca(self.lg.user_team.scouting if self.lg.user_team else 10)
+
+    def _outlook_text(self, p):
+        """One or two plain sentences: stage, speed, trend and the peak the staff expect."""
+        lg, user = self.lg, self.lg.user_team
+        if p.retired:
+            return "Retired."
+        word, d, _ = dev.trend(p, lg.year)
+        out = p.development_stage()
+        if p.years_to_peak() > 0:
+            peak = p.age + p.years_to_peak()
+            out += f" · {speed_word(p, user).lower()} development · peaks around {round(peak)}"
+        out += f" · trend: {word.lower()}" + (f" ({d:+.1f} OVR a year)" if word != "New" else "")
+        if p.years_to_peak() > 0 and settings["show_pa_number"] and settings["show_ca_number"]:
+            from ratings import ovr_from_ca
+            sc = user.scouting if user else 10
+            v = ovr_from_ca(dev.projected_peak(p, pa=sum(p.scouted_pa_range(sc)) / 2.0,
+                                               rate=fo.seen_rate(user, p), ca=self._seen_ca(p)), p.position)
+            out += f"\nOn his current course your staff expect him to peak near {v}."
+        return out
+
     def _history_tab(self):
         p = self.p
         w = QWidget()
@@ -408,13 +448,25 @@ class PlayerDialog(BaseDialog):
         from ratings import ovr_from_ca
         pts = sorted((y, ovr_from_ca(v, p.position)) for y, v in p.ca_history.items())
         if not pts or pts[-1][0] != self.lg.year:
-            pts.append((self.lg.year, p.ovr))
-        chart.set_series([("OVR", accent(), [(float(x), float(y)) for x, y in pts])])
+            pts.append((self.lg.year, ovr_from_ca(self._seen_ca(p), p.position)))
+        series = [("OVR", accent(), [(float(x), float(y)) for x, y in pts])]
+        left.body.addWidget(QLabel(self._outlook_text(p)))
+        if p.years_to_peak() > 0 and settings["show_pa_number"] and not p.retired:
+            # where your scouts and staff see him going: the two ends of the scouted range, year by year
+            sc = self.lg.user_team.scouting if self.lg.user_team else 10
+            lo, hi = p.scouted_pa_range(sc)
+            rate = fo.seen_rate(self.lg.user_team, p)
+            for name, pa, r, col in (("If it goes well", hi, max(1.25, rate * 1.25), T("good")),
+                                     ("If it doesn't", lo, rate * 0.6, T("warn"))):
+                series.append((name, col, [(float(self.lg.year + a - p.age), float(ovr_from_ca(v, p.position)))
+                                           for a, v in dev.projection_path(p, pa, r, self._seen_ca(p))]))
+            key = QLabel(f"<span style='color:{accent()}'>● so far</span> &nbsp; "
+                         f"<span style='color:{T('good')}'>● if it goes well</span> &nbsp; "
+                         f"<span style='color:{T('warn')}'>● if it doesn't</span>")
+            key.setTextFormat(Qt.TextFormat.RichText)
+            left.add(key)
+        chart.set_series(series)
         left.add(chart)
-        msg = f"Last offseason change: {p.last_change:+d}" if p.last_change else "No change recorded yet."
-        lbl = QLabel(msg)
-        lbl.setObjectName("muted")
-        left.add(lbl)
         # Training focus (your players only)
         if p.team == self.lg.user_abbr:
             row = QHBoxLayout()
@@ -454,6 +506,13 @@ class PlayerDialog(BaseDialog):
             q.setTextFormat(Qt.TextFormat.RichText)
             q.setWordWrap(True)
             mid.add(q)
+            if r.get("pot") and settings["show_pa_number"]:
+                a, b = ("–".join(str(v) for v in sorted(set(x))) for x in r["pot"])
+                if a != b:
+                    up = sum(r["pot"][1]) - sum(r["pot"][0])
+                    pl = QLabel(f"Scouted potential: {a} → {b}")
+                    pl.setStyleSheet(f"color: {T('good') if up > 0 else T('bad') if up < 0 else T('muted')};")
+                    mid.add(pl)
             for label, v in r["factors"]:
                 word = ("big boost" if v >= 2.5 else "helped" if v >= 0.8 else "slight lift" if v > 0
                         else "big drag" if v <= -2.5 else "held him back" if v <= -0.8 else "slight drag")
@@ -917,7 +976,7 @@ class CompareDialog(BaseDialog):
         scouting = lg.user_team.scouting if lg.user_team else 10
         mine = x.team == lg.user_abbr
         ovr = x.ovr if mine else x.scouted_ovr(scouting)
-        lo, hi = (x.pot, x.pot) if mine else x.scouted_pot_range(scouting)
+        lo, hi = x.scouted_pot_range(scouting)      # nobody knows a ceiling exactly, his own club included
         return ovr, lo, hi
 
     def _fill(self):
@@ -941,10 +1000,13 @@ class CompareDialog(BaseDialog):
         oa, ol, oh = self._view(o)
         line("Overall", pa, oa)
         line("Potential (top of range)", ph, oh)
+        line("Potential (bottom of range)", pl, ol)
         line("Age", p.age, o.age, "low")
         line("Salary", p.salary, o.salary, "low", lambda v: money(v) if v else "—")
         line("Years left", p.contract_years, o.contract_years, "none")
         line("Development", p.development_stage(), o.development_stage())
+        line("Development speed", speed_word(p, lg.user_team) or "—", speed_word(o, lg.user_team) or "—")
+        line("Trend", dev.trend(p, lg.year)[0], dev.trend(o, lg.year)[0])
         sp, so = p.season_stats, o.season_stats
         line("This season", summary_line(sp, p.position) or "—", summary_line(so, o.position) or "—")
         from grades import grade_of
@@ -1041,16 +1103,16 @@ class TeamDialog(BaseDialog):
 
         tabs = QTabWidget()
         # Roster
-        roster = DataTable(["Name", "Pos", "Age", "OVR", "Sch OVR", "POT", "Arch", "Salary", "Yrs", "Status"],
-                           stretch=0)
+        roster = DataTable(["Name", "Pos", "Age", "OVR", "Sch OVR", "POT", "Speed", "Trend", "Arch", "Salary", "Yrs",
+                            "Status"], stretch=0)
         rows, keys = [], []
         for p in sorted(team.roster, key=lambda x: (POSITIONS.index(x.position), -x.ca)):
             seen = (p.scouted_ovr(lg.user_team.scouting if lg.user_team else 10)
                     if team.abbr != lg.user_abbr else p.ovr)
             rows.append([p.name, cell(p.position, POSITIONS.index(p.position)), p.age,
                          ovr_cell(seen), fit_cell(p, team, seen),
-                         ovr_cell(p.pot if team.abbr == lg.user_abbr else
-                                  p.scouted_pot_range(lg.user_team.scouting if lg.user_team else 10)[1]),
+                         pot_cell(p, lg.user_team.scouting if lg.user_team else 10),
+                         speed_cell(p, lg.user_team), trend_cell(p, lg.year),
                          p.archetype or "", cell(money(p.salary), p.salary),
                          p.contract_years, p.injury["name"] if p.injury else ""])
             keys.append(p.id)

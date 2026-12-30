@@ -19,17 +19,33 @@ def min_salary(cap):
     return int(cap * MIN_SHARE)
 
 
+UPSIDE_PAY = 0.25      # share of the growth still expected of a young player that his next deal pays for
+PROVE_IT = 18          # expected growth (CA points) from which a young player prefers a shorter deal
+
+
+def expected_growth(player):
+    """
+    CA points the league still expects a young player to add: the middle of his scouted potential
+    range at an ordinary development speed (what everyone can see, never the hidden ceiling).
+    """
+    if player.years_to_peak() <= 0 or player.age > 28:
+        return 0.0
+    from development import projected_peak
+    lo, hi = player.scouted_pa_range(10)
+    return max(0.0, projected_peak(player, pa=(lo + hi) / 2.0, rate=1.0) - player.ca)
+
+
 def market_value(player, cap):
     """What a player would command on the open market, per season."""
     lo = MIN_SHARE
     hi = POSITION_MAX_SHARE.get(player.position, 0.06)
-    x = max(0.0, min(1.0, (player.ca - 95) / 100.0))
+    # a young player on the rise is paid partly for what he is about to be
+    worth = player.ca + expected_growth(player) * UPSIDE_PAY
+    x = max(0.0, min(1.0, (worth - 95) / 100.0))
     share = lo + (hi - lo) * (x ** 1.35)
     # Age: teams pay less for players about to decline
     if player.age >= 30:
         share *= max(0.45, 1.0 - 0.08 * (player.age - 29))
-    elif player.age <= 25 and player.pa - player.ca > 15:
-        share *= 1.08
     # Fame adds a premium
     share *= 1.0 + player.reputation / 100.0 * 0.15
     return max(min_salary(cap), int(cap * share))
@@ -43,6 +59,8 @@ def asking_salary(player, cap, mood=1.0):
 
 
 def contract_length(player):
+    if player.age <= 25 and expected_growth(player) >= PROVE_IT and player.hidden.get("ambition", 50) >= 50:
+        return random.randint(2, 3)        # he bets on himself: another deal once he has arrived
     if player.age <= 25:
         return random.randint(3, 5)
     if player.age <= 28:

@@ -15,8 +15,9 @@ from ratings import POSITIONS
 from settings import settings
 from ui_screens_club import Screen, POS_GROUP_FILTERS, pos_matches
 from ui_theme import T, accent, ca_color, ovr_color
-from ui_widgets import (Card, DataTable, MeterBar, StatTile, ovr_cell, fit_cell, pot_cell, cell, confirm, filter_chips,
-                        h_label, info, money, pot_text, personality, USER_ROLE)
+from ui_widgets import (Card, DataTable, MeterBar, StatTile, ovr_cell, fit_cell, pot_cell, speed_cell,
+                        trend_cell, cell, confirm, filter_chips, h_label, info, money, pot_text, personality,
+                        USER_ROLE)
 
 
 # ── Draft ─────────────────────────────────────────────────────────────────────
@@ -31,8 +32,8 @@ class DraftScreen(Screen):
         self.outer.addWidget(chips)
         body = QHBoxLayout()
         body.setSpacing(12)
-        self.table = DataTable(["Rank", "Name", "Pos", "Age", "College", "Region", "Proj", "Scouted",
-                                "OVR est", "Your Sch", "POT est", "40yd", "Bench", "Vert", "Archetype",
+        self.table = DataTable(["Rank", "Name", "Pos", "Age", "Proj", "OVR est", "POT est", "Speed", "Your Sch",
+                                "Scouted", "College", "Region", "40yd", "Bench", "Vert", "Archetype",
                                 "Personality"], stretch=1)
         self.table.on_activate = self.main.open_player
         body.addWidget(self.table, 3)
@@ -101,18 +102,19 @@ class DraftScreen(Screen):
             rows.append([cell(p.proj_rank, p.proj_rank),
                          cell(("◉ " if p.id in focus else "") + p.name, bold=p.id in focus,
                               color=accent() if p.id in focus else None),
-                         cell(p.position, POSITIONS.index(p.position)),
-                         p.age, p.college, staff_mod.college_region(p.college),
+                         cell(p.position, POSITIONS.index(p.position)), p.age,
                          cell(f"R{p.proj_round}" if p.proj_round and p.proj_round <= 7 else "UDFA",
                               p.proj_rank),
-                         cell(f"{known:.0f}%", known, color=T("good") if known >= 70 else
-                              T("warn") if known < 30 else None),
                          ovr_cell(ovr_from_ca(est_ca, p.position)),
-                         fit_cell(p, user, ovr_from_ca(est_ca, p.position)),
-                         cell(f"{ovr_from_ca(est_pa - err / 2, p.position)}–"
-                              f"{ovr_from_ca(est_pa + err / 2, p.position)}",
+                         cell(f"{ovr_from_ca(max(est_ca, est_pa - err / 2), p.position)}–"
+                              f"{ovr_from_ca(max(est_ca, est_pa + err / 2), p.position)}",
                               ovr_from_ca(est_pa, p.position),
                               color=ovr_color(ovr_from_ca(est_pa, p.position))),
+                         speed_cell(p, user),
+                         fit_cell(p, user, ovr_from_ca(est_ca, p.position)),
+                         cell(f"{known:.0f}%", known, color=T("good") if known >= 70 else
+                              T("warn") if known < 30 else None),
+                         p.college, staff_mod.college_region(p.college),
                          cell(f"{c.get('forty', 0):.2f}", c.get("forty", 0)), c.get("bench", 0),
                          cell(f"{c.get('vertical', 0):.1f}", c.get("vertical", 0)),
                          p.archetype or "", personality(p)])
@@ -209,8 +211,8 @@ class FreeAgencyScreen(Screen):
         chips, get = filter_chips(POS_GROUP_FILTERS[:-1], self._set_filter, state_key="fa")
         self.filter = get()
         self.outer.addWidget(chips)
-        self.table = DataTable(["Name", "Pos", "Age", "OVR", "Your Sch", "POT", "Asking", "Market", "Interest",
-                                "Personality", "Archetype"], stretch=0)
+        self.table = DataTable(["Name", "Pos", "Age", "OVR", "Your Sch", "POT", "Speed", "Trend", "Asking",
+                                "Market", "Interest", "Personality", "Archetype"], stretch=0)
         self.table.on_activate = self.main.open_player
         self.outer.addWidget(self.table, 1)
         row = QHBoxLayout()
@@ -250,7 +252,7 @@ class FreeAgencyScreen(Screen):
             rows.append([p.name, cell(p.position, POSITIONS.index(p.position)), p.age,
                          ovr_cell(p.ovr, settings["show_ca_number"]),
                          fit_cell(p, team, show=settings["show_ca_number"]),
-                         pot_cell(p, scouting),
+                         pot_cell(p, scouting), speed_cell(p, team), trend_cell(p, lg.year),
                          cell(money(ask), ask),
                          cell(money(market_value(p, cap)), market_value(p, cap)),
                          cell(interest, appeal, color=T("good") if interest == "Keen" else

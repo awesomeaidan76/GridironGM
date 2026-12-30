@@ -123,7 +123,8 @@ def release(lg, team, p, quiet=False):
 
 def player_value(p):
     """Rough keep/cut value: ability now plus upside for young players."""
-    upside = max(0, p.pa - p.ca) * max(0, 26 - p.age) * 0.08
+    from development import projected_peak
+    upside = max(0.0, projected_peak(p) - p.ca) * min(5.0, p.years_to_peak()) * 0.09
     return p.ca + upside - max(0, p.age - 30) * 2
 
 
