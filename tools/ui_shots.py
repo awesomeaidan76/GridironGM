@@ -173,6 +173,10 @@ def main():
         win.goto("teams")
         win.open_team(next(a for a in lg.teams if a != lg.user_abbr))
         shoot(win, "team")
+        page = win.screens["team"]
+        if any(tab == "_room_tab" for tab, _t in page.TABS):
+            page.open_tab("_room_tab")
+            shoot(win, "team_room")
     if wanted("search"):
         win.goto("roster")
         win.search.setText("cha")

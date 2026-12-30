@@ -82,7 +82,7 @@ class Screen(QWidget):
 NEWS_COLORS = {"Injury": "bad", "Championship": "gold", "Awards": "gold", "Hall of Fame": "gold",
                "Trade": "info", "Signing": "info", "Release": "warn", "Coaching": "warn",
                "Draft": "info", "Performance": "good", "Development": "good", "Shortlist": "info",
-               "Front Office": "warn"}
+               "Front Office": "warn", "Locker Room": "warn"}
 
 
 def story_row(main, item, club=True):

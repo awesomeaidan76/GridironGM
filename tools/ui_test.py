@@ -584,6 +584,16 @@ def main():
     assert any(k.startswith("st:") for k in tac.user.play_prefs)
     tac.pb_kind.setCurrentIndex(0)
     step("tactics")
+    win.goto("locker")
+    room = win.screens["locker"].view
+    caps = list(lg.user_team.captains or [])
+    room.table.selectRow(room.table.rowCount() - 1)
+    room._selected()
+    room._toggle_captain()
+    assert lg.user_team.user_captains and lg.user_team.captains != caps
+    room._coach_choose()
+    assert not lg.user_team.user_captains and len(lg.user_team.captains) >= 4
+    step("locker room captains")
     staff = win.screens["staff"]
     win.goto("staff")
     staff.pool.selectRow(0)

@@ -92,6 +92,16 @@ class Team:
     inactive_week = None     # the game the current inactive list is for
     inactive_last = None     # the last game's inactive ids (news only when the list changes)
     eqb_last = None
+    chemistry = None         # the locker room's chemistry, 0-100 (locker_room.py)
+    captains = None          # [player ids] wearing the captain's patch
+    user_captains = False    # the user named his own captains
+    room_log = None          # [(season, week, kind, text, effect, player id)] recent locker room events
+    room_shock = 0.0         # chemistry points from recent events, fading week by week
+    room_form = 0.0          # game-day form from the room (read by the engine)
+    room_quit = False        # out of the race and no longer playing for the coach
+    room_starters = None     # last game's starters (who lost a job)
+    room_meeting = None      # season of the last players-only meeting
+    rapport_seeded = False   # partnerships started from years together (locker_room.seed_rapport)
 
     def __init__(self, abbr, city, name, conference, division, colors):
         self.abbr = abbr
@@ -553,4 +563,5 @@ class Team:
         """0-100, drives penalty rates."""
         top = sorted(self.roster, key=lambda p: -p.ca)[:30]
         temper = sum(p.hidden.get("temperament", 50) for p in top) / max(1, len(top))
-        return temper * 0.6 + self.coach.r("discipline") * 2.0
+        chem = self.chemistry if self.chemistry is not None else 55.0
+        return temper * 0.6 + self.coach.r("discipline") * 2.0 + (chem - 55.0) * 0.12   # locker_room.DISCIPLINE_W

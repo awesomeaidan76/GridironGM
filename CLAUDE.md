@@ -27,6 +27,9 @@ stay UI-free (see `docs/ARCHITECTURE.md`).
 - Reputation and fame (weekly buzz, season ranks, famous rookies, fan favourites, what a name buys on a CPU depth
   chart): `python -m pytest tests/test_reputation.py` (~25 s); how fame is spread over seasons:
   `python tools/rep_probe.py [seasons] [seed]` (~25 s a season).
+- Locker rooms (chemistry spread and parts, events a season, captains, what form is worth with `--experiment`,
+  partnership levels): `python tools/room_probe.py [seasons] [seed] [--experiment]` (~25 s a season); tests
+  `python -m pytest tests/test_locker_room.py`.
 - Search ranking (players, clubs, screens, glossary): `python -m pytest tests/test_search.py`.
 - Glossary coverage (every table header, setting and slider reading explained): `python -m pytest tests/test_glossary.py`.
 - Sim calibration vs NFL averages: `python tools/calibrate.py [games] [seed]`.

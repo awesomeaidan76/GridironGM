@@ -27,6 +27,7 @@ from ui_depth import DepthChartScreen
 from ui_screens_club import (CapPlannerScreen, FinancesScreen, InboxScreen,
                              RosterScreen, StaffScreen)
 from ui_tactics import GamePlanScreen, TacticsScreen
+from ui_locker import LockerRoomScreen
 from ui_screens_league import (GameCenterScreen, HistoryScreen, NewsScreen, PlayersScreen,
                                PlayoffsScreen, ScheduleScreen, StandingsScreen, StatsScreen,
                                TeamsScreen, GlossaryScreen)
@@ -37,7 +38,8 @@ from ui_widgets import DataTable, confirm, info
 
 SCREENS = {
     "home": HomeScreen, "inbox": InboxScreen, "roster": RosterScreen, "depth": DepthChartScreen,
-    "tactics": TacticsScreen, "gameplan": GamePlanScreen, "staff": StaffScreen, "finances": FinancesScreen,
+    "tactics": TacticsScreen, "gameplan": GamePlanScreen, "staff": StaffScreen, "locker": LockerRoomScreen,
+    "finances": FinancesScreen,
     "capplan": CapPlannerScreen,
     "schedule": ScheduleScreen, "game": GameCenterScreen, "standings": StandingsScreen,
     "stats": StatsScreen, "players": PlayersScreen, "teams": TeamsScreen,

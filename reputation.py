@@ -283,6 +283,8 @@ def weekly_incidents(lg):
             p.reputation = int(max(1, p.reputation - lost))
             p.morale = int(max(1, p.morale - 4))
             p.incidents = list(getattr(p, "incidents", None) or []) + [lg.year]
+            import locker_room
+            locker_room.on_incident(lg, team, p)
             if p.reputation >= 25 or team.abbr == lg.user_abbr:
                 lg.add_news("Off the Field", f"{p.name} ({p.position}, {team.abbr}) is in the headlines for the "
                                              f"wrong reasons after an incident away from the field.", team.abbr)

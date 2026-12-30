@@ -348,6 +348,10 @@ class Player:
     club_before = None      # (club, seasons there before the league's records began): new leagues only
     college_honour = None   # "College Player of the Year" / "All-American" (reputation.prospect_hype)
     incidents = None        # [season] off-field incidents (reputation.weekly_incidents)
+    rapport = None          # {teammate id: games played together} QB-receivers and linemen (locker_room.py)
+    mood_carry = 0.0        # fraction of a morale point the room has built up (locker_room._morale_drift)
+    wants_out = None        # season he went public asking for a change of scenery
+    room_flag = None        # season he last made a fuss about losing his job
 
     def __init__(self, name, position, age):
         self.id = next_player_id()

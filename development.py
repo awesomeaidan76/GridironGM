@@ -16,6 +16,8 @@ less depending on where he is in his career:
   Reputation              Famous players with a poor work ethic can get
                           complacent.
   Morale                  Unhappy players develop slower.
+  Team culture            A winning club and a good locker room (locker_room.py)
+                          help young players grow a little faster.
   Chance                  Late bloomers, breakouts and busts happen, and any
                           established player can make a leap or drop off
                           (veteran_swing).
@@ -272,6 +274,10 @@ def yearly_change(player, team, gp=None, gs=None, last_season=None, detail=False
             m["culture"] = 1.03
         elif pct <= 0.30:
             m["culture"] = 0.97
+    import locker_room
+    room = locker_room.development(player, team)
+    if abs(room - 1.0) >= 0.002:
+        m["culture"] = m.get("culture", 1.0) * room       # a winning club and a good room
 
     mult = 1.0
     for v in m.values():

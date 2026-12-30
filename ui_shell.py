@@ -20,7 +20,8 @@ from ui_widgets import ALIGN_RIGHT, TeamBadge, clear_layout, h_label, money
 NAV = [
     ("home", "Home", "home", [("home", "Overview"), ("inbox", "Inbox"), ("news", "News")]),
     ("team", "Team", "users", [("roster", "Roster"), ("depth", "Depth Chart"), ("tactics", "Tactics"),
-                               ("gameplan", "Game Plan"), ("staff", "Staff")]),
+                               ("gameplan", "Game Plan"), ("locker", "Locker Room"),
+                               ("staff", "Staff")]),
     ("recruit", "Recruitment", "swap", [("players", "Players"), ("fa", "Free Agency"), ("trades", "Trades"),
                                         ("block", "Trading Block"), ("draft", "Draft")]),
     ("finance", "Finance", "cash", [("finances", "Finances"), ("capplan", "Cap Planner")]),

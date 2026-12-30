@@ -165,6 +165,11 @@ def package_values(lg, team, incoming, outgoing):
 
 
 def execute(lg, team_a, team_b, a_gives, b_gives, why=None):
+    import locker_room
+    for t, gives in ((team_a, a_gives), (team_b, b_gives)):
+        for a in gives:
+            if not is_pick(a):
+                locker_room.on_departure(lg, t, a, "trading")
     for a in a_gives:
         if is_pick(a):
             rr.transfer_pick(lg, a[1], a[2], a[3], team_b.abbr)

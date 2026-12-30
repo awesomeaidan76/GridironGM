@@ -20,6 +20,7 @@ from injuries import roll_injury
 import weather as wx
 import committee
 import staff as staff_mod
+import locker_room
 import playbook as pb
 import defense as dfn_lib
 import specialteams as st_lib
@@ -544,6 +545,12 @@ class GameSim:
             unit[k] = rho_u * prev_unit.get(k, 0.0) + keep_u * random.gauss(0, 1.55 * self.rand_scale)
         team.unit_form = unit
         sign = 1.0 if side.is_home else -1.0
+        # The locker room (locker_room.py): the whole club's form, and the line's years together
+        room = getattr(team, "room_form", 0.0) or 0.0
+        chem = getattr(team, "chemistry", None)
+        chem = 55.0 if chem is None else chem
+        line = set(pl.id for pl in side.ol)
+        line_f = locker_room.ol_form(side.ol)
         for p in team.roster:
             cons = p.hidden.get("consistency", 50)
             sd = (1.2 + (100 - cons) / 100.0 * 5.5) * self.rand_scale
@@ -551,14 +558,16 @@ class GameSim:
             p.form_carry = personal
             p.form_z = personal / sd if sd > 0 else 0.0
             u = unit["off"] if p.position in OFF_POS else unit["def"] if p.position in DEF_POS else 0.0
-            f = personal + u + hfa + morale + motivation + lead
+            f = personal + u + hfa + morale + motivation + lead + room
+            if p.id in line:
+                f += line_f
             if self.playoff:
                 f += (p.hidden.get("big_game", 50) - 50) / 50.0 * 2.5
             if p.injury is not None and p.injury.get("play"):
                 f -= sub.HURT_FORM                 # playing through an injury
             self.form[p.id] = f
             temper = p.hidden.get("temperament", 50)
-            steady = (getattr(side, "leadership", 70) - 70) / 100.0
+            steady = (getattr(side, "leadership", 70) - 70) / 100.0 + (chem - 55.0) / 300.0
             self.mom_sens[p.id] = sign * (1.35 - temper / 100.0 * 0.8) * (1.0 - steady * 0.6)
         self.res.starters.update(pl.id for pl in self._starter_list(side))
 
@@ -2828,7 +2837,7 @@ class GameSim:
                 catch += (e(rec, "jumping") - e(dfnd, "jumping")) * 0.06
         catch += self.wx["catch"]
         p_comp = base + 0.078 + (acc - 77) / 100.0 * 0.30 + openness / 100.0 * 0.46 \
-            + (catch - 75) / 100.0 * 0.13
+            + (catch - 75) / 100.0 * 0.13 + locker_room.comp_edge(qb, rec)
         if dfnd is not None and openness < 4:
             p_comp -= (e(dfnd, "pass_breakup") - 60) / 100.0 * 0.05
         if pressured:

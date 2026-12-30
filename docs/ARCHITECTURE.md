@@ -13,7 +13,7 @@ there, so porting is a matter of translating it, not inventing it.
 │   ui_main.py, ui_shell.py, ui_home.py, ui_screens_*.py,      │
 │   ui_profile.py, ui_dialogs.py, ui_live.py, ui_menu.py,      │
 │   ui_depth.py, ui_tactics.py, ui_card.py, ui_art.py,         │
-│   ui_customize.py, ui_widgets.py,                            │
+│   ui_customize.py, ui_locker.py, ui_widgets.py,              │
 │   ui_theme.py, ui_stats.py                                   │
 ├──────────────────────────────────────────────────────────────┤
 │ Game flow (no UI code at all)                                │
@@ -26,7 +26,8 @@ there, so porting is a matter of translating it, not inventing it.
 │   free_agency.py, trades.py, market.py, draft.py,            │
 │   roster_rules.py, staff.py, development.py, awards.py,      │
 │   records.py, eras.py, committee.py, schedule.py,            │
-│   contracts.py, negotiation.py, capplan.py, glossary.py      │
+│   contracts.py, negotiation.py, capplan.py, glossary.py,     │
+│   reputation.py, benching.py, locker_room.py                 │
 ├──────────────────────────────────────────────────────────────┤
 │ Match engine                                                 │
 │   engine.py (+ playbook.py, defense.py, specialteams.py,     │
@@ -442,6 +443,57 @@ to +15% pay), free agency, trades, the talent pipeline (`eras.measure_prestige`)
   of it with 35% of the generator's value.
 - Check with `tools/rep_probe.py [seasons] [seed]` (players at each band, by position group, rookies, age, rating,
   winning and losing clubs, the top names) and `tests/test_reputation.py`.
+
+## 2g. Locker rooms and partnerships: `locker_room.py`
+
+Every club has a room. State on `Team`: `chemistry` (0-100), `captains` (ids), `user_captains`, `room_log` (last 30
+events: season, week, kind, text, effect, player id), `room_shock` (chemistry points from recent events, × `SHOCK_FADE`
+0.75 a week), `room_form` (read by the engine), `room_quit`, `room_starters` (last game's), `room_meeting` (season),
+`rapport_seeded`. On `Player`: `rapport` {teammate id: games together}, `mood_carry`, `wants_out` (season), `room_flag`.
+`ensure(lg)` fills all of it for old saves and new leagues. Own random numbers (seeded by season and week).
+
+- **Voice** (`voice`): 0.3 + 0.9 × leadership/100 + 0.05 a season in the league (up to 10) + 0.9 × fame/100, + 0.5 for a
+  starter, + 0.6 for a captain, × 0.3 on the practice squad. Shown as Loud (2.4+), Heard (1.6+), Quiet.
+- **Friction** (`friction`): 0 at temperament 42+, else (42 − temperament)/42 × mood (1.25 under 35 morale, 1.0 under
+  55, 0.7 above) × ego (0.6 + 0.6 × ambition/100 + 0.5 × fame/100).
+- **Target** (`factors`, `target`): 55 + mood ((voice-weighted morale − 66) × 0.45) + leadership ((three loudest
+  voices' leadership − 63.5) × 0.55) + continuity ((share of starters with 2+ seasons at the club − the league's
+  share this week) × 30) + results ((last four games' win share − 0.5) × 7 + (season win% − 0.5) × 5; last season's
+  × 0.8 in the summer) + coach ((motivation − 11) × 0.45) − friction ((Σ friction × voice × cushion − 2.6) × 4.5, cushion
+  1 − 0.035 × (discipline − 10) − 0.012 × (leadership − 70)⁺, 0.45-1.3) + `room_shock`; 5-97.
+- **Weekly** (`weekly`, from `season._post_week` after reputation): partnerships from the game, lost jobs, shocks
+  fade, chemistry += 30% of the gap to the target, morale drift (0.02 × (chemistry − 55) for everyone, +0.6 for a group
+  with a happy leader of 80+ leadership, −0.8 for a group with a loud unhappy troublemaker), events. Summer
+  (`season_start`, after the depth charts): captains named again (the user's own kept), shocks cleared, chemistry =
+  45% of last season's + 55% of the new target.
+- **Events.** Lost job (a healthy starter who did not start): −(3 + fame/25 + ambition/50 − temperament/50) morale; a
+  troublemaker (friction 0.3+, fame 40+) makes a fuss once a season: −(1.5 + fame/30) × cushion. Speaks out (morale under
+  30, fame 45+, temperament under 50; 25% a week, once a season): `wants_out`, −(2 + fame/20) × cushion. Players-only
+  meeting (3+ defeats in a row, chemistry under 60, a captain with 75+ leadership; 35%, once a season): +3 morale for
+  all, +3.5 + 0.15 × (leadership − 75). Incident (`on_incident`, from `reputation.weekly_incidents`): −(1.5 + 0.05 ×
+  fame) × cushion. Departure (`on_departure`, from `trades.execute` and `free_agency.release`, before he leaves): a
+  captain, or a 72+ leadership veteran of 4+ seasons in season: −(1.5 + (leadership − 60)⁺/12 + 1.5 if captain), × 0.35
+  in the summer (captains only); his position group −3 morale (−1 in summer); a new captain is named.
+  `cushion` = 1 − 0.03 × (discipline − 10) − 0.01 × (best captain's leadership − 70)⁺, 0.5-1.2.
+- **Captains** (`name_captains`): 2 offense, 2 defense, 1 special teams (kickers, and backups at LB, S, CB, TE, RB, FB,
+  WR), by leadership + 2 × seasons (up to 10) + 0.2 × fame + 15 for a starter − 30 × friction. At most 6.
+- **Effects.** Game-day form `room_form` = (chemistry − 55)/45 × 0.55 attribute points for every player, − (38 −
+  chemistry)/38 × 0.9 more for a club out of the race (`front_office.eliminated`) under 38 (`room_quit`, set in
+  `front_office.game_week_prep`). ±0.55 form is worth about ±1.7 points a game (`tools/room_probe.py --experiment`;
+  `form_points` uses 3.1 points per form point). Momentum sensitivity: steadiness + (chemistry − 55)/300.
+  `Team.discipline` + 0.12 × (chemistry − 55). Development (`development` → the "culture" factor): × (1 + (chemistry −
+  55)/45 × 0.025), half for players over 25. Free agents: `team_appeal` + (chemistry − 55)/700. CPU valuations
+  (`trade_mult` in `front_office.player_mult`): other clubs × (1 − 0.10 × friction, at most 1) and × 1.03 for a leader
+  (80+, 27+); his own club × 0.85 once he has asked out, × 0.92 for a disruptive player in a room under 38.
+- **Partnerships.** After each game a quarterback with 8+ attempts adds a game with every teammate he targeted, and
+  linemen with 25+ snaps with each other (up to 60). `familiarity` = games/34 (two seasons), at most 1. Passes:
+  completion + 0.032 × (familiarity − 0.55). The starting line's form + 1.4 × (average pair familiarity − 0.55). Both
+  centres are the league's usual levels, so league rates do not move. New leagues and old saves start pairs at 14
+  games a season of shared tenure plus this season's games (`seed_rapport`); pairs with players who have left are
+  dropped each summer.
+- UI: `ui_locker.py` (Team > Locker Room, where the user names captains; a tab on every club page), "In the room" on
+  the player profile, news under "Locker Room". Check with `tools/room_probe.py [seasons] [seed] [--experiment]` and
+  `tests/test_locker_room.py`. Coach dynamics should build on `factors` (the head coach line) and `cushion`.
 
 ## 3. A game: `engine.GameSim`
 
