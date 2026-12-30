@@ -298,14 +298,21 @@ class DataTable(QTableWidget):
         bar = self.verticalScrollBar()
         bar.setValue(min(scroll, bar.maximum()))
 
+    # What a header means in this table when it differs from the glossary's general meaning:
+    # {label: text}, or {column index: text} where two columns share a label ("" = no hover text)
+    header_tips = {}
+
     def _header_tips(self):
         """Glossary text on hover for every column header the glossary explains."""
         from glossary import column_tip
         for c in range(self.columnCount()):
             it = self.horizontalHeaderItem(c)
             if it is not None:
-                tip = column_tip(it.text())
-                if tip and it.toolTip() != tip:
+                text = it.text()
+                tip = self.header_tips.get(c, self.header_tips.get(text))
+                if tip is None:
+                    tip = column_tip(text)
+                if it.toolTip() != tip:
                     it.setToolTip(tip)
 
     def key_at(self, row):

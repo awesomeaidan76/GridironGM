@@ -1313,6 +1313,9 @@ class TacticsScreen(Screen):
         self.pb_kind.currentIndexChanged.connect(lambda _i: self._refresh_playbook())
         self.pb_card.add(self.pb_kind)
         self.pb_table = DataTable(["Play", "Type", "Coach likes", "Your call"], stretch=0)
+        self.pb_table.header_tips = {"Play": "The play or concept. Select it for a description.",
+                                     "Type": "What kind of call it is: run, pass, screen, blitz, coverage, "
+                                             "kickoff and so on."}
         self.pb_card.add(self.pb_table)
         self.pb_desc = QLabel("")
         self.pb_desc.setObjectName("muted")
@@ -1954,6 +1957,7 @@ class CapPlannerScreen(Screen):
         pl = capplan.plan(lg, team, PLAN_YEARS, self.what_if)
         seasons = [str(y) for y in pl["seasons"]]
         self.summary.columns = [""] + seasons
+        self.summary.header_tips = {y: f"The {y} season, projected from contracts signed today." for y in seasons}
         self.summary.setHorizontalHeaderLabels(self.summary.columns)
         muted = T("muted")
         rows = [
@@ -1971,6 +1975,7 @@ class CapPlannerScreen(Screen):
         self.summary.fit_height()
 
         cols = ["Name", "Pos", "Age", "OVR"] + seasons + ["Cut now"]
+        self.table.header_tips = {y: f"His cap hit in {y}. Amber marks the final year of his deal." for y in seasons}
         self.table.columns = cols
         self.table.setHorizontalHeaderLabels(cols)
         prows, keys = [], []
