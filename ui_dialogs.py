@@ -1107,7 +1107,7 @@ class SettingsDialog(BaseDialog):
                     continue
                 ctrl = self._control(key, kind, extra)
                 tip = SETTING_DESC.get(key, "")
-                reading = setting_reading(key, self.readings, self.readings_when)
+                reading = setting_reading(key, self.readings, self.readings_when, detail=True)
                 if reading:
                     tip = f"{tip}\n{reading}" if tip else reading
                 lab = QLabel(label + ":")
@@ -1185,7 +1185,7 @@ class SettingsDialog(BaseDialog):
                          and self.readings_when else reading)
             avg.setObjectName("muted")
             avg.setFixedWidth(340)
-            avg.setToolTip(reading)
+            avg.setToolTip(setting_reading(key, self.readings, self.readings_when, detail=True))
             lay.addWidget(avg)
         self.controls[key] = ("slider", slider, lo, step, kind)
         return box

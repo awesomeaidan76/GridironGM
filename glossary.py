@@ -967,18 +967,50 @@ def league_readings(lg):
     return {}, ""
 
 
-def setting_reading(key, avgs, when):
-    """One line showing how a slider's effect looks in this league, or ''."""
+# Readings whose NFL figure comes from the historical reference table (nfl_history.LEAGUE, NFL 1999-2025:
+# mean, lowest season, highest season). The others keep the figure in SETTING_READINGS: they need
+# team-level data the table does not have, and extra points changed distance in 2015.
+NFL_HISTORY_KEYS = {"turnover_rate": "turnovers", "sack_rate": "sack_rate", "fg_accuracy": "fg_pct",
+                    "completion_rate": "comp_pct", "run_efficiency": "ypc", "big_play_rate": "ypa"}
+# The 1999-2025 means, for when nfl_history.py is not there
+NFL_HISTORY_FALLBACK = {"turnovers": 1.55, "sack_rate": 6.47, "fg_pct": 82.65, "comp_pct": 61.68,
+                        "ypc": 4.21, "ypa": 7.01}
+
+
+def nfl_reference(key):
+    """(the NFL figure shown for a setting's reading, the span of seasons or '') or (None, '')."""
+    spec = SETTING_READINGS.get(key)
+    if not spec:
+        return None, ""
+    hist = NFL_HISTORY_KEYS.get(key)
+    if hist is None:
+        return spec[3], ""
+    fmt = spec[2]
+    try:
+        import nfl_history
+        mean, lo, hi = nfl_history.LEAGUE[hist]
+        first, last = nfl_history.SPAN
+        return f"about {fmt.format(mean)}", f"NFL seasons {first}-{last} ranged {fmt.format(lo)}-{fmt.format(hi)}"
+    except (ImportError, KeyError, AttributeError, TypeError, ValueError):
+        return f"about {fmt.format(NFL_HISTORY_FALLBACK[hist])}", "average of NFL seasons 1999-2025"
+
+
+def setting_reading(key, avgs, when, detail=False):
+    """One line showing how a slider's effect looks in this league next to the NFL figure, or ''.
+    detail adds the span of NFL seasons behind the figure (for hover text)."""
     spec = SETTING_READINGS.get(key)
     if not spec:
         return ""
-    stat, label, fmt, nfl = spec
+    stat, label, fmt, _nfl = spec
+    nfl, span = nfl_reference(key)
     sep = "" if label.startswith("%") else " "
+    pct = "%" if sep == "" else ""
+    extra = f"; {span}{pct}" if detail and span and "ranged" in span else (f"; {span}" if detail and span else "")
     if stat not in avgs:
         # Nothing played yet: the NFL figure alone
-        return f"NFL: {nfl}{sep}{label}" if nfl else ""
+        return f"NFL: {nfl}{sep}{label}{extra}" if nfl else ""
     out = f"{when.capitalize()}: {fmt.format(avgs[stat])}{sep}{label}"
-    return out + (f" (NFL {nfl}{'%' if sep == '' else ''})" if nfl else "")
+    return out + (f" (NFL {nfl}{pct}{extra})" if nfl else "")
 
 
 # ── Glossary screen listings ──────────────────────────────────────────────────
@@ -1012,7 +1044,7 @@ def setting_entries(lg=None):
     out = []
     for key, (default, group, label, kind, extra) in SPEC.items():
         text = SETTING_DESC.get(key, "")
-        reading = setting_reading(key, avgs, when)
+        reading = setting_reading(key, avgs, when, detail=True)
         if reading:
             text += " " + reading + "."
         out.append((f"{group} · {label}", text))

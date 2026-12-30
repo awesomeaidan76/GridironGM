@@ -59,6 +59,18 @@ def test_match_engine_readings_cover_measurable_sliders():
     assert gl.setting_reading("sack_rate", {}, "").startswith("NFL: about")
 
 
+def test_nfl_figures_come_from_the_history_table():
+    for key, hist in gl.NFL_HISTORY_KEYS.items():
+        nfl, span = gl.nfl_reference(key)
+        assert nfl.startswith("about ") and "1999-2025" in span, key
+    try:
+        import nfl_history
+    except ImportError:
+        return
+    mean = nfl_history.LEAGUE["sack_rate"][0]
+    assert gl.nfl_reference("sack_rate")[0] == f"about {mean:.1f}"
+
+
 def test_every_stat_column_has_hover_text():
     import ui_stats
     for group in list(ui_stats.GROUPS) + list(ui_stats.ADV_GROUPS):
