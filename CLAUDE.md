@@ -17,7 +17,7 @@ stay UI-free (see `docs/ARCHITECTURE.md`).
   spread; `--report file.jsonl` re-prints it). Run two seeds in parallel.
 - Expected-points table refit (after big engine changes): `python tools/fit_ep.py`.
 - Front-office AI checks (lopsided trade offers, fair swaps, a season of re-signings and payrolls):
-  `python tools/fo_probe.py [seed] [--iq 0.5] [--season]`.
+  `python tools/fo_probe.py [seed] [--season]`.
 - Development and potential over a few seasons (talent counts, POT-OVR by age, yearly change, how often
   young players reach their ceiling): `python tools/dev_probe.py [seasons] [seed]` (~25 s a season).
 - Substitutions over one season (snap shares by depth place and coach rotation style, backup QB snaps,

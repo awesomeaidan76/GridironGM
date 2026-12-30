@@ -77,8 +77,6 @@ SPEC = {
     "ai_personality_strength": (1.0, "AI", "How different CPU front offices are (0 = all alike)", "float",
                                 (0.0, 2.0, 0.1)),
     "holdout_rate":        (1.0, "AI", "Contract holdout frequency", "float", (0.0, 3.0, 0.1)),
-    "cpu_intelligence":    (1.0, "AI", "Difficulty: CPU coaching and front-office intelligence (0.5 Rookie, 1 Pro, 1.5 All-Pro, "
-                                       "2 Hall of Fame)", "float", (0.0, 2.0, 0.1)),
 
     # ── Game ─────────────────────────────────────────────────────────────────
     "watch_games":         (True, "Game", "Watch your games live (Continue)", "bool", None),
@@ -102,6 +100,10 @@ GROUPS = ["Display", "Match Engine", "League", "Development", "AI", "Game"]
 LEAGUE_GROUPS = ("Match Engine", "League", "Development", "AI")
 LEAGUE_KEYS = frozenset(k for k, v in SPEC.items() if v[1] in LEAGUE_GROUPS)
 
+# Settings that no longer exist. Old saves and settings files may still hold them; they are dropped
+# on load. cpu_intelligence was the difficulty dial: every league now plays one fixed experience.
+RETIRED_KEYS = ("cpu_intelligence",)
+
 
 class Settings:
     def __init__(self):
@@ -114,6 +116,8 @@ class Settings:
         own = getattr(lg, "custom_settings", None)
         if not isinstance(own, dict):
             own = {}
+        for k in RETIRED_KEYS:
+            own.pop(k, None)
         for k in LEAGUE_KEYS:
             if k not in own:
                 own[k] = self._data.get(k, DEFAULTS[k])

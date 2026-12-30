@@ -409,13 +409,12 @@ class GameSim:
 
     @staticmethod
     def _iq_for(abbr, user_abbr, iq):
+        """Every staff plays at the fixed level; iq exists only for research tools (tools/duel.py)."""
         if abbr == user_abbr:
             return gameday.DEFAULT_IQ
         if isinstance(iq, dict):
             iq = iq.get(abbr)
-        if iq is None:
-            iq = settings.get("cpu_intelligence", gameday.DEFAULT_IQ)
-        return iq
+        return gameday.DEFAULT_IQ if iq is None else iq
 
     def _sharp(self, side, rating):
         return gameday.sharpen(rating, side.fx)
@@ -1664,7 +1663,7 @@ class GameSim:
         return _clip((88.0 - en) / 100.0, 0.0, 0.08) * self.poss.ogp["g"] * 2.0
 
     def _gm(self, side):
-        """Game management as this staff decides with it (the CPU difficulty dial sharpens it)."""
+        """Game management as this staff decides with it."""
         return self._sharp(side, side.team.coach.r("game_management"))
 
     def _pass_probability(self):

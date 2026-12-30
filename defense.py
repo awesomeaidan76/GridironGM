@@ -379,7 +379,7 @@ def scout(def_team, off_team, off_plan, calling=10.0, rng=random, read_mult=1.0)
     The defensive coordinator's plan for this opponent. Better coordinators
     read the opponent more accurately; poor ones sometimes over- or under-react.
     off_plan is what the staff believes the offence wants to do (from film, see
-    gameday.read_offense). read_mult scales the reading error (the CPU difficulty dial).
+    gameday.read_offense). read_mult scales the reading error (staff sharpness; neutral in the game).
     Returns adjustments plus plain-English notes for the scouting report.
     """
     err = max(0.0, (20.0 - calling) / 20.0) * 0.6 * read_mult    # 0 (perfect read) .. 0.57

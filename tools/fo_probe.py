@@ -10,7 +10,7 @@ For every CPU club it tries:
   * fair swap       - one of the user's players worth ~1.3x (neutral value) a similar-level player of theirs
 and prints how many clubs said yes. A smart league should refuse the first two and accept most of the third.
 
-  python tools/fo_probe.py [seed] [--iq 0.5] --season
+  python tools/fo_probe.py [seed] --season
 
 also plays one season and offseason and reports the CPU front offices' year: trades, young stars
 lost in re-signing, early extensions, and payroll as a share of the cap when camp opens.
@@ -108,9 +108,6 @@ def season(seed=7, user="DAL"):
 
 if __name__ == "__main__":
     seed = int(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1].isdigit() else 7
-    if "--iq" in sys.argv:                 # --iq 0.5 tries the probe at another difficulty
-        from settings import settings
-        settings._data["cpu_intelligence"] = float(sys.argv[sys.argv.index("--iq") + 1])
     run(seed)
     if "--season" in sys.argv:
         season(seed)

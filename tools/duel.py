@@ -1,6 +1,8 @@
-"""Difficulty check: the same clubs, with one staff sharper than the other.
+"""Research check: the same clubs, with one staff sharper than the other.
 
-Each pairing is played twice with the sides' CPU intelligence swapped, so the
+The game itself always plays every staff at the fixed level (1.0); this tool bends it
+only to measure what better decision-making is worth. Each pairing is played twice
+with the sides' sharpness swapped, so the
 rosters, home field and luck even out and only the staffs' decisions differ.
 
     python tools/duel.py [games] [seed] [high_iq] [low_iq]
@@ -35,7 +37,7 @@ def run(games=300, seed=1, hi=2.0, lo=1.0):
         for ab in (h.abbr, a.abbr):
             film[ab] = (film[ab] + [r])[-6:]
     n = 2 * games
-    print(f"seed {seed}: {gameday.level_name(hi)} ({hi}) vs {gameday.level_name(lo)} ({lo}), {n} games "
+    print(f"seed {seed}: sharpness {hi} vs {lo}, {n} games "
           f"in {time.time() - t0:.0f}s")
     print(f"  sharper staff wins {(wins + ties / 2) / n:.3f}, average margin {margin / n:+.2f} points")
     return (wins + ties / 2) / n, margin / n
