@@ -45,7 +45,8 @@ stay UI-free (see `docs/ARCHITECTURE.md`).
 - Eras emerge naturally from what happens in each league (talent pipelines, coaching
   trends, rule changes by the competition committee). Never add era presets/options.
 - Ratings: OVR/POT 1-99, position-relative; 74 = average starter, 82+ Pro Bowl, 90+ elite
-  (roughly 40-60 players league-wide). Fringe players sit in the 40s, not lower. No star ratings.
+  (roughly 40-60 players league-wide). Depth players read in the 60s and fringe players in the 50s; under 50 is rare.
+  CPU decisions use `Player.grade` (the scale before the low end is raised for show), never `Player.ovr`. No star ratings.
 - Potential is a range for young players (wider the younger), and it moves season to season.
   Growth/decline ages vary by player around position averages (QB/K late, RB early).
 - Development breakdowns are shown but are the staff's (imperfect) opinion.

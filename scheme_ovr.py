@@ -18,7 +18,7 @@ Plain tables and small functions, for the port.
 """
 from development import SCHEME_FIT, OFF_POS
 from position_fit import _cached
-from ratings import _role_weights, OVR_ANCHORS, OVR_SPREAD
+from ratings import _role_weights, grade_from_shown, shown_from_grade, OVR_ANCHORS, OVR_SPREAD
 
 CA_PER_POINT = 2.6      # CA per point of weighted attribute average (ratings.ca_from_average)
 
@@ -161,7 +161,8 @@ def scheme_ovr(player, team, base=None):
     Without a team (a free agent) it is his plain OVR.
     """
     b = player.ovr if base is None else base
-    return int(round(max(1.0, min(99.0, b + delta(player, team)))))
+    v = shown_from_grade(grade_from_shown(b) + delta(player, team))     # the edge is in grade points
+    return int(round(max(1.0, min(99.0, v))))
 
 
 def wanted_roles(scheme, position):

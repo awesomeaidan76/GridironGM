@@ -80,7 +80,7 @@ def _balance_with_picks(lg, payer, want_value, have_value, exclude=()):
 
 
 def _sellable(team, min_ovr=0):
-    return [p for p in team.roster if rr.is_active(p) and not p.is_injured and p.ovr >= min_ovr]
+    return [p for p in team.roster if rr.is_active(p) and not p.is_injured and p.grade >= min_ovr]
 
 
 # ── Deal types ────────────────────────────────────────────────────────────────
@@ -145,10 +145,10 @@ def _contender_buys(lg, teams):
     cands = [p for p in _sellable(seller, 72) if p.age >= 26 and p.position not in ("K", "P", "FB")]
     if not cands:
         return None
-    cands.sort(key=lambda p: -(needs.get(p.position, 0) * 30 + p.ovr))
+    cands.sort(key=lambda p: -(needs.get(p.position, 0) * 30 + p.grade))
     target = cands[0]
-    have = sorted((x.ovr for x in buyer.players_at(target.position)), reverse=True)
-    if have and target.ovr <= have[0] - 2 and needs.get(target.position, 0) < 0.3:
+    have = sorted((x.grade for x in buyer.players_at(target.position)), reverse=True)
+    if have and target.grade <= have[0] - 2 and needs.get(target.position, 0) < 0.3:
         return None
     want = trade_value(target, lg, seller) * 1.05 * fo.demand(seller)
     picks = _balance_with_picks(lg, buyer, _raw_picks_for(lg, seller, want), 0.0)
@@ -180,11 +180,11 @@ def _blockbuster(lg, teams):
     stars = [p for p in _sellable(seller, 83) if p.age <= 31]
     if not stars:
         return None
-    target = max(stars, key=lambda p: p.ovr + fo.position_value(lg, buyer, p.position) * 6)
+    target = max(stars, key=lambda p: p.grade + fo.position_value(lg, buyer, p.position) * 6)
     want = trade_value(target, lg, seller) * 1.10 * fo.demand(seller)
     give = []
     young = [p for p in _sellable(buyer, 66) if p.age <= 25 and p.position != target.position
-             and p.ovr < 82]
+             and p.grade < 82]
     if young:
         y = max(young, key=lambda p: trade_value(p, lg, seller))
         if trade_value(y, lg, seller) < want * 0.6:
@@ -415,13 +415,13 @@ def maybe_offer_user(lg, chance=0.35):
     cands = [p for p in _sellable(user, 66) if needs.get(p.position, 0) > 0.15]
     if not cands:
         return None
-    target = max(cands, key=lambda p: needs.get(p.position, 0) * 30 + p.ovr + random.uniform(0, 8))
+    target = max(cands, key=lambda p: needs.get(p.position, 0) * 30 + p.grade + random.uniform(0, 8))
     # What he is worth to them, less the margin a GM keeps for himself
     want = trade_value(target, lg, team) / (1.10 * fo.demand(team)) * random.uniform(0.85, 1.0)
     # Offer a player at a position the user needs, topped up with picks
     un = user.needs()
     give = []
-    pool = sorted(_sellable(team, 60), key=lambda p: -(un.get(p.position, 0) * 25 + p.ovr))
+    pool = sorted(_sellable(team, 60), key=lambda p: -(un.get(p.position, 0) * 25 + p.grade))
     for p in pool[:3]:
         if p.position != target.position and trade_value(p, lg, user) < want * 0.9:
             give.append(p)
@@ -522,7 +522,7 @@ def _block_package(lg, team, budget, kind):
     cands = []
     if kind in ("any", "players"):
         # Players the user could use, best fit first
-        players.sort(key=lambda p: -(needs.get(p.position, 0) * 20 + p.ovr))
+        players.sort(key=lambda p: -(needs.get(p.position, 0) * 20 + p.grade))
         for p in players[:12]:
             cands.append([p])
     if kind in ("any", "picks"):

@@ -88,6 +88,7 @@ TRAIT_DESC = {
 RATING_DESC = [
     ("OVR (Overall)", "How good the player is right now at his position, 1-99. The scale is the same at "
                       "every position: 74 is an average starter, 82+ Pro Bowl level, 90+ elite. "
+                      "Depth players sit in the 60s and fringe players in the 50s. "
                       "A 74 kicker and a 74 quarterback are equally good at their jobs, not equally valuable."),
     ("POT (Potential)", "How good he could become if his development goes well. It is a ceiling, not a forecast: "
                         "two 60s can be a 60 with room for 90 and a 60 with room for 65. About one young player in "
@@ -164,7 +165,7 @@ RATING_DESC = [
      "the closer it is to the truth. Natural fit and Worth the work mean he should be about as good there as "
      "where he is; Could make the switch and Long project a few points worse; Emergency option and Not suited "
      "well below."),
-    ("Tiers", "Elite 90+, Pro Bowl 82-89, Starter 72-81, Rotation 64-71, Backup 55-63, Fringe below 55."),
+    ("Tiers", "Elite 90+, Pro Bowl 82-89, Starter 72-81, Rotation 67-71, Backup 60-66, Fringe below 60."),
     ("Team ratings (OVR / OFF / DEF)", "A club's standing in its own league this season, built from its starters "
      "at every position. 74 is the league's average club in each unit; a few points either way is a small edge, "
      "ten or more a big one. Offense and defense are rated separately, so a club can be strong on one side and "

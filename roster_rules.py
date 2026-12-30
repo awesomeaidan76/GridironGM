@@ -221,7 +221,7 @@ def ps_eligible(team, p):
     vets = sum(1 for x in practice_squad(team) if x.years_pro > 2)
     if vets >= PS_VET_LIMIT:
         return False, f"Only {PS_VET_LIMIT} veterans (3+ seasons) are allowed on the practice squad."
-    if p.ovr >= 72:
+    if p.grade >= 72:
         return False, f"{p.name} is too established for the practice squad."
     return True, ""
 
@@ -374,7 +374,7 @@ def season_end_ps(lg):
         for p in practice_squad(team):
             p.ps = False
             p.was_ps = lg.year
-            if auto and p.age <= 26 and (p.pa - p.ca >= 6 or p.ovr >= 60):
+            if auto and p.age <= 26 and (p.pa - p.ca >= 6 or p.grade >= 60):
                 p.contract = make_contract(min_salary(lg.salary_cap), 1, lg.year + 1)
                 if p.id in lg.expiring:
                     lg.expiring.remove(p.id)
@@ -429,10 +429,10 @@ def ai_tags(lg):
         if team.abbr == lg.user_abbr:
             continue
         exp = [p for p in team.roster if p.id in lg.expiring]
-        exp = [p for p in exp if p.ovr >= 86 and p.age <= 30]
+        exp = [p for p in exp if p.grade >= 86 and p.age <= 30]
         if not exp or random.random() > 0.35:
             continue
-        p = max(exp, key=lambda x: x.ovr)
+        p = max(exp, key=lambda x: x.grade)
         apply_tag(lg, team, p, quiet=True)
 
 

@@ -6,7 +6,7 @@ A trade asset is either a Player or a pick tuple ("pick", year, round, original 
 import math
 
 from contracts import market_value, fmt_money
-from ratings import POSITION_VALUE, ROSTER_MINIMUM, AGE_CURVES, ovr_from_ca
+from ratings import POSITION_VALUE, ROSTER_MINIMUM, AGE_CURVES, grade_from_ca
 from settings import settings
 import roster_rules as rr
 import front_office as fo
@@ -35,9 +35,9 @@ UPSIDE_DECAY = 0.92   # ...discounted for each year until he gets there
 AGE_DECAY = 0.14      # value lost per year past his position's usual prime (ratings.AGE_CURVES)
 
 
-def talent_value(ovr, pos):
-    """What a player of this rating at this position is worth, in his prime, before his contract."""
-    x = ovr - 74.0
+def talent_value(grade, pos):
+    """What a player of this grade at this position is worth, in his prime, before his contract."""
+    x = grade - 74.0
     if x > TV_KNEE:
         x = TV_KNEE + (x - TV_KNEE) * 0.6
     return TV_BASE * math.exp(x / TV_SCALE) * POSITION_VALUE[pos]
@@ -56,11 +56,11 @@ def trade_value(p, lg, team=None):
             pos = ranks.index(team.abbr) / 31.0 if team.abbr in ranks else 0.5
             v *= 0.85 + 0.30 * pos
         return v
-    v = talent_value(p.ovr, p.position)
+    v = talent_value(p.grade, p.position)
     # Upside: the peak this club expects, from the potential and development speed its scouts see
     peak = fo.seen_peak(lg, team, p)
     if peak > p.ca and p.years_to_peak() > 0:
-        fut = talent_value(ovr_from_ca(peak, p.position), p.position)
+        fut = talent_value(grade_from_ca(peak, p.position), p.position)
         v += (fut - v) * UPSIDE_SHARE * UPSIDE_DECAY ** max(1.0, p.years_to_peak())
     v *= max(0.2, 1.0 - max(0, p.age - AGE_CURVES[p.position][1]) * AGE_DECAY)
     if p.contract:
@@ -160,7 +160,7 @@ def package_values(lg, team, incoming, outgoing):
         sum(trade_value(a, lg, None) for a in outgoing) * 0.5
     if fo.gm_of(team) is not None:
         val_out += fo.lineup_loss(lg, team, _players(incoming), _players(outgoing),
-                                  lambda p: talent_value(p.ovr, p.position))
+                                  lambda p: talent_value(p.grade, p.position))
     return val_in, val_out
 
 

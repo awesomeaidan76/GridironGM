@@ -368,8 +368,8 @@ OVR_TIERS = [
     (90, "Elite"),
     (82, "Pro Bowl"),
     (72, "Starter"),
-    (64, "Rotation"),
-    (55, "Backup"),
+    (67, "Rotation"),
+    (60, "Backup"),
     (0,  "Fringe"),
 ]
 
@@ -392,18 +392,53 @@ OVR_MID = 74.0      # rating of a league-average starter
 OVR_SPREAD = 8.7    # rating points per standard deviation among starters
 
 
-def ovr_from_ca(ca, position):
-    """Current Ability (1-200) to the 1-99 position-relative rating."""
+# Two scales come from the same ability. The *grade* is the one clubs decide by (trades, cuts,
+# re-signings, who gets the ball). OVR is what the user reads: the same number from OVR_LIFT up,
+# and a gentler slope below it, so depth players read in the high 50s and 60s instead of the 40s.
+# Order never changes. Keep decisions on the grade, so the look of the scale can't move the sim.
+OVR_LIFT = 70.0             # below this the shown rating is raised
+LIFT_SLOPE = 0.50           # shown points per point of ability below OVR_LIFT
+_GRADE_AT_FLOOR = OVR_LIFT - (OVR_LIFT - SOFT_FLOOR) * LIFT_SLOPE       # the shown rating of a 62 grade
+
+
+def _grade(ca, position):
     mu, sd = OVR_ANCHORS.get(position, (130.0, 16.0))
-    x = OVR_MID + OVR_SPREAD * (ca - mu) / sd
-    return int(round(max(1.0, min(99.0, _soft_top(x)))))
+    return _soft_top(OVR_MID + OVR_SPREAD * (ca - mu) / sd)
+
+
+def grade_from_ca(ca, position):
+    """Current Ability (1-200) to the 1-99 grade clubs judge players by."""
+    return int(round(max(1.0, min(99.0, _grade(ca, position)))))
+
+
+def shown_from_grade(g):
+    """A grade on the OVR scale the user reads."""
+    if g >= OVR_LIFT:
+        return g
+    if g < SOFT_FLOOR:
+        g = SOFT_FLOOR - (SOFT_FLOOR - g) / FLOOR_SQUEEZE
+    return OVR_LIFT - (OVR_LIFT - g) * LIFT_SLOPE
+
+
+def grade_from_shown(v):
+    """Inverse of shown_from_grade."""
+    if v >= OVR_LIFT:
+        return v
+    if v >= _GRADE_AT_FLOOR:
+        return OVR_LIFT - (OVR_LIFT - v) / LIFT_SLOPE
+    return SOFT_FLOOR - (_GRADE_AT_FLOOR - v) / LIFT_SLOPE * FLOOR_SQUEEZE
+
+
+def ovr_from_ca(ca, position):
+    """Current Ability (1-200) to the 1-99 position-relative rating the user sees."""
+    return int(round(max(1.0, min(99.0, shown_from_grade(_grade(ca, position))))))
 
 
 def ca_from_ovr(ovr, position):
     """Inverse of ovr_from_ca (ignoring the soft top)."""
     mu, sd = OVR_ANCHORS.get(position, (130.0, 16.0))
-    if ovr < SOFT_FLOOR:
-        ovr = SOFT_FLOOR - (SOFT_FLOOR - ovr) / FLOOR_SQUEEZE
+    if ovr < OVR_LIFT:
+        ovr = OVR_LIFT - (OVR_LIFT - ovr) / LIFT_SLOPE
     return mu + (ovr - OVR_MID) * sd / OVR_SPREAD
 
 
@@ -493,10 +528,9 @@ def role_ca(attrs, position, role):
 def role_ratings(attrs, position):
     """[(role, rating 1-99)] for every role at this position, best first."""
     from player import ARCHETYPES
-    out = [(r, ovr_from_ca(role_ca(attrs, position, r), position))
-           for r in ARCHETYPES.get(position, {})]
-    out.sort(key=lambda x: -x[1])
-    return out
+    cas = sorted(((role_ca(attrs, position, r), r) for r in ARCHETYPES.get(position, {})),
+                 key=lambda x: -x[0])
+    return [(r, ovr_from_ca(ca, position)) for ca, r in cas]
 
 
 # ── Age curves ────────────────────────────────────────────────────────────────

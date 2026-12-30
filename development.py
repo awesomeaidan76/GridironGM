@@ -308,6 +308,14 @@ def yearly_change(player, team, gp=None, gs=None, last_season=None, detail=False
     return change, expected, out
 
 
+def _shown_ratio(player, change_ca):
+    """How much of a change in ability shows in his OVR (less at the bottom and the very top of the scale)."""
+    from ratings import _grade, shown_from_grade
+    step = change_ca if abs(change_ca) >= 1 else 1.0
+    now, before = (shown_from_grade(_grade(ca, player.position)) for ca in (player.ca, player.ca - step))
+    return (now - before) / _ca_to_ovr_delta(player, step)
+
+
 def _report(player, team, year, change_ca, expected_ca, factors, note, stage):
     """
     The staff's explanation of the offseason. Accuracy depends on the coaches:
@@ -355,7 +363,9 @@ def _report(player, team, year, change_ca, expected_ca, factors, note, stage):
             continue
         seen.append((FACTOR_LABELS.get(k, k), round(est, 1)))
     seen.sort(key=lambda x: -abs(x[1]))
-    rep = {"year": year, "ovr_change": round(total_ovr), "factors": seen[:7], "note": note,
+    k = _shown_ratio(player, change_ca)               # in the OVR points the user sees
+    rep = {"year": year, "ovr_change": round(total_ovr * k),
+           "factors": [(name, round(v * k, 1)) for name, v in seen[:7]], "note": note,
            "coach": (team.staff.get(staff_mod.POSITION_COACH.get(player.position, "STC")).name
                      if team is not None and getattr(team, "staff", None) else "Scouts"),
            "accuracy": acc, "text": _staff_quote(player, total_ovr, seen, note, stage)}
@@ -450,27 +460,30 @@ def trend(player, year):
     Which way his career is going, from the last one or two years of ratings:
     (word, OVR points a year, direction -1 to 1).
     """
-    from ratings import ovr_from_ca
+    from ratings import grade_from_ca, grade_from_shown, ovr_from_ca
     hist = player.ca_history or {}
     base = max((y for y in hist if y <= year - 2), default=None)
     if base is None or base < year - 3:
         base = max((y for y in hist if y == year - 1), default=None)
     if base is None:
         return ("New", 0.0, 0)
-    d = (player.ovr - ovr_from_ca(hist[base], player.position)) / float(year - base)
+    shown = (player.ovr - ovr_from_ca(hist[base], player.position)) / float(year - base)
+    d = (player.grade - grade_from_ca(hist[base], player.position)) / float(year - base)     # sets the word
     stage = player.development_stage()
     if stage == "Declining":
-        return ("Fading fast", d, -1) if d <= -3.0 else ("Declining", d, -1) if d < -0.5 else ("Holding on", d, 0)
+        return ("Fading fast", shown, -1) if d <= -3.0 else ("Declining", shown, -1) if d < -0.5 else \
+            ("Holding on", shown, 0)
     if d >= 4.0:
-        return ("Surging", d, 1)
+        return ("Surging", shown, 1)
     if d >= 1.5:
-        return ("Improving", d, 1)
+        return ("Improving", shown, 1)
     if d <= -1.5:
-        return ("Slipping", d, -1)
+        return ("Slipping", shown, -1)
     if stage == "Developing":
         lo, hi = player.scouted_pot_range(10)
-        return ("Stalled", d, -1) if (lo + hi) / 2.0 - player.ovr >= 6 else ("Near his ceiling", d, 0)
-    return ("In his prime", d, 0)
+        room = (grade_from_shown(lo) + grade_from_shown(hi)) / 2.0 - player.grade
+        return ("Stalled", shown, -1) if room >= 6 else ("Near his ceiling", shown, 0)
+    return ("In his prime", shown, 0)
 
 
 def _fade_ceiling(player):
