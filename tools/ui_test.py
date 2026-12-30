@@ -221,15 +221,15 @@ def main():
     ng.table.setCurrentCell(5, 0)
     abbr = ng.table.selected_key()
     ng._show(abbr)
-    ng.difficulty.setCurrentIndex(ng.difficulty.findData(1.5))      # All-Pro
+    assert not hasattr(ng, "difficulty")                             # no difficulty choice: one fixed game
     ng._start()
     lg = ng.league
     assert lg.user_abbr == abbr, (lg.user_abbr, abbr)
-    assert lg.custom_settings["cpu_intelligence"] == 1.5, lg.custom_settings
     step("new game dialog")
 
     win = MainWindow(lg)
-    assert settings_mod.settings["cpu_intelligence"] == 1.5     # the league's own difficulty is active
+    assert "cpu_intelligence" not in settings_mod.SPEC and "cpu_intelligence" not in lg.custom_settings
+    assert "gm_can_be_fired" not in settings_mod.SPEC                 # the owner can always fire you
     step("main window")
     for key in ("roster", "stats", "players"):
         win.goto(key)
@@ -398,6 +398,36 @@ def main():
     dc._auto()
     PACKAGE = (nb, fit.familiarity(nb, "CB"), slot_wr)
     step(f"package slots: S {nb.name} at NCB ({nb.ovr_at('NCB')}), WR {slot_wr.name} in the slot")
+    # Game Day: the head coach's inactives, then the user's own list with an emergency quarterback
+    dc.show_game_day()
+    assert dc.gd_table.rowCount() == len([p for p in user.roster if not p.ps and not p.ir]), dc.gd_table.rowCount()
+    assert user.inactive_plan is None and "dressed" in dc.gd_summary.text(), dc.gd_summary.text()
+    keep = {nb.id, slot_wr.id, wr.id, CONVERTED[0].id}
+    sit = next(p for p in user.depth("LB")[3:] if p.id not in keep and p.position == "LB")
+    dc._gd_toggle(sit.id)
+    assert user.inactive_plan is not None and sit.id in user.inactive_plan["ids"]
+    assert dc.gd_mode.currentData() == "mine"
+    dc._gd_toggle(sit.id)
+    assert sit.id not in user.inactive_plan["ids"]
+    dc._gd_toggle(sit.id)
+    qbs = [p for p in user.depth("QB") if p.position == "QB"]
+    if len(qbs) >= 3:
+        before = user.inactive_plan["eqb"]
+        dc._gd_eqb(qbs[2].id)
+        assert user.inactive_plan["eqb"] == (None if before == qbs[2].id else qbs[2].id)
+        dc._gd_eqb(qbs[2].id)
+        assert user.inactive_plan["eqb"] == (qbs[2].id if before == qbs[2].id else None)
+        dc._gd_eqb(qbs[2].id) if user.inactive_plan["eqb"] is None else None
+        assert dc.gd_summary.text().endswith("emergency QB"), dc.gd_summary.text()
+    dc._gd_coach()
+    assert user.inactive_plan is None and dc.gd_mode.currentIndex() == 0
+    dc._gd_toggle(sit.id)
+    dc.gd_mode.setCurrentIndex(0)
+    assert user.inactive_plan is None
+    dc.gd_mode.setCurrentIndex(1)
+    dc._gd_toggle(sit.id)
+    GAMEDAY = sit
+    step(f"game day: {dc.gd_summary.text()}, sitting LB {sit.name}")
     tac = win.screens["tactics"]
     for key, (s, _) in tac.sliders.items():
         s.setValue(80)
@@ -506,6 +536,15 @@ def main():
         assert nb_share > 0.2 and wr_share > 0.2, (nb_share, wr_share, [p.name for p in user.depth("SLOT")[:3]])
         step(f"packages on the field: nickel back {nb_share:.0%} of snaps (CB {nfam0:.0f} -> "
              f"{fit.familiarity(nb, 'CB'):.0f}), slot receiver {wr_share:.0%}")
+    sit = GAMEDAY
+    mine = [g for g in lg.all_results() if lg.user_abbr in (g.home, g.away) and g.season == lg.year]
+    if sit.team == lg.user_abbr and mine:
+        for g in mine:
+            assert sit.id in [i for i, _n, _p in g.inactives[lg.user_abbr]], "the user's inactive should sit"
+            assert sit.id not in g.player_stats and sit.id not in g.starters, "an inactive player took the field"
+        assert any("inactives" in n[3].lower() for n in lg.news), "the user's inactives go in the news"
+        step(f"game day: {sit.name} inactive for {len(mine)} games, never on the field")
+    user.inactive_plan = None
     wr, fam0 = OOP_PLAYER
     if wr.team == lg.user_abbr and lg.week >= 1:
         assert fit.familiarity(wr, "RB") > fam0, (fam0, fit.familiarity(wr, "RB"))
@@ -847,17 +886,18 @@ def main():
         for p in t.roster:
             p.injury = None
     step("dynamic kickoff")
-    # Difficulty: CPU staffs scout from film and game-plan; the user's staff stays at the Pro level
+    # Game plans: both staffs scout from film and game-plan, at the one fixed level
     import gameday
     h, a = list(lg2.teams.values())[:2]
-    g = simulate_game(h, a, keep_pbp=True, user_abbr=h.abbr, iq=2.0,
+    g = simulate_game(h, a, keep_pbp=True, user_abbr=h.abbr,
                       scouting={t.abbr: lg2.team_results(t.abbr) for t in (h, a)})
     assert set(g.off_notes) == {h.abbr, a.abbr} and "read" in g.gameplans[a.abbr]
-    assert gameday.level_name(2.0) == "Hall of Fame" and gameday.effects(1.0)["sharp"] == 0.0
+    import front_office
+    assert gameday.NEUTRAL["sharp"] == 0.0 and front_office.fx() is gameday.NEUTRAL
     for t in (h, a):
         for p in t.roster:
             p.injury = None
-    step("difficulty and game plans")
+    step("game plans")
     # Front office: a star costs far more than a handful of depth players; priorities are explained
     import front_office as fo
     import trades

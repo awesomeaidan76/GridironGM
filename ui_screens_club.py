@@ -415,6 +415,8 @@ def run_inbox_action(main, item, action):
     lg = main.lg
     if action in inbox.GO:
         main.goto(inbox.GO[action])
+        if action == "go_inactives":
+            main.screens["depth"].show_game_day()
         return
     p = lg.find_player(item["pid"]) if item.get("pid") is not None else None
     if action == "open_player":
@@ -784,7 +786,8 @@ class DepthChartScreen(Screen):
         self.matrix.cellDoubleClicked.connect(self._matrix_pick)
         mlay.addWidget(self.matrix, 1)
         self.tabs.addTab(mpage, "Position Matrix")
-        self.tabs.currentChanged.connect(lambda _i: self._fill_matrix())
+        self._build_game_day()
+        self.tabs.currentChanged.connect(lambda _i: (self._fill_matrix(), self._fill_game_day()))
         body.addWidget(self.tabs, 3)
 
         self.lineup = Card("Game-Day Lineup")
@@ -860,10 +863,12 @@ class DepthChartScreen(Screen):
         locks = set((team.depth_locks or {}).get(slot, []))
         two = team.two_slot_starters() if slot not in RETURN_SLOTS else {}
         scouting = team.scouting
+        plan = team.inactive_plan or {}
+        plan_out = set(plan.get("ids", [])) | ({plan["eqb"]} if plan.get("eqb") is not None else set())
         for i, p in enumerate(listed + others):
             on_list = i < len(listed)
             starter = False
-            if on_list and not p.is_injured and not p.holdout and not p.ir:
+            if on_list and not p.is_injured and not p.holdout and not p.ir and p.id not in plan_out:
                 healthy_rank += 1
                 starter = healthy_rank <= n_start
             share = 100.0 * p.season_stats[unit] / team_snaps
@@ -876,6 +881,8 @@ class DepthChartScreen(Screen):
                 status, col = f"{p.injury['name']} ({max(0, p.injury['weeks'])}w)", T("bad")
             elif p.holdout:
                 status, col = "Holding out", T("bad")
+            elif p.id in plan_out:
+                status, col = "Inactive (your game-day list)", T("bad")
             elif not on_list:
                 status, col = "Not on this list", T("muted")
             elif starter and pkg:
@@ -1199,7 +1206,18 @@ class DepthChartScreen(Screen):
             self.order.selectRow(self._listed_ids.index(p.id))
 
     def _lineup(self):
+        """The lineup that takes the field on game day: after this week's inactives."""
         team = self.user
+        got = self._gd_projection() if self.lg.phase in ("regular", "playoffs") else None
+        if got is not None:
+            rr.set_inactives(self.lg, team, got["ids"], got["eqb"])
+        try:
+            self._lineup_text(team, got)
+        finally:
+            if got is not None:
+                rr.clear_inactives(team)
+
+    def _lineup_text(self, team, got):
         s = team.starters()
         kr, pr = team.returner("KR"), team.returner("PR")
 
@@ -1244,14 +1262,202 @@ class DepthChartScreen(Screen):
                     warn.append(f"{p.name} is {note}")
         text = "<br>".join(["<u>Offense</u>"] + off + ["", "<u>Defense</u>"] + de
                            + ["", "<u>Special Teams</u>"] + st + ["", "<u>Packages</u>"] + pk)
+        if got is not None:
+            byid = {p.id: p for p in team.roster}
+            sat = [byid[i] for i in got["ids"] if i in byid]
+            text += (f"<br><br><u>Inactive</u> ({got['dressed']} of {got['limit']} dressed)<br>"
+                     + (", ".join(f"{p.position} {p.name}" for p in sat) or "nobody"))
+            if got["eqb"] is not None and got["eqb"] in byid:
+                text += f"<br><b>Emergency QB</b> {byid[got['eqb']].name}"
         if warn:
             text += f"<br><br><span style='color:{T('warn')}'><b>Warnings</b><br>" + \
                 "<br>".join("• " + w for w in warn) + "</span>"
         self.lineup_text.setText(text)
 
+    # ── Game Day: inactives ──────────────────────────────────────────────────
+
+    def _build_game_day(self):
+        page = QWidget()
+        lay = QVBoxLayout(page)
+        lay.setContentsMargins(0, 8, 0, 0)
+        top = QHBoxLayout()
+        top.addWidget(QLabel("Inactives:"))
+        self.gd_mode = QComboBox()
+        self.gd_mode.addItem("Head coach picks", "coach")
+        self.gd_mode.addItem("My list", "mine")
+        self.gd_mode.setToolTip("Who picks the players who don't dress. The head coach re-picks every week "
+                                "around injuries; your own list stays as you set it (he only sits extra "
+                                "players if you are over the limit).")
+        self.gd_mode.currentIndexChanged.connect(lambda _i: self._gd_mode_changed())
+        top.addWidget(self.gd_mode)
+        top.addStretch(1)
+        self.gd_summary = h_label("", "h2")
+        top.addWidget(self.gd_summary)
+        lay.addLayout(top)
+        note = QLabel(f"{settings['roster_size'] - rr.GAMEDAY_INACTIVE} of your {settings['roster_size']} "
+                      f"dress on game day ({settings['roster_size'] - rr.GAMEDAY_INACTIVE - 1} unless "
+                      f"{rr.GAMEDAY_OL} of them are offensive linemen). Hurt players take inactive spots "
+                      "first. A third quarterback can be the emergency quarterback: he doesn't count, and "
+                      "comes in only if both active quarterbacks are out. Inactive players can't play at "
+                      "all: not on offense or defense, special teams, returns or in any package.")
+        note.setObjectName("muted")
+        note.setWordWrap(True)
+        lay.addWidget(note)
+        self.gd_table = DataTable(["Game Day", "Name", "Pos", "Age", "OVR", "Depth", "ST", "Reason"],
+                                  stretch=7)
+        self.gd_table.remember("depth_gameday")
+        self.gd_table.on_activate = lambda pid: self._gd_toggle(pid)
+        self.gd_table.on_context = lambda pid: [("Dress / Sit", lambda: self._gd_toggle(pid)),
+                                                ("Make emergency quarterback", lambda: self._gd_eqb(pid)),
+                                                None, ("Open profile", lambda: self.main.open_player(pid))]
+        self.gd_table.setToolTip("Double-click a player to dress or sit him.")
+        lay.addWidget(self.gd_table, 1)
+        self.gd_warn = QLabel("")
+        self.gd_warn.setWordWrap(True)
+        self.gd_warn.setTextFormat(Qt.TextFormat.RichText)
+        lay.addWidget(self.gd_warn)
+        btns = QHBoxLayout()
+        for label, fn, tip in (
+                ("Dress / Sit", lambda: self._gd_toggle(self.gd_table.selected_key()),
+                 "Switch the selected player between active and inactive"),
+                ("Emergency QB", lambda: self._gd_eqb(self.gd_table.selected_key()),
+                 "Make the selected quarterback the emergency third quarterback (select him again to "
+                 "take it away)"),
+                ("Use Head Coach's List", self._gd_coach, "Let the head coach pick the inactives every week")):
+            b = QPushButton(label)
+            b.setToolTip(tip)
+            b.clicked.connect(fn)
+            btns.addWidget(b)
+        btns.addStretch(1)
+        lay.addLayout(btns)
+        self.tabs.addTab(page, "Game Day")
+        self._gd_index = self.tabs.count() - 1
+
+    def show_game_day(self):
+        self.tabs.setCurrentIndex(self._gd_index)
+        self._fill_game_day()
+
+    def _gd_projection(self):
+        import front_office as fo
+        team = self.user
+        plan = team.inactive_plan
+        if plan is None:
+            return fo.choose_inactives(self.lg, team)
+        return fo.choose_inactives(self.lg, team, picks=plan.get("ids", []), eqb=plan.get("eqb"))
+
+    def _gd_mine(self):
+        """Switch to the user's own list, starting from what the head coach would do."""
+        team = self.user
+        if team.inactive_plan is None:
+            got = self._gd_projection()
+            hurt = {pid for pid, why in got["reasons"].items() if not why.startswith(("Healthy", "Emergency"))}
+            team.inactive_plan = {"ids": [pid for pid in got["ids"] if pid not in hurt], "eqb": got["eqb"]}
+        return team.inactive_plan
+
+    def _gd_mode_changed(self):
+        if self.gd_mode.currentData() == "mine":
+            self._gd_mine()
+        else:
+            self.user.inactive_plan = None
+        self._fill_game_day()
+
+    def _gd_toggle(self, pid):
+        p = self.user.get_player(pid) if pid is not None else None
+        if p is None or not rr.is_active(p):
+            return
+        if rr.must_sit(p):
+            self.main.status(f"{p.name} can't play this week, so he is inactive either way.")
+            return
+        if self.user.inactive_plan is not None and pid in self._gd_projection()["added"]:
+            self.main.status(f"{p.name} sits because your list dresses too many: sit someone else first.")
+            return
+        plan = self._gd_mine()
+        ids = plan.setdefault("ids", [])
+        if plan.get("eqb") == pid:
+            plan["eqb"] = None
+        elif pid in ids:
+            ids.remove(pid)
+        else:
+            ids.append(pid)
+        self._fill_game_day()
+
+    def _gd_eqb(self, pid):
+        p = self.user.get_player(pid) if pid is not None else None
+        if p is None:
+            return
+        if p.position != "QB":
+            self.main.status("Only a quarterback can be the emergency third quarterback.")
+            return
+        plan = self._gd_mine()
+        if plan.get("eqb") == pid:
+            plan["eqb"] = None
+        else:
+            plan["eqb"] = pid
+            if pid in plan.get("ids", []):
+                plan["ids"].remove(pid)
+        self._fill_game_day()
+
+    def _gd_coach(self):
+        self.user.inactive_plan = None
+        self._fill_game_day()
+
+    def _fill_game_day(self):
+        if self.tabs.currentIndex() != self._gd_index:
+            return
+        import front_office as fo
+        team = self.user
+        self.gd_mode.blockSignals(True)
+        self.gd_mode.setCurrentIndex(0 if team.inactive_plan is None else 1)
+        self.gd_mode.blockSignals(False)
+        got = self._gd_projection()
+        out = set(got["ids"])
+        roles = fo._dress_roles(team)
+        rank = {}
+        for pos in POSITIONS:
+            for i, p in enumerate(q for q in team.depth(pos, include_injured=True) if q.position == pos):
+                rank[p.id] = i + 1
+        rows, keys = [], []
+        roster = sorted(rr.gameday_roster(team), key=lambda p: (POSITIONS.index(p.position), rank.get(p.id, 99)))
+        for p in roster:
+            if p.id == got["eqb"]:
+                status, col, order = "Emergency QB", T("warn"), 1
+            elif p.id in out:
+                status, col, order = "Inactive", T("bad"), 2
+            else:
+                status, col, order = "Active", T("good"), 0
+            if p.injury and p.injury.get("weeks") == 1 and not p.injury.get("play") and not p.holdout:
+                why = f"Questionable ({p.injury['name'].lower()}): decided at kickoff"
+            else:
+                why = got["reasons"].get(p.id) or roles.get(p.id, "")
+                if p.id in got["added"]:
+                    why += " (the head coach adds him: your list is over the limit)"
+            stv = fo.st_value(p) if p.position in fo.ST_POSITIONS else None
+            rows.append([cell(status, order, color=col, bold=order != 0), p.name, p.position, p.age,
+                         ovr_cell(p.ovr), cell(f"{p.position} #{rank.get(p.id, '—')}", rank.get(p.id, 99)),
+                         cell(f"{stv:.0f}" if stv is not None else "—", stv or 0,
+                              tip="Special-teams coverage value: speed, tackling, pursuit, strength and awareness"),
+                         cell(why, color=T("muted") if order == 0 else None)])
+            keys.append(p.id)
+        self.gd_table.set_rows(rows, keys)
+        n_out = len(out)
+        self.gd_summary.setText(f"{got['dressed']} of {got['limit']} dressed · {n_out} inactive"
+                                + (" · emergency QB" if got["eqb"] is not None else ""))
+        ok, problems, warnings = rr.check_inactives(team, got["ids"], got["eqb"])
+        lines = [f"<span style='color:{T('bad')}'>• {x}</span>" for x in problems]
+        lines += [f"<span style='color:{T('warn')}'>• {x}</span>" for x in warnings]
+        if got["added"]:
+            lines.append(f"<span style='color:{T('warn')}'>• Your list dresses too many: the head coach will "
+                         f"also sit {', '.join(team.get_player(i).name for i in got['added'])}.</span>")
+        elif team.inactive_plan is not None and got["dressed"] < got["limit"]:
+            lines.append(f"<span style='color:{T('warn')}'>• {got['limit'] - got['dressed']} game-day spot"
+                         f"{'s' if got['limit'] - got['dressed'] != 1 else ''} unused.</span>")
+        self.gd_warn.setText("<br>".join(lines))
+        self._lineup()
+
     def refresh(self):
         self._show_slot()
         self._fill_matrix()
+        self._fill_game_day()
 
 
 # ── Tactics ───────────────────────────────────────────────────────────────────
@@ -1313,6 +1519,9 @@ class TacticsScreen(Screen):
         self.pb_kind.currentIndexChanged.connect(lambda _i: self._refresh_playbook())
         self.pb_card.add(self.pb_kind)
         self.pb_table = DataTable(["Play", "Type", "Coach likes", "Your call"], stretch=0)
+        self.pb_table.header_tips = {"Play": "The play or concept. Select it for a description.",
+                                     "Type": "What kind of call it is: run, pass, screen, blitz, coverage, "
+                                             "kickoff and so on."}
         self.pb_card.add(self.pb_table)
         self.pb_desc = QLabel("")
         self.pb_desc.setObjectName("muted")
@@ -1954,6 +2163,7 @@ class CapPlannerScreen(Screen):
         pl = capplan.plan(lg, team, PLAN_YEARS, self.what_if)
         seasons = [str(y) for y in pl["seasons"]]
         self.summary.columns = [""] + seasons
+        self.summary.header_tips = {y: f"The {y} season, projected from contracts signed today." for y in seasons}
         self.summary.setHorizontalHeaderLabels(self.summary.columns)
         muted = T("muted")
         rows = [
@@ -1971,6 +2181,7 @@ class CapPlannerScreen(Screen):
         self.summary.fit_height()
 
         cols = ["Name", "Pos", "Age", "OVR"] + seasons + ["Cut now"]
+        self.table.header_tips = {y: f"His cap hit in {y}. Amber marks the final year of his deal." for y in seasons}
         self.table.columns = cols
         self.table.setHorizontalHeaderLabels(cols)
         prows, keys = [], []

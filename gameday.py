@@ -1,13 +1,11 @@
 """
-Game-day coaching: film study, weekly game plans, learning during a game, and the
-CPU intelligence (difficulty) dial.
+Game-day coaching: film study, weekly game plans and learning during a game.
 
 Every staff runs this, the user's included (the user's coordinators call the user's
-plays). How well a staff does it comes from its own people: coordinator play
-calling, head-coach adaptability and game management. The league's
-`cpu_intelligence` setting then sharpens or dulls the CPU staffs only. It changes
-how well they read film, how hard they lean into what they find and how quickly
-they adjust. It never touches a player's ratings or the play-calling bonuses.
+plays). How well a staff does it comes from its own people only: coordinator play
+calling, head-coach adaptability and game management. There is no difficulty
+setting: CPU and user staffs work under the same rules in every league, so the
+challenge comes from the coaches and executives each club actually has.
 
 Plain tables and small functions, so the port can copy them as they are.
 """
@@ -24,20 +22,17 @@ def _clip(v, lo, hi):
     return lo if v < lo else hi if v > hi else v
 
 
-# ── The difficulty dial ───────────────────────────────────────────────────────
+# ── Staff sharpness ───────────────────────────────────────────────────────────
+# The game always plays at DEFAULT_IQ (1.0): every staff decides exactly as well as its own
+# ratings say. effects() keeps the other values only for research tools (tools/duel.py)
+# that measure what better decision-making is worth; nothing in a league can change it.
 
-LEVELS = ((0.0, "Intern"), (0.5, "Rookie"), (1.0, "Pro"), (1.5, "All-Pro"), (2.0, "Hall of Fame"))
 DEFAULT_IQ = 1.0
-
-
-def level_name(iq):
-    """The nearest named level for a setting value (Pro = 1.0, the realistic baseline)."""
-    return min(LEVELS, key=lambda lv: abs(lv[0] - iq))[1]
 
 
 def effects(iq=DEFAULT_IQ):
     """
-    What the dial does, as plain numbers. Every value is neutral at 1.0 (Pro):
+    Staff sharpness as plain numbers. Every value is neutral at 1.0, the game's fixed level:
       sharp  - moves a coach's decision ratings toward 20 (or toward 0 below Pro)
       film   - games of film the staff studies before a game
       read   - multiplier on scouting error (lower reads the opponent better)
@@ -54,7 +49,7 @@ NEUTRAL = effects(DEFAULT_IQ)
 
 
 def sharpen(rating, fx):
-    """A 1-20 decision rating as this staff uses it: closer to 20 above Pro, lower below."""
+    """A 1-20 decision rating as this staff uses it: closer to 20 above 1.0, lower below."""
     s = fx["sharp"]
     if s >= 0:
         return rating + (20.0 - rating) * s

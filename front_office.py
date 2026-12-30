@@ -834,28 +834,26 @@ def position_value(lg, team, pos):
     return v
 
 
-# ── The difficulty dial and what a front office can see ──────────────────────
-# The league's `cpu_intelligence` setting (gameday.LEVELS: Rookie 0.5, Pro 1.0 = realistic,
-# Hall of Fame 2.0) sharpens or dulls every CPU front office the way it does their game-day
-# staffs: a GM decides as if his judgement were closer to 20 (or lower), his scouts read
-# potential as if the department were better, and his deals respect roster economics more
-# (or less). It never changes a player's ratings. The user's club has no GM, so none of
-# this applies to it.
+# ── What a front office can see ──────────────────────────────────────────────
+# There is no difficulty setting: every CPU front office judges, scouts and deals exactly as
+# well as its own GM and scouting department are rated. fx() is the neutral staff-sharpness
+# table (gameday.effects at its fixed level), kept as one hook so the formulas below read the
+# same way the game-day ones do.
 
 def fx():
-    """The difficulty dial as plain numbers (see gameday.effects)."""
+    """Staff sharpness as plain numbers (gameday.effects at the game's fixed level)."""
     import gameday
-    return gameday.effects(settings.get("cpu_intelligence", gameday.DEFAULT_IQ))
+    return gameday.NEUTRAL
 
 
 def judgement(g):
-    """A GM's judgement as he uses it, sharpened or dulled by the difficulty dial."""
+    """A GM's judgement as he uses it (his own rating; fx() is neutral)."""
     import gameday
     return gameday.sharpen(g.judgement, fx())
 
 
 def smarts():
-    """How fully a front office applies roster economics in a deal (1.0 at Pro)."""
+    """How fully a front office applies roster economics in a deal (1.0, the fixed level)."""
     return fx()["plan"]
 
 
@@ -1218,7 +1216,7 @@ def extension_targets(lg, team, rng=random):
 # Before camp every CPU staff sets a training focus for each player, as the user can for his
 # own: a young player works on the most important part of his game where he is weakest; a
 # veteran past his prime works on his body to slow the loss of speed. A good teaching staff
-# (and a sharper difficulty) gets the call right more often; a poor one guesses. Playing time
+# gets the call right more often; a poor one guesses. Playing time
 # for young players goes to the ones with real upside (team.depth_score).
 
 def training_choice(lg, team, p, rng=random):
@@ -1464,6 +1462,213 @@ def game_week_prep(lg, playing, playoff=False):
             if user or p.ca >= 140:
                 lg.add_news("Injury", f"{p.name} ({pos}, {abbr}) is playing through his "
                                       f"{inj['name'].lower()}.", abbr)
+        gameday_inactives(lg, t, stakes)
+
+
+# ── Game-day inactives ────────────────────────────────────────────────────────
+# Before every game a staff sits five of its 53 (roster_rules has the rules). Hurt and
+# holdout players fill those spots first; the rest are healthy scratches, chosen by
+# what each player gives the club today: starters, the kicker, punter and returners,
+# rotation backups and package players dress; a staff keeps enough at every spot to
+# survive injuries, values special-teams ability (more with a good special-teams
+# coach), dresses more of a group it rotates heavily, and a staff that trusts young
+# players, or a rebuilding club, dresses its prospects over a veteran backup. A third
+# quarterback is named the emergency quarterback, who doesn't count against the 48.
+# The user's own list is followed once the user has set one; the head coach fills any gap.
+
+ST_POSITIONS = ("LB", "S", "CB", "TE", "RB", "FB", "WR")
+SCRATCH_ROTATION = {"DT": "DL", "EDGE": "DL", "LB": "LB", "CB": "DB", "S": "DB", "WR": "WR", "TE": "TE",
+                    "RB": "RB"}
+
+
+def st_value(p):
+    """A player's special-teams coverage value (the engine's special-teams unit formula)."""
+    return (p.a("speed") * 0.30 + p.a("tackling") * 0.20 + p.a("pursuit") * 0.15
+            + p.a("strength") * 0.15 + p.a("awareness") * 0.20)
+
+
+def _dress_roles(team):
+    """{player id: why he must dress}: starters, specialists, returners and package starters."""
+    import packages
+    from position_fit import STARTERS as SLOT_STARTERS, RETURN_SLOTS
+    roles = {}
+    for slot, n in SLOT_STARTERS.items():
+        if slot in RETURN_SLOTS:
+            continue
+        for p in team.depth(slot)[:n]:
+            roles.setdefault(p.id, f"starts at {slot}")
+    for slot in packages.PACKAGE_ORDER:
+        for p in team.depth(slot)[:packages.starters(slot)]:
+            roles.setdefault(p.id, f"plays in the {packages.label(slot).lower()} package")
+    for kind in ("KR", "PR"):
+        p = team.returner(kind)
+        if p is not None:
+            roles.setdefault(p.id, "returns kicks" if kind == "KR" else "returns punts")
+    return roles
+
+
+def scratch_value(team, p, depth_index, stakes=0.0, pk_next=frozenset()):
+    """
+    How much a healthy player who isn't a starter is worth dressing today (higher dresses).
+    His rating, his place on the depth chart, special teams and the head coach's habits.
+    pk_next: ids of the first backups on the package lists.
+    """
+    import position_fit as fit
+    import substitutions as sub
+    pos = p.position
+    v = float(p.ovr)
+    i = depth_index.get(p.id, 99)
+    if i < fit.GAME_DEPTH.get(pos, 1):
+        v += 12.0                                   # he is in the game-day rotation at his spot
+    elif i == fit.GAME_DEPTH.get(pos, 1):
+        v += 4.0                                    # next man up
+    if p.id in pk_next:
+        v += 6.0                                    # first man in when a package player is hurt
+    if pos in ST_POSITIONS:
+        stc = st_calling_of(team)
+        v += (st_value(p) - 60.0) * 0.30 * (0.6 + stc / 25.0)
+    grp = SCRATCH_ROTATION.get(pos)
+    if grp:
+        v += (sub.group_rotation(sub.coach_rotation(team.coach), grp) - 1.0) * 10.0
+    if p.age <= 24 and p.pa > p.ca:
+        credit = max(0.0, team.youth_boost) + (coach_youth_trust(team.coach) - 0.5) * 4.0 \
+            + param(team, "kids") * 0.5 - max(0.0, stakes) * 1.5
+        if credit > 0:
+            v += credit * 1.6 * min(1.5, (p.pa - p.ca) / 15.0)
+    if p.injury and p.injury.get("play"):
+        v -= 8.0                                    # a hurt backup is no use to anyone
+    return v
+
+
+def st_calling_of(team):
+    import staff as staff_mod
+    return staff_mod.st_calling(team)
+
+
+def choose_inactives(lg, team, picks=None, eqb="auto", stakes=0.0):
+    """
+    The game-day inactive list for a club: {"ids": [...], "eqb": id or None, "reasons": {id: why},
+    "dressed": n, "limit": n, "added": [ids the staff added to the user's picks]}.
+    picks: players the user wants inactive (None: the head coach decides everything).
+    eqb: the emergency third quarterback ("auto": the staff picks, None: nobody, or an id).
+    Pure: reads the roster and depth chart and changes nothing (the Game Day tab previews it).
+    """
+    import roster_rules as rr
+    roster = rr.gameday_roster(team)
+    reasons = {}
+    out = []
+    for p in roster:
+        if p.holdout:
+            out.append(p.id)
+            reasons[p.id] = "Holding out"
+        elif p.sidelined:
+            out.append(p.id)
+            weeks = p.injury.get("weeks", 0)
+            reasons[p.id] = (f"Questionable, ruled out: {p.injury['name'].lower()}" if weeks == 1
+                             else f"Injured: {p.injury['name'].lower()} ({max(0, weeks)}w)")
+    healthy = [p for p in roster if p.id not in reasons]
+    byid = {p.id: p for p in roster}
+    for pid in picks or ():
+        p = byid.get(pid)
+        if p is not None and pid not in reasons:
+            out.append(pid)
+            reasons[pid] = "Your choice"
+    roles = _dress_roles(team)
+    # Emergency third quarterback: the best healthy quarterback after the two who dress
+    qbs = [p for p in team.depth("QB") if p.position == "QB" and p.id not in reasons]
+    if eqb == "auto":
+        eqb = qbs[2].id if len(qbs) >= 3 else None
+    elif eqb is not None:
+        q = byid.get(eqb)
+        if q is None or q.position != "QB" or eqb in reasons or len([x for x in qbs if x.id != eqb]) < 2:
+            eqb = None
+    if eqb is not None:
+        reasons[eqb] = "Emergency third quarterback (doesn't count against the limit)"
+    dressed = [p for p in healthy if p.id not in reasons]
+    counts = rr.dressed_counts(dressed)
+    added = []
+    # Healthy scratches, least valuable first, keeping enough at every spot
+    depth_index = {}
+    for pos in set(p.position for p in dressed):
+        for i, p in enumerate(q for q in team.depth(pos) if q.position == pos):
+            depth_index.setdefault(p.id, i)
+    import packages
+    pk_next = set()
+    for slot in packages.PACKAGE_ORDER:
+        n = packages.starters(slot)
+        pk_next.update(p.id for p in team.depth(slot)[n:n + 1])
+    order = sorted((p for p in dressed if p.id not in roles),
+                   key=lambda p: scratch_value(team, p, depth_index, stakes, pk_next))
+    for strict in (True, False):
+        for p in order:
+            if len(dressed) <= rr.gameday_limit(counts.get("OL", 0)):
+                break
+            if p not in dressed:
+                continue
+            grp = "OL" if p.position in rr.OL_POSITIONS else None
+            if strict and (counts.get(p.position, 0) <= rr.GAMEDAY_MIN.get(p.position, 0)
+                           or (grp and counts.get("OL", 0) <= rr.GAMEDAY_MIN["OL"])):
+                continue
+            dressed.remove(p)
+            counts = rr.dressed_counts(dressed)
+            out.append(p.id)
+            added.append(p.id)
+            i = depth_index.get(p.id, 0)
+            reasons[p.id] = f"Healthy scratch: {_place(i + 1)} {p.position} on the depth chart"
+    # Last resort (a very thin roster): the least valuable of the rest
+    while len(dressed) > rr.gameday_limit(counts.get("OL", 0)):
+        p = min(dressed, key=lambda q: (q.id in roles, q.ovr))
+        dressed.remove(p)
+        counts = rr.dressed_counts(dressed)
+        out.append(p.id)
+        added.append(p.id)
+        reasons[p.id] = "Healthy scratch"
+    return {"ids": out, "eqb": eqb, "reasons": reasons, "dressed": len(dressed),
+            "limit": rr.gameday_limit(counts.get("OL", 0)), "added": added if picks is not None else []}
+
+
+def _place(n):
+    return {1: "1st", 2: "2nd", 3: "3rd"}.get(n, f"{n}th")
+
+
+def gameday_inactives(lg, team, stakes=0.0):
+    """Put this week's inactive list in force for a club (game_week_prep, after the play-hurt calls)."""
+    import roster_rules as rr
+    rr.clear_inactives(team)
+    user = team.abbr == lg.user_abbr
+    plan = team.inactive_plan if user else None
+    if plan is not None:
+        got = choose_inactives(lg, team, picks=plan.get("ids", []), eqb=plan.get("eqb"), stakes=stakes)
+    else:
+        got = choose_inactives(lg, team, stakes=stakes)
+    rr.set_inactives(lg, team, got["ids"], got["eqb"])
+    byid = {p.id: p for p in team.roster}
+    same = set(got["ids"]) == set(team.inactive_last or ()) and got["eqb"] == team.eqb_last
+    team.inactive_last, team.eqb_last = list(got["ids"]), got["eqb"]
+    if user and not same:
+        names_ = [f"{byid[i].position} {byid[i].name}" for i in got["ids"]]
+        text = f"Game-day inactives: {', '.join(names_) if names_ else 'none'}"
+        if got["eqb"] is not None:
+            q = byid[got["eqb"]]
+            text += f". Emergency third quarterback: {q.name}"
+        text += f" ({got['dressed']} dressed)."
+        if got["added"]:
+            text += (f" The head coach also sat {', '.join(byid[i].name for i in got['added'])} to get "
+                     f"down to {got['limit']}.")
+        lg.add_news("Depth Chart", text, team.abbr)
+    elif not user and not same:
+        stars = [byid[i] for i in got["ids"] if i in byid and byid[i].ovr >= 80
+                 and got["reasons"].get(i, "").startswith("Healthy scratch")]
+        for p in stars:
+            lg.add_news("Depth Chart", f"The {team.name} made {p.position} {p.name} a healthy scratch.",
+                        team.abbr)
+
+
+def end_gameday(lg, abbrs):
+    """After the games: everyone is available again for the week ahead."""
+    import roster_rules as rr
+    for abbr in abbrs:
+        rr.clear_inactives(lg.teams[abbr])
 
 
 def ir_shutdown(lg, team, p, gone):

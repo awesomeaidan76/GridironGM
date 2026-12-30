@@ -37,9 +37,15 @@ Franchise, NBA 2K MyLeague/MyGM, Draft Day Sports, Pro Strategy Football and Mot
   would save, and "what if I extend him?" previews priced from his agent's ask (OOTP, FOF8).
   Logic in `capplan.py`.
 - ✅ **Glossary hover tooltips.** Every column header the glossary knows explains itself on hover
-  (stats, ratings and attribute abbreviations), every setting explains itself, and each match-engine
-  slider shows what it currently produces in this league next to the NFL figure (BBGM reviews).
-  The Glossary screen lists the columns and settings too.
+  (stats, ratings, attribute and position abbreviations, front-office, award and history columns),
+  and a header that means something different in one table says so there (Coverage "Yds" is yards
+  allowed, a defense's "Sacks" are sacks made, the box score's "T" is the final score). Every setting
+  has a plain-English explanation, and each measurable match-engine slider shows what it currently
+  produces in this league next to the NFL figure, including upsets (favourites' win rate) and injury
+  length; before any games it shows the NFL figure alone (BBGM reviews). The player profile's
+  ratings and tiles use the same wording. The Glossary screen lists every column (aliases together,
+  stat-group meanings separately) and every setting with its tab and current reading.
+  Checked by `tests/test_glossary.py`, which fails if a new table header has no explanation.
 
 ## Depth charts and positions
 The owner set the order of this work in October 2026.
@@ -68,16 +74,19 @@ The owner set the order of this work in October 2026.
   return, coffin-corner punts, quick kicks, the fair catch kick and the safety free kick.
 - ✅ **CPU AI, game day**: film study (situational tendencies, coverage and pressure mix), weekly offensive
   and defensive game plans (coverage-beater concepts, matchups, run side, tendency reads and breaks),
-  series and halftime adjustments, injury re-plans, tempo against a tired front, and the per-league
-  difficulty setting (Rookie / Pro / All-Pro / Hall of Fame) that sharpens CPU staffs' decisions only.
+  series and halftime adjustments, injury re-plans, tempo against a tired front (one fixed level for
+  every league: no difficulty setting, so a staff is only as sharp as its coaches).
 - ✅ **CPU AI, front office**: trade values on the draft-pick scale (stars worth far more than starters),
   packages judged by what they add to the roster, scouting fog on potential, re-signing by priority within
   a cap plan, early extensions for the young core, priorities and the GM hot seat that change behaviour,
-  CPU training focus and upside-based playing time; the difficulty dial reaches all of it.
+  CPU training focus and upside-based playing time.
 - ✅ **CPU AI, substitutions**: rotation identity per coach (styles, leverage-aware rotation, protectiveness),
   blowout subs in the final minute only, workload that carries over between games, knocks, questionable
   players playing through injuries, IR shutdowns for clubs out of the race, snap-based development credit.
-- 🔜 **Game-day inactives** (48 of 53).
+- ✅ **Game-day inactives** (48 of 53): 47 unless eight linemen dress, the emergency third quarterback,
+  hurt and holdout players inactive first, CPU healthy scratches by role, depth, special teams and the
+  head coach's habits, the user's own list on the Depth Chart's Game Day tab (or the head coach's),
+  inactives in the box score, news and Inbox; inactive players can't take the field in any way.
 - 💡 The rest of the depth chart GUI ideas: a game-day preview of who takes the field in each
   personnel group after injuries and rotation; depth warnings fed into the Inbox; "compare at
   slot" for two players; a staff recommendation with its reason, and delegating the depth chart

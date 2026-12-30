@@ -664,6 +664,8 @@ class TradingBlockScreen(Screen):
 
         right = Card("Offers")
         self.offers_table = DataTable(["Club", "Plan", "They offer", "Value"], stretch=2)
+        self.offers_table.header_tips = {"Value": "What the offer is worth to your club on your front office's "
+                                                  "trade value scale (higher is better)."}
         self.offers_table.on_activate = lambda _k: self._open_in_trades()
         right.add(self.offers_table)
         self.note = QLabel("Put something on the block, then ask every club.")

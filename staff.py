@@ -18,7 +18,6 @@ import random
 import zlib
 
 import names
-from settings import settings
 
 # role: (title, positions taught, coordinator side)
 STAFF_ROLES = {
@@ -479,8 +478,6 @@ def season_review(lg):
     fired = g["confidence"] < 22 and g["seasons"] >= 2 and random.random() < 0.85
     if g["seasons"] < 2 and g["confidence"] < 10:
         fired = True
-    if not settings["gm_can_be_fired"]:
-        fired = False
     if fired:
         g["fired"] = True
         g["offers"] = job_offers(lg)

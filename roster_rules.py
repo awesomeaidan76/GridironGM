@@ -11,6 +11,10 @@ roster_rules.py — the league's roster rules beyond the 53-man limit.
   * Compensatory picks: teams that lose more free agents than they sign get
     extra picks at the end of rounds 3-7 of the next draft.
   * Draft picks as assets: the next two drafts' picks can be traded.
+  * Game-day inactives: 48 of the 53 dress for a game (47 unless eight of them
+    are offensive linemen), plus an emergency third quarterback who doesn't count
+    and can only come in once both active quarterbacks are out. Who sits is the
+    club's choice (front_office.choose_inactives); the rules live here.
 
 Players on the practice squad or IR stay in `team.roster` with a flag
 (`p.ps`, `p.ir`), so payroll, development and contracts keep working; only
@@ -48,6 +52,104 @@ def ps_size():
 
 def ps_salary(cap):
     return int(cap * 0.0011)
+
+
+# ── Game-day inactives ────────────────────────────────────────────────────────
+# Players who are inactive for a game stay on the 53 (`p.inactive` is set only from
+# front_office.game_week_prep until the game is over), so only availability changes.
+
+GAMEDAY_INACTIVE = 5        # 53 - 48: scales with the league's roster size setting
+GAMEDAY_OL = 8              # dress fewer offensive linemen and the limit drops by one
+OL_POSITIONS = ("OT", "IOL")
+# The fewest players a staff dresses at each spot when it has them ("OL" counts tackles and
+# guards together). A user's own list may go below these; the Game Day tab warns about it.
+GAMEDAY_MIN = {"QB": 2, "RB": 2, "WR": 4, "TE": 2, "OT": 2, "IOL": 3, "OL": GAMEDAY_OL,
+               "DT": 3, "EDGE": 3, "LB": 3, "CB": 4, "S": 3, "K": 1, "P": 1}
+
+
+def gameday_limit(dressed_ol=GAMEDAY_OL):
+    """Players who may dress for a game (48 of 53, or 47 with fewer than eight linemen)."""
+    full = max(1, settings["roster_size"] - GAMEDAY_INACTIVE)
+    return full if dressed_ol >= GAMEDAY_OL else full - 1
+
+
+def must_sit(p):
+    """Can't play this week at all: injured and not playing through it, or holding out."""
+    return bool(p.sidelined or p.holdout)
+
+
+def gameday_roster(team):
+    """The players a game-day list is chosen from: the active roster (not PS, not IR)."""
+    return [p for p in team.roster if is_active(p)]
+
+
+def _in_group(p, group):
+    return p.position == group or (group == "OL" and p.position in OL_POSITIONS)
+
+
+def dressed_counts(players):
+    """Dressed players per position, with "OL" for the whole line."""
+    out = {}
+    for p in players:
+        out[p.position] = out.get(p.position, 0) + 1
+        if p.position in OL_POSITIONS:
+            out["OL"] = out.get("OL", 0) + 1
+    return out
+
+
+def check_inactives(team, ids, emergency_qb=None):
+    """
+    Whether a list of inactive players obeys the rules: (ok, problems, warnings).
+    Problems break a rule (too many dressed, a hurt player dressed); warnings are thin spots.
+    """
+    roster = gameday_roster(team)
+    ids = set(ids)
+    if emergency_qb is not None:
+        ids.add(emergency_qb)
+    dressed = [p for p in roster if p.id not in ids]
+    counts = dressed_counts(dressed)
+    limit = gameday_limit(counts.get("OL", 0))
+    problems, warnings = [], []
+    if len(dressed) > limit:
+        why = "" if counts.get("OL", 0) >= GAMEDAY_OL else \
+            f" (only {counts.get('OL', 0)} offensive linemen dressed, so the limit is {limit})"
+        problems.append(f"{len(dressed)} players dressed: at most {limit} may be active{why}.")
+    for p in dressed:
+        if must_sit(p):
+            problems.append(f"{p.name} can't play this week ({'holding out' if p.holdout else p.injury['name'].lower()}).")
+    if emergency_qb is not None:
+        q = team.get_player(emergency_qb)
+        if q is None or q.position != "QB" or not is_active(q):
+            problems.append("The emergency third quarterback must be a quarterback on the active roster.")
+        elif sum(1 for p in dressed if p.position == "QB") < 2:
+            problems.append("An emergency third quarterback is only allowed with two quarterbacks active.")
+    for pos, n in GAMEDAY_MIN.items():
+        have = counts.get(pos, 0)
+        avail = sum(1 for p in roster if not must_sit(p) and _in_group(p, pos))
+        if have < n and have < avail:
+            warnings.append(f"Only {have} {pos} dressed (staffs usually dress {n}).")
+    return not problems, problems, warnings
+
+
+def set_inactives(lg, team, ids, emergency_qb=None):
+    """Put a game-day list in force (cleared again by clear_inactives after the game)."""
+    ids = set(ids)
+    for p in team.roster:
+        p.inactive = p.id in ids or p.id == emergency_qb
+    team.emergency_qb = emergency_qb
+    team.inactive_week = (lg.year, lg.phase, lg.week, getattr(lg, "playoff_round", 0))
+
+
+def clear_inactives(team):
+    for p in team.roster:
+        if p.inactive:
+            p.inactive = False
+    team.emergency_qb = None
+    team.inactive_week = None
+
+
+def inactive_players(team):
+    return [p for p in team.roster if p.inactive and p.id != team.emergency_qb]
 
 
 # ── Injured reserve ───────────────────────────────────────────────────────────
