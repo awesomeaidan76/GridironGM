@@ -17,6 +17,7 @@ import packages
 import position_fit as fit
 import roster_rules as rr
 import substitutions as sub
+import injuries as inj_mod
 from coach import COACH_RATINGS, COACH_RATING_LABELS, OFFENSIVE_SCHEMES, DEFENSIVE_SCHEMES
 from contracts import market_value
 from ratings import (POSITIONS, POSITION_NAMES, key_attributes, attr_abbr, ROSTER_TEMPLATE)
@@ -624,12 +625,14 @@ class RosterScreen(Screen):
             if p.injury:
                 status = f"{p.injury['name']} ({max(0, p.injury['weeks'])}w)"
                 col = T("bad")
+            elif p.recovery:
+                status, col = f"{inj_mod.stage(p)}: {p.recovery['name'].lower()}", T("warn")
             if p.ir:
                 status = "IR" + (f" · {status}" if status else "")
                 col = T("bad")
             elif p.ps:
                 status, col = "Practice squad", T("muted")
-            elif p.injury:
+            elif p.injury or p.recovery:
                 pass
             elif p.id in lg.expiring:
                 status, col = "Expiring", T("warn")
@@ -894,6 +897,10 @@ class DepthChartScreen(Screen):
             worn = sub.load_label(p.load) if not p.injury else ""
             if worn:
                 status = f"{status} · {worn}" if status else worn
+                col = col or T("warn")
+            if p.recovery and not p.injury:
+                back = inj_mod.stage(p)        # Limited (first game back) or Returning
+                status = f"{status} · {back}" if status else back
                 col = col or T("warn")
             own = p.position == base or slot in RETURN_SLOTS
             pos_tip = None if own else f"{p.ovr} at his own position ({p.position})"

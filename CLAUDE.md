@@ -28,6 +28,8 @@ stay UI-free (see `docs/ARCHITECTURE.md`).
   injuries and knocks, questionable players who played, workloads): `python tools/subs_probe.py [seed]` (~20 s).
 - Game-day inactives (CPU choices, injuries, positional coverage, emergency QB, never on the field, old saves):
   `python tests/test_inactives.py` (~1 min).
+- Injuries, three outcomes calibrated separately (frequency, severity, availability, roster responses):
+  `python tools/injury_probe.py [seasons] [seed]` (~18 s a season); model tests `python tests/test_injuries.py`.
 - Offensive system identity (pass rate, depth, personnel, shotgun, QB runs, motion per system): `python tools/schemes.py`.
 - Check several calibrate seeds before trusting a change: league talent landscapes vary a lot.
 

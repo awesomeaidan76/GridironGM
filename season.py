@@ -29,7 +29,7 @@ import substitutions as sub
 from coach import hire_from_tree, generate_coach
 from development import develop, retirement_chance
 from engine import simulate_game
-from injuries import apply_lasting_damage
+import injuries as inj_mod
 from schedule import build_schedule
 from settings import settings
 from stats import merge, fantasy_like_value, summary_line
@@ -77,7 +77,7 @@ def start_new_season(lg, first=False):
                     p.age += 1
                     old, new, note = develop(p, team, last_season=last)
                     _development_news(lg, p, team, old, new, note)
-                _offseason_heal(p)
+                _offseason_heal(p, lg, team)
                 fit.offseason_decay(p, last)
                 gained = fit.offseason_conditioning(p)
                 if gained and team.abbr == lg.user_abbr:
@@ -87,7 +87,7 @@ def start_new_season(lg, first=False):
         for p in lg.free_agents:
             p.age += 1
             develop(p, None, last_season=last)
-            _offseason_heal(p)
+            _offseason_heal(p, lg, None)
             fit.offseason_decay(p, last)
         for c in [t.coach for t in lg.teams.values()] + lg.coach_pool:
             c.age += 1
@@ -127,6 +127,10 @@ def start_new_season(lg, first=False):
         p.playoff_stats = Counter()
         p.game_log = []
 
+    # Camp: how fit each player reports (conditioning, injuries.roll_conditioning)
+    for team in lg.teams.values():
+        for p in team.roster:
+            inj_mod.roll_conditioning(p)
     lg.reset_standings()
     lg.results = {}
     lg.playoff_results = {}
@@ -162,12 +166,15 @@ def start_new_season(lg, first=False):
                                     f"{exp['label'].lower()}.", user.abbr)
 
 
-def _offseason_heal(p):
+def _offseason_heal(p, lg=None, team=None):
     p.load = 0.0                            # the offseason takes the season's wear away
+    inj_mod.fade_recurrence(p, offseason=True)
     if p.injury:
+        p.injury.pop("play", None)
         p.injury["weeks"] = p.injury.get("weeks", 0) - 26
         if p.injury["weeks"] <= 0:
-            p.injury = None
+            clear_injury(lg, team, p, quiet=True)
+    # the return period of an injury that ended last season carries over into camp
 
 
 def _development_news(lg, p, team, old, new, note):
@@ -239,20 +246,62 @@ def _apply_game(lg, res, playoff):
                 continue
             merge(p.playoff_stats if playoff else p.season_stats, line)
             p.game_log.append((wk, opp, abbr == res.home, result, Counter(line)))
+    left = max(0, len(lg.schedule) - lg.week - 1) if not playoff else 0
     for pid, name, abbr, inj_name, weeks in res.injuries:
         p = lookup.get(pid)
         if p is None or p.injury is None:
             continue
-        p.injury["new"] = True
+        inj = p.injury
+        inj["new"] = True
+        inj["year"] = lg.year
+        if weeks <= 0:
+            continue                        # a knock: nothing to record
+        inj["season_ending"] = inj.get("tier") == "season" or weeks > left + (4 if not playoff else 3)
         p.injury_history.append((lg.year, inj_name, weeks))
-        changes = apply_lasting_damage(p, p.injury)
-        if weeks >= 1 and (abbr == lg.user_abbr or p.ca >= 150):
-            out = "out for the season" if p.injury.get("season_ending") or weeks > 17 \
-                else f"out {weeks} week{'s' if weeks != 1 else ''}"
-            lg.add_news("Injury", f"{p.name} ({p.position}, {abbr}) — {inj_name}, {out}", abbr)
-        if changes and abbr == lg.user_abbr:
-            lg.add_news("Injury", f"The medical staff fear {p.name}'s {inj_name.lower()} "
-                                  f"will cost him some athleticism.", abbr)
+        inj_mod.add_recurrence(p, inj)
+        if abbr == lg.user_abbr or p.ca >= 150:
+            tier = inj_mod.TIER_LABEL.get(inj.get("tier"), "")
+            lg.add_news("Injury", f"{p.name} ({p.position}, {abbr}): {inj_name.lower()} "
+                                  f"({tier.lower()}), {inj_mod.estimate_text(inj)}", abbr)
+
+
+def clear_injury(lg, team, p, quiet=False):
+    """Medically cleared: the return period starts, and a serious injury may leave a mark."""
+    inj = p.injury
+    p.injury = None
+    if not inj:
+        return
+    inj_mod.start_return(p, inj)
+    changes = inj_mod.apply_lasting_damage(p, inj)
+    if lg is None or team is None:
+        return
+    user = team.abbr == lg.user_abbr
+    if changes and (user or p.ca >= 140):
+        lg.add_news("Injury", f"{p.name} ({p.position}, {team.abbr}) is back from his "
+                              f"{inj.get('name', 'injury').lower()}, but the medical staff fear it has "
+                              f"cost him some of his athleticism for good.", team.abbr)
+    elif user and p.ca >= 110 and not quiet:
+        more = (" He will be eased back in." if p.recovery and p.recovery.get("limited") else "")
+        lg.add_news("Injury", f"{p.name} ({p.position}) has been cleared to play.{more}", team.abbr)
+
+
+def injury_week(lg, team, p):
+    """One week for one player: the return period, recurrence fading, the injury clock."""
+    inj_mod.week_passed(p)
+    inj_mod.fade_recurrence(p)
+    if not p.injury:
+        return
+    what = inj_mod.weekly_progress(p)
+    if what == "cleared":
+        clear_injury(lg, team, p)
+    elif team is None:
+        return
+    elif what == "setback" and (team.abbr == lg.user_abbr or p.ca >= 150):
+        lg.add_news("Injury", f"{p.name} ({p.position}, {team.abbr}) has suffered a setback in his "
+                              f"recovery from a {p.injury['name'].lower()}: {p.injury['weeks']} more "
+                              f"week{'s' if p.injury['weeks'] != 1 else ''}.", team.abbr)
+    elif what == "ahead" and team.abbr == lg.user_abbr and p.ca >= 110:
+        lg.add_news("Injury", f"{p.name} ({p.position}) is ahead of schedule in his recovery.", team.abbr)
 
 
 def _post_week(lg, results):
@@ -262,22 +311,13 @@ def _post_week(lg, results):
         if team.abbr not in played:
             for p in team.roster:
                 p.load = sub.rest_load(p.load)
-    # Injury clock
+    # Injury clock and return periods
     for team in lg.teams.values():
         for p in team.roster:
-            inj = p.injury
-            if not inj:
-                continue
-            if inj.pop("new", False):
-                if inj["weeks"] <= 0:
-                    p.injury = None
-                continue
-            inj["weeks"] -= 1
-            if inj["weeks"] <= 0:
-                p.injury = None
-                if team.abbr == lg.user_abbr and p.ca >= 110:
-                    lg.add_news("Injury", f"{p.name} ({p.position}) has been cleared to play.",
-                                team.abbr)
+            injury_week(lg, team, p)
+    for p in lg.free_agents:
+        if p.injury or p.recovery:
+            injury_week(lg, None, p)
 
     # Morale
     for res in results:
@@ -484,14 +524,7 @@ def play_playoff_round(lg):
 def _post_playoff_injuries(lg):
     for team in lg.teams.values():
         for p in team.roster:
-            if p.injury:
-                if p.injury.pop("new", False):
-                    if p.injury["weeks"] <= 0:
-                        p.injury = None
-                    continue
-                p.injury["weeks"] -= 1
-                if p.injury["weeks"] <= 0:
-                    p.injury = None
+            injury_week(lg, team, p)
 
 
 # ── End of season ─────────────────────────────────────────────────────────────

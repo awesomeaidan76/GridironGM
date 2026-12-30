@@ -42,7 +42,7 @@ C++ classes). Widgets read from it and call its commands.
 
 | Object | Key fields |
 |---|---|
-| **Player** | `attrs` (≈60 attributes, 1-100), `hidden` traits (consistency, work_rate, temperament, adaptability, ambition, big_game), `pa`, cached `_ca` (1-200), position, archetype, age, `curve_shift` (personal growth/decline ages), contract `{salary, years, signed, length, bonus, guaranteed, guar_left}`, injury, morale, reputation, `season_stats`/`playoff_stats` (counters), `career` {year: stats}, flags `ps` (practice squad), `ir` (injured reserve), `holdout`, `inactive` (game day only), `potw` |
+| **Player** | `attrs` (≈60 attributes, 1-100), `hidden` traits (consistency, work_rate, temperament, adaptability, ambition, big_game), `pa`, cached `_ca` (1-200), position, archetype, age, `curve_shift` (personal growth/decline ages), contract `{salary, years, signed, length, bonus, guaranteed, guar_left}`, injury `{name, region, tier, weeks, total, est, season_ending, lasting}`, `recovery` (return period), `recur` (recurrence by region), `cond` (conditioning), `inj_clock`, `lasting`, morale, reputation, `season_stats`/`playoff_stats` (counters), `career` {year: stats}, flags `ps` (practice squad), `ir` (injured reserve), `holdout`, `inactive` (game day only), `potw` |
 | **Team** | roster (list of Player; PS and IR players stay in it with flags), `depth_overrides`, `tactics` (user sliders 0-100), coach, `staff` {role: StaffMember}, `scouts`, `owner`, facilities, scouting, dead_cap, history |
 | **Coach** | ratings 1-20 (offense, defense, development, motivation, game_management, adaptability, discipline), offensive and defensive scheme, `tendencies` (pass_lean, deep, outside, qb_run, heavy, tempo, screen, committee, play_action, rpo, trick, blitz, zone, two_high, aggression) |
 | **League** | teams, structure (conference → division → teams), phase, week, schedule, results, standings, draft class and order (`draft_order` (round, pick, owner), `draft_orig`, `draft_comp`), `pick_owner`, free_agents, history, news, `pipeline` (talent per position group), `archetype_weights`, `rules` (competition committee), `gm` (owner confidence, reputation, history), `game_records`, `weekly_awards`, `negotiations` |
@@ -282,15 +282,27 @@ and `dpkg|` snaps.
    5. **Pass:** choose the concept (screen/short/medium/deep, play-action, flea-flicker). Pressure is a sigmoid of pass rush minus protection; under pressure the QB is sacked, scrambles (`SCRAMBLE_BASE` 0.08 + his speed) or throws it away. Each receiver gets an *openness* score from route skill vs coverage. The QB's read is a softmax over the receivers, sharper for better processors. Then roll completion, interception and drops, and draw yards after the catch from an exponential distribution plus breakaway chances.
    6. **Run:** choose the concept (inside/outside zone, duo, split zone, power, counter, trap, lead, draw, toss, crack toss, pin and pull, buck sweep, jet sweep, reverse, wildcat, designed QB counter and QB power, and the option family: zone read, inverted veer, midline, speed and triple option) from the coach's system (`playbook.SCHEME_RUNS`). Split zone uses the tight end or fullback as the kick-out blocker and the QB runs use the back as a lead blocker (`lead` in `trenches.run_matchups`); crack toss depends on the receivers' run blocking; duo gains against two-high shells. Option plays read an unblocked defender: the QB's decision making against the defender's recognition decides give, keep or pitch and whether the read was right. Blocking vs the front (plus the defensive call) gives `bd`; carrier skill vs tacklers gives `rd`. These set the stuff chance, a short "sure" gain (Gaussian, mean `RUN_BASE_MEAN` 2.1 before blocking), a long-tailed extra (exponential) and breakaway chances — the NFL shape: median 3 yards, mean ~4.3, about 10% of runs going for 10+.
    7. Resolve: post-snap penalties, injuries, momentum swings, the clock, first downs and turnovers.
-      Injuries (`GameSim._injury_check`): each check's chance is `INJURY_BASE (0.0122) × exposure × (1.55 − durability/100)
-      × injury_rate × tiredness`, where the exposure comes from `injuries.EXPOSURE` by role: the ball carrier
-      on every touch, the tackler, the target and his defender on a contested incompletion, a sacked or hit
-      quarterback, and on every scrimmage play one blocker (a lineman, or a tight end on runs) and one
-      defensive lineman, plus on passes one receiver in his route and one defensive back in coverage
-      (`_snap_units` lists who is on the field). The weights put about a tenth of injuries on running backs
-      and a third in the trenches, close to NFL shares. A player playing through a questionable injury
-      (`injury["play"]`, set by `front_office.game_week_prep`) is checked at `substitutions.HURT_EXPOSURE`
-      times the exposure and plays with `HURT_FORM` less form. An injury with no games to miss is a knock:
+      Injuries (`GameSim._injury_check` → `injuries.py`, three separately calibrated systems; check with
+      `tools/injury_probe.py`). **Frequency:** each real event is one opportunity,
+      `P = 1 − (1 − BASE)^(E·R)` (`injuries.chance`, BASE 0.0225), where E is the event's exposure
+      (`injuries.EXPOSURE`: carrier, tackler, `open_field` for both men when a tackle ends a 12+ yard gain,
+      contested target and defender, route, coverage, blocker, rusher, `shed` for a linebacker on runs, sack
+      and QB hit) and `R = durability × age × (1 + load/80) × fatigue × H`. Durability
+      (`injury_resistance`, 70 = 1.0) does not decline with age; age is `1 + 0.045·(age − body clock + 1)^1.4`
+      past a personal body clock (the player's own decline age from `Player.curve` plus `inj_clock`), so it
+      differs by position and player. `H = Σ w_t·m_t / Σ w_t` over the injury types the event can cause
+      (`MECHANISM` mixes contact / twist / strain / pile weights per event, `POSITION_TYPES` reweights by
+      position), with `m_t = (1 + recurrence[region])` and, for soft-tissue types, conditioning
+      (`Player.cond`, rolled each camp from work rate, stamina and holdouts) and fatigue again. **Severity:**
+      the type is drawn from the same weights, then a grade from `INJURY_TYPES` (knock / minor / moderate /
+      serious / season, games, lasting-damage chance); durability plays no part, `recovery_mult` (age, work
+      rate) and the Injury Severity setting scale the games. Knocks and minor injuries are named on the
+      sideline, anything worse is "to be evaluated after the game". A player playing through a questionable
+      injury (`injury["play"]`, set by `front_office.game_week_prep`) is checked at
+      `substitutions.HURT_EXPOSURE` times the exposure and plays with `HURT_FORM` less form. Players in a
+      return period (`Player.recovery`) start short of game shape (`kickoff_rust`) and play with
+      injury-specific attribute penalties (`recovery_penalties`, in `GameSim.e` via `_rpen`). An injury with
+      no games to miss is a knock:
       after `KNOCK_SNAPS` snaps the staff may send him back in (`_knock_returns`,
       `substitutions.knock_return_chance`: score, playoffs, the coach's protectiveness, the club's youth
       credit, the user's injury policy); he is listed in `GameResult.returned`.
@@ -505,7 +517,12 @@ CPU club that `front_office.eliminated` says is out of the race raises its youth
 workload (`Player.load`). Things that happen weekly, in `_post_week` (plus single-game records after
 every game):
 - teams on a bye shed most of their workload;
-- injuries heal;
+- injuries heal (`season.injury_week`): the injury clock runs with occasional setbacks (strains most) and
+  early returns (`injuries.weekly_progress`); a cleared player starts a return period (`start_return`:
+  Limited for his first game, then Returning for 1-6 games with fading region-specific penalties), a
+  serious injury flagged `lasting` at diagnosis takes its permanent toll at clearance
+  (`apply_lasting_damage`, never durability), and recurrence risk (`Player.recur`, by body region) fades
+  3% a week and ~45% each offseason; free agents heal too;
 - morale moves;
 - news is written;
 - scouts learn about prospects;
@@ -640,6 +657,15 @@ department reading potential (`seen_pa`), plan noise, training choices and `smar
 and `lineup_loss` apply) come from each club's own people. `tools/fo_probe.py` checks the front offices: lopsided offers (2-3 depth players for a star or a
 starting QB) and fair swaps against every CPU club, and with `--season` a season's trades, young stars lost
 in re-signing, extensions and payrolls.
+
+### Injury cover
+`front_office.injury_cover` (from `free_agency.in_season_moves`) looks once at each CPU starter newly out
+`INJ_EVAL_WEEKS` (3) or more: the next man up against the best healthy free agent at the position. It signs
+only when the free agent beats the backup by `cover_margin` OVR points (5, lower for buyers, active GMs and
+long injuries, higher for sellers, youth-minded GMs, short injuries and a young backup with upside), within
+the cap; otherwise the depth chart promotes the backup (news for notable starters). The count-based
+emergency signings stay as the floor. CPU depth charts ease a returning starter in for his first game
+(`team.depth_score − injuries.ease_points`).
 
 ## 5. How eras emerge (no presets)
 

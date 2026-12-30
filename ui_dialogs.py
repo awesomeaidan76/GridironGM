@@ -9,6 +9,7 @@ from PyQt6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QFor
                              QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton,
                              QScrollArea, QSlider, QSpinBox, QTabWidget, QVBoxLayout, QWidget)
 
+import injuries as inj_mod
 import free_agency as fa
 import position_fit as fit
 import save_manager
@@ -100,12 +101,20 @@ class PlayerDialog(BaseDialog):
         if p.years_to_peak() > 0 and p.dev_profile() != "Normal":
             chips.addWidget(Chip("Raw — hard to project" if p.dev_profile() == "Raw"
                                  else "Polished — easier to project"))
+        import injuries as inj_mod
         if p.injury and p.injury.get("play"):
             chips.addWidget(Chip(f"Playing through {p.injury['name'].lower()}", T("warn")))
         elif p.injury:
             q = " — questionable" if p.injury.get("weeks") == 1 and not p.ir else ""
-            chips.addWidget(Chip(f"Injured: {p.injury['name']} ({max(0, p.injury['weeks'])} wk){q}",
+            st = inj_mod.stage(p)
+            st = f"{st}: " if st and st != "Questionable" else ""
+            chips.addWidget(Chip(f"{st}{p.injury['name']} ({max(0, p.injury['weeks'])} wk){q}",
                                  T("bad")))
+        elif p.recovery:
+            chips.addWidget(Chip(f"{inj_mod.stage(p)} from {p.recovery['name'].lower()}", T("warn")))
+        prone = inj_mod.prone_label(p)
+        if prone:
+            chips.addWidget(Chip(prone, T("warn")))
         import substitutions as sub
         worn = sub.load_label(p.load)
         if worn and not p.injury:
@@ -455,11 +464,20 @@ class PlayerDialog(BaseDialog):
         aw.body.addStretch(1)
         right.addWidget(aw)
         inj = Card("Injury History")
+        inj.add(QLabel(f"Conditioning: {inj_mod.conditioning_label(inj_mod.conditioning(p))}"))
+        if p.recovery and p.recovery.get("pen"):
+            names = ", ".join(a.replace("_", " ") for a in p.recovery["pen"])
+            inj.add(QLabel(f"Still coming back: {names} "
+                           f"({p.recovery['left']} game{'s' if p.recovery['left'] != 1 else ''} to go)"))
         if p.injury_history:
             for yr, nm, wk in p.injury_history[-10:][::-1]:
-                inj.add(QLabel(f"{yr}  ·  {nm}  ({wk} wk)"))
+                tier = inj_mod.TIER_LABEL.get(inj_mod.tier_of(nm, wk), "")
+                inj.add(QLabel(f"{yr}  ·  {nm}  ({wk} wk, {tier.lower()})"))
         else:
             inj.add(QLabel("Clean bill of health."))
+        for yr, nm, ch in (getattr(p, "lasting", None) or [])[-3:]:
+            lost = ", ".join(f"{a.replace('_', ' ')} {v}" for a, v in ch)
+            inj.add(QLabel(f"Lasting damage ({yr} {nm.lower() if nm else 'injury'}): {lost}"))
         inj.body.addStretch(1)
         right.addWidget(inj)
         lay.addLayout(right, 2)

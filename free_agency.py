@@ -326,6 +326,7 @@ def in_season_moves(lg):
                 if not ps or not rr.promote(lg, team, ps[0])[0]:
                     break
             continue
+        fo.injury_cover(lg, team)
         rr.fill_active_roster(lg, team)
         healthy = {pos: len(team.players_at(pos, healthy_only=True)) for pos in POSITIONS}
         need = {"QB": 2, "RB": 2, "WR": 4, "TE": 2, "OT": 2, "IOL": 4, "DT": 3, "EDGE": 3,

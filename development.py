@@ -461,10 +461,8 @@ def develop(player, team, last_season=None):
         for attr in random.sample(MENTAL_ATTRS, 2):
             if POSITION_WEIGHTS[player.position].get(attr, 0) > 0 and random.random() < 0.6:
                 player.attrs[attr] = min(99, player.attrs[attr] + 1)
-    # Ageing bodies get more fragile
-    if age >= 29:
-        player.attrs["injury_resistance"] = max(1, player.attrs["injury_resistance"]
-                                                - random.choice([0, 1, 1, 2]))
+    # Durability is his body's make-up and does not erode with age: the risk that rises as he ages
+    # is his body clock (injuries.age_mult), so the two are not counted twice.
     player.recalc()
     if player.ca > player.pa:
         player.pa = player.ca
