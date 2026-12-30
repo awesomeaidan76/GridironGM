@@ -1021,6 +1021,8 @@ def league_readings(lg):
     """League averages behind SETTING_READINGS: this regular season once 4+ weeks are played,
     otherwise last season's. Returns (averages dict, 'this season' / 'last season' / '')."""
     from eras import season_averages
+    if lg is None:                       # Settings opened from the main menu
+        return {}, ""
     games = [g for w in sorted(lg.results) for g in lg.results[w]] if getattr(lg, "results", None) else []
     if len(games) >= 4 * max(1, len(lg.teams) // 2):
         avg = dict(season_averages(games))

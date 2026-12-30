@@ -15,8 +15,9 @@ import free_agency as fa
 import save_manager
 import season as season_mod
 from settings import settings
-from ui_dialogs import LoadDialog, PlayerDialog, SettingsDialog, TeamDialog
+from ui_dialogs import PlayerDialog, SettingsDialog, TeamDialog
 from ui_live import LiveGameDialog, has_live_data
+from ui_menu import LoadDialog, icon
 import inbox
 from ui_screens_club import (CapPlannerScreen, DepthChartScreen, FinancesScreen, HomeScreen, InboxScreen,
                              RosterScreen, StaffScreen, TacticsScreen, GamePlanScreen)
@@ -123,6 +124,7 @@ class MainWindow(QMainWindow):
         self.worker = None
         self.current = "home"
         self.setWindowTitle(f"Gridiron GM — {lg.user_team.full_name}")
+        self.setWindowIcon(icon("gridiron"))
         self.resize(1440, 900)
         self.setMinimumSize(1180, 720)
 
@@ -217,6 +219,7 @@ class MainWindow(QMainWindow):
         fm.addAction("Settings…").triggered.connect(self.open_settings)
         fm.addAction("Toggle Light / Dark").triggered.connect(self.toggle_theme)
         fm.addSeparator()
+        fm.addAction("Main Menu").triggered.connect(self.main_menu)
         fm.addAction("Quit").triggered.connect(self.close)
         file_btn.setMenu(fm)
         lay.addWidget(file_btn)
@@ -394,16 +397,19 @@ class MainWindow(QMainWindow):
         return f"{lg.user_abbr} {lg.year} {lg.week_label}"
 
     def quick_save(self):
+        """Save under this career's name. True if it worked."""
         if self.busy:
-            return
+            return False
         name = getattr(self.lg, "save_name", None) or f"{self.lg.user_abbr} career"
         try:
             path = save_manager.save(self.lg, name)
             self.lg.save_name = name
             self.status(f"Saved to {os.path.basename(path)}")
+            return True
         except Exception as e:
             log_error(traceback.format_exc())
             info(self, "Save failed", str(e))
+            return False
 
     def save_as(self):
         if self.busy:
@@ -460,28 +466,51 @@ class MainWindow(QMainWindow):
                     scr.partner.clear()
             self.goto("home")
             return
-        # Walked away: back to the start menu
+        # Walked away: back to the main menu
+        self._to_menu()
+
+    def main_menu(self):
+        """Game -> Main Menu: leave this career (saving it first if you like)."""
+        if self.busy or not self._ask_to_save("Main menu", "Save your career before going to the main menu?"):
+            return
+        self._to_menu()
+
+    def _to_menu(self):
         from main import choose_league
         self._skip_close_prompt = True
-        lg = choose_league()
+        # Hiding the only window would end the program before the menu opens
+        app = QApplication.instance()
+        app.setQuitOnLastWindowClosed(False)
+        self.hide()
+        try:
+            lg, screen = choose_league()
+        finally:
+            app.setQuitOnLastWindowClosed(True)
         if lg is not None:
-            self._replace_with(lg)
+            win = self._replace_with(lg)
+            if screen:
+                win.goto(screen)
         else:
             self.close()
+            app.quit()
 
-    def closeEvent(self, event):
-        if getattr(self, "_skip_close_prompt", False) or not settings["confirm_actions"]:
-            event.accept()
-            return
-        btn = QMessageBox.question(self, "Quit", "Save your career before quitting?",
+    def _ask_to_save(self, title, question):
+        """Offer to save. False if the user changed their mind, or the save failed."""
+        if not settings["confirm_actions"]:
+            return True
+        btn = QMessageBox.question(self, title, question,
                                    QMessageBox.StandardButton.Save | QMessageBox.StandardButton.Discard
                                    | QMessageBox.StandardButton.Cancel)
-        if btn == QMessageBox.StandardButton.Cancel:
-            event.ignore()
-            return
         if btn == QMessageBox.StandardButton.Save:
-            self.quick_save()
-        event.accept()
+            return self.quick_save()
+        return btn != QMessageBox.StandardButton.Cancel
+
+    def closeEvent(self, event):
+        if getattr(self, "_skip_close_prompt", False) \
+                or self._ask_to_save("Quit", "Save your career before quitting?"):
+            event.accept()
+        else:
+            event.ignore()
 
     # ── Simulation ───────────────────────────────────────────────────────────
 

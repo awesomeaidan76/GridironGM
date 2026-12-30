@@ -11,12 +11,13 @@ there, so porting is a matter of translating it, not inventing it.
 ┌──────────────────────────────────────────────────────────────┐
 │ UI (PyQt6 today, Unreal UMG later)                           │
 │   ui_main.py, ui_screens_*.py, ui_dialogs.py, ui_live.py,    │
-│   ui_widgets.py, ui_theme.py, ui_stats.py                    │
+│   ui_menu.py, ui_widgets.py, ui_theme.py, ui_stats.py        │
 ├──────────────────────────────────────────────────────────────┤
 │ Game flow (no UI code at all)                                │
 │   season.py   — the Continue button: weeks, playoffs, phases │
 │   inbox.py    — decisions waiting on the user (to-do list)   │
 │   save_manager.py — save / load / JSON export                │
+│   menu_summary.py — what the main menu shows about a save    │
 ├──────────────────────────────────────────────────────────────┤
 │ League systems                                               │
 │   free_agency.py, trades.py, market.py, draft.py,            │
@@ -47,6 +48,12 @@ Tables go through `ui_widgets.DataTable`: name columns are never narrower than t
 scrolls sideways instead), headers line up with the values under them, and overall ratings are drawn as colored
 chips. `settings.LOOK_VERSION` moves people who never changed the old look to the new one and leaves their own
 choices alone. `tools/ui_shots.py` draws every screen to pictures.
+
+**Before a career is open.** `ui_menu.py` holds the main menu, New Career and Load Game. Every save writes a small
+JSON file next to itself (`career.gsav.json`, built by `menu_summary.build`) with the club, latest scores,
+headlines, leaders and division table, so the menu and the Load screen never have to open the league. The file
+is a display copy: it is rebuilt when missing or out of date, a failure to write it never stops a save, and
+building it leaves the league and the random numbers untouched. `shortcut.py` makes the Windows desktop icon.
 
 ## 2. Data model
 

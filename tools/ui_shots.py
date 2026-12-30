@@ -40,12 +40,12 @@ def parse_args():
 def make_league(args):
     """A league a few weeks into its first season (or the one kept in --save)."""
     import season
-    import ui_dialogs
+    import ui_menu
     if args.save and os.path.exists(args.save):
         with open(args.save, "rb") as f:
             return pickle.load(f)
     random.seed(args.seed)
-    dlg = ui_dialogs.NewGameDialog()
+    dlg = ui_menu.NewGameDialog()
     dlg.generate()
     dlg.table.setCurrentCell(5, 0)
     dlg._show(dlg.table.selected_key())
@@ -123,11 +123,29 @@ def main():
         return not only or name in only
 
     lg = make_league(args)
-    if wanted("start"):
-        dlg = ui_dialogs.StartDialog()
+    import save_manager
+    import ui_menu
+    save_manager.SAVE_DIR = os.path.join(scratch, "saves")
+    save_manager.AUTO_DIR = os.path.join(scratch, "saves", "autosaves")
+    save_manager.EXPORT_DIR = os.path.join(scratch, "saves", "exports")
+    for name in ("welcome", "start", "load"):
+        if name == "start":                       # the menu before and after there is a save
+            save_manager.save(lg, "My career")
+        if wanted(name):
+            dlg = ui_menu.LoadDialog() if name == "load" else ui_menu.MainMenu()
+            if name != "load":
+                dlg.resize(width, height)
+            dlg.show()
+            shoot(dlg, name)
+            dlg.close()
+    if wanted("newcareer"):
+        state = random.getstate()
+        random.seed(args.seed)
+        dlg = ui_menu.NewGameDialog(club="NOL")
         dlg.show()
-        shoot(dlg, "start")
+        shoot(dlg, "newcareer")
         dlg.close()
+        random.setstate(state)
     win = ui_main.MainWindow(lg)
     win.resize(width, height)
     win.show()

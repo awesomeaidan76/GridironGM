@@ -10,12 +10,17 @@ play-by-play simulation built to behave like real NFL football — for one seaso
    To keep your careers, copy the `saves` folder from your previous version into it.
 3. Double-click `Play.bat`. The first launch installs PyQt6 (about a minute).
 
+4. For an icon on your desktop, choose **Add desktop icon** in the main menu. From then on, double-click
+   the icon to play, with no black console window.
+
 On other systems: `pip install PyQt6` then `python main.py`.
 
 ## Controls
 - Continue = Ctrl+Space, Save = Ctrl+S. The Sim menu jumps further ahead.
 - Back / Forward through the screens you visited = Alt+Left / Alt+Right (or the ◀ ▶ buttons).
 - Tables remember how you sorted them and filter chips remember your choice (`ui_state.json`).
+- The main menu shows the news, scores, leaders and next match of your latest career. Its links open that
+  career on the matching screen. Game -> Main Menu brings you back to it.
 - Game menu: Save As, Load, Export League to JSON, Settings.
 
 ## Latest changes (version 7)
