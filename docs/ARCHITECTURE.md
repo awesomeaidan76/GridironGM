@@ -244,7 +244,7 @@ and `dpkg|` snaps.
 
 1. **Setup.**
    - Each side gets a game plan from `Team.gameplan()`: coach tendencies, plus what the roster is good at, plus the user's sliders.
-     The planned pass rate is 0.545 + `PASS_LEAN_SPREAD` (0.15) × the coach's pass lean + a roster lean (tanh, ±0.07),
+     The planned pass rate is 0.54 + `PASS_LEAN_SPREAD` (0.15) × the coach's pass lean + a roster lean (tanh, ±0.07),
      squashed smoothly toward 0.24-0.78 (no hard clip), so the run-heaviest and pass-happiest systems land near the
      NFL's historical extremes once game script is added.
    - Each player gets a **game-day form** value. It comes from consistency, morale, motivation, home field and big-game ability, carried over from his last game (an AR(1) process) so that hot and cold streaks form.
@@ -340,7 +340,7 @@ and `dpkg|` snaps.
 7. **Quarterback decisions.** Each receiver's read weight (`_receivers`) is his slot prior (WR1-4, TE1-2,
    back) × `e^(RECV_DRAW × (OVR at his slot − 74))` (`RECV_DRAW` 0.02, so a tight end and a receiver of the
    same standing draw alike) × up to `REP_TOUCH` (8%) for reputation × the game plan's target weights ×
-   `busy` (within a game, a receiver past six targets draws extra attention; nothing looks at his season
+   `busy` (within a game, a receiver past six targets draws extra attention, `busy` = 1 / (1 + 0.12 × targets over six); nothing looks at his season
    totals). The concept, not only the pecking order, picks the first read: the read weight is shaken by a
    lognormal with sd `READ_ORDER_SD` (0.9), so the third receiver or the second tight end is the primary on
    some plays. **No stat caps:** carries, targets and sacks are never limited by a season count; extremes
@@ -356,7 +356,7 @@ and `dpkg|` snaps.
    **Who makes the tackle** (`_pick_tackler`): every defender near the play has a chance, weighted by where
    it ended (`TACKLE_ZONE`: line, second level, open field, after a catch), the side for outside runs
    (`TACKLE_OUTSIDE`) and his pursuit/tackling/speed against his position's norm (`TACKLE_NORM`, e-fold
-   `TACKLE_SKILL` 32 points); the man in coverage makes 25% of tackles after a catch himself. `TACKLE_ASSIST`
+   `TACKLE_SKILL` 40 points); the man in coverage makes 25% of tackles after a catch himself. `TACKLE_ASSIST`
    (0.30) of tackles are shared; driving a runner out of bounds credits a tackle `OOB_TACKLE` (60%) of the
    time. Incompletions: `BATTED_SHARE` (3.5%) of short and medium ones are batted at the line (taller
    linemen, shorter quarterbacks: a pass defended for the lineman); `PD_HELP` (22%) of medium and deep
