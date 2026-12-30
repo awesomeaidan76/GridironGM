@@ -17,7 +17,7 @@ from glossary import SETTING_DESC, league_readings, setting_reading
 from settings import settings, SPEC, GROUPS as SETTING_GROUPS
 from stats import summary_line
 from ui_theme import PAGE, ROW, T
-from ui_widgets import (DataTable, ovr_cell, cell, h_label, info, money, personality, speed_word)
+from ui_widgets import (DataTable, ovr_cell, team_ovr_cell, cell, h_label, info, money, personality, speed_word)
 
 
 class BaseDialog(QDialog):
@@ -537,7 +537,7 @@ class JobOffersDialog(QDialog):
             t = lg.teams[abbr]
             rec = lg.standings.get(abbr)
             ov = lg.team_rating(t)
-            rows.append([t.full_name, rec.wlt() if rec else "", ovr_cell(ov),
+            rows.append([t.full_name, rec.wlt() if rec else "", team_ovr_cell(ov),
                          getattr(getattr(t, "owner", None), "patience", 10)])
             keys.append(abbr)
         self.table.set_rows(rows, keys)

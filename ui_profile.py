@@ -27,7 +27,7 @@ from stats import merge, summary_line
 from ui_dialogs import CompareDialog, OfferDialog, PositionChangeDialog
 from ui_menu import ShortLabel
 from ui_shell import Band
-from ui_theme import GAP, PAGE, ROW, T, accent, morale_color, ovr_color
+from ui_theme import GAP, PAGE, ROW, T, accent, morale_color, ovr_color, team_color
 from ui_widgets import (SPEED_COLORS, AttrBar, Card, Chip, DataTable, LineChart, PotentialBar, StatTile, TeamBadge,
                         cell, clear_layout, confirm, fit_cell, h_label, money, ovr_cell, personality, pot_cell,
                         pot_text, speed_cell, speed_word, trait_word, trend_cell)
@@ -216,7 +216,7 @@ class PlayerPage(DetailPage):
         if settings["show_pa_number"] and show:
             bar = PotentialBar(shown, *p.scouted_pot_range(scouting))
             bar.setToolTip("Solid: his rating today. Shaded: where your scouts think he could end up. "
-                           "The marks are a backup (55), an average starter (74), a Pro Bowler (82) and an elite "
+                           "The marks are a backup (65), an average starter (77), a Pro Bowler (84) and an elite "
                            "player (90).")
             right.addWidget(bar)
         right.addStretch(1)
@@ -773,7 +773,7 @@ class TeamPage(DetailPage):
             band.fact("Record", rec.wlt())
         for k, name in (("OFF", "Offense"), ("DEF", "Defense"), ("OVR", "Overall")):
             v = lg.team_rating(team, k)
-            band.fact(name, v, ovr_color(v))
+            band.fact(name, v, team_color(v))
         band.fact("Cap space", money(team.cap_space(lg.salary_cap)))
         if lg.user_abbr and team.abbr != lg.user_abbr:
             tb = QPushButton("Propose Trade…")

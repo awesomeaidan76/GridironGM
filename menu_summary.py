@@ -193,7 +193,7 @@ def _leaders(players):
                          "value": f"{v:,g} {unit}".strip()})
     if rows:
         return {"title": "leaders", "rows": rows}
-    best = sorted(players, key=lambda pt: -pt[0].ovr)[:len(LEADER_STATS)]
+    best = sorted(players, key=lambda pt: -pt[0].grade)[:len(LEADER_STATS)]
     return {"title": "best players",
             "rows": [{"label": p.position, "name": p.name, "pos": p.position, "team": abbr,
                       "value": f"{p.ovr} OVR"} for p, abbr in best]}
@@ -219,7 +219,7 @@ def _star(lg):
                     "stats": [[f"{_stat(line, key):g}", label] for key, label in cols]}
     if not lg.user_team.roster:
         return None
-    p = max(lg.user_team.roster, key=lambda q: q.ovr)
+    p = max(lg.user_team.roster, key=lambda q: q.grade)
     return {"title": "Your best player", "name": p.name, "pos": p.position,
             "stats": [[str(p.ovr), "OVR"], [str(p.age), "Age"], [str(p.reputation), "Fame"]]}
 

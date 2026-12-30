@@ -475,7 +475,7 @@ def season_review(lg):
     elif exit_round >= 0:
         score += 4
     # A young team that improved gets some grace
-    young = [p for p in team.roster if p.age <= 25 and p.ovr >= 75]
+    young = [p for p in team.roster if p.age <= 25 and p.grade >= 75]
     score += min(6, len(young))
     patience = team.owner.patience
     score *= 1.15 - patience / 40.0

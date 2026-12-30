@@ -87,9 +87,9 @@ TRAIT_DESC = {
 
 RATING_DESC = [
     ("OVR (Overall)", "How good the player is right now at his position, 1-99. The scale is the same at "
-                      "every position: 74 is an average starter, 82+ Pro Bowl level, 90+ elite. "
-                      "Depth players sit in the 60s and fringe players in the 50s. "
-                      "A 74 kicker and a 74 quarterback are equally good at their jobs, not equally valuable."),
+                      "every position: 77 is an average starter, 84+ Pro Bowl level, 90+ elite. "
+                      "Depth players sit around 70 and fringe players in the low 60s and below. "
+                      "A 77 kicker and a 77 quarterback are equally good at their jobs, not equally valuable."),
     ("POT (Potential)", "How good he could become if his development goes well. It is a ceiling, not a forecast: "
                         "two 60s can be a 60 with room for 90 and a 60 with room for 65. About one young player in "
                         "ten beats it, roughly four in ten finish close to it, and the rest fall short, some of them "
@@ -169,7 +169,7 @@ RATING_DESC = [
      "future starters underneath. Most go in the late rounds or undrafted, and many never get their chance. Scouting "
      "a prospect thoroughly shows you part of it. Once he is on your roster your coaches see what they have; other "
      "clubs catch on after a season or two."),
-    ("Tiers", "Elite 90+, Pro Bowl 82-89, Starter 72-81, Rotation 67-71, Backup 60-66, Fringe below 60."),
+    ("Tiers", "Elite 90+, Pro Bowl 84-89, Starter 76-83, Rotation 71-75, Backup 65-70, Fringe below 65."),
     ("Team ratings (OVR / OFF / DEF)", "A club's standing in its own league this season, built from its starters "
      "at every position. 74 is the league's average club in each unit; a few points either way is a small edge, "
      "ten or more a big one. Offense and defense are rated separately, so a club can be strong on one side and "
@@ -617,7 +617,7 @@ def front_office_desc():
 
 COLUMN_DESC = {
     # Players and contracts
-    "OVR": "Overall: how good he is right now at his position, 1-99. 74 is an average starter, 82+ Pro Bowl, "
+    "OVR": "Overall: how good he is right now at his position, 1-99. 77 is an average starter, 84+ Pro Bowl, "
            "90+ elite. For a club, its rating from its starters this season (74 = the league's average club).",
     "OFF": "Offense rating: a club's starters on offense, quarterback included (74 = the league's average offense).",
     "DEF": "Defense rating: a club's starters on defense (74 = the league's average defense).",
@@ -628,7 +628,7 @@ COLUMN_DESC = {
              "means he still has room but isn't growing into it.",
     "OVR est": "Your scouts' estimate of his overall rating. More scouting narrows the error.",
     "POT est": "Your scouts' estimate of his potential. More scouting narrows the error.",
-    "Overall": "Overall rating. For players 1-99 (74 = average starter); for coaches, staff and scouts, "
+    "Overall": "Overall rating. For players 1-99 (77 = average starter); for coaches, staff and scouts, "
                "their all-round ability.",
     "Proj": "Where your scouts project him to be drafted.",
     "Scouted": "How thoroughly your scouts have seen him. Better-scouted prospects have more accurate estimates.",

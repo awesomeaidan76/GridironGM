@@ -81,7 +81,7 @@ def action_items(lg):
     if ph in ("season_end", "resign"):
         exp = sorted((p for p in team.roster if p.id in lg.expiring), key=lambda p: -fa.player_value(p))
         tag_ok = getattr(team, "tag_year", None) != lg.year
-        key = [p for p in exp if p.id in starters or p.ovr >= 70]
+        key = [p for p in exp if p.id in starters or p.grade >= 70]
         for p in key:
             actions = [("negotiate", "Re-sign")]
             if tag_ok:
@@ -105,7 +105,7 @@ def action_items(lg):
     # In season: final-year starters who can be extended now
     if ph in IN_SEASON:
         for p in team.roster:
-            if p.id in starters and p.contract and p.contract["years"] <= 1 and p.ovr >= 74 \
+            if p.id in starters and p.contract and p.contract["years"] <= 1 and p.grade >= 74 \
                     and not getattr(p, "holdout", False):
                 out.append(_item(
                     "extension", 3, f"{p.position} {p.name} is in the last year of his deal",

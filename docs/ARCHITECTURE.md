@@ -73,15 +73,17 @@ building it leaves the league and the random numbers untouched. `shortcut.py` ma
 | **League** | teams, structure (conference → division → teams), phase, week, schedule, results, standings, draft class and order (`draft_order` (round, pick, owner), `draft_orig`, `draft_comp`), `pick_owner`, free_agents, history, news, `pipeline` (talent per position group), `archetype_weights`, `rules` (competition committee), `gm` (owner confidence, reputation, history), `game_records`, `weekly_awards`, `negotiations` |
 
 **Ratings.** `ca = (weighted_avg(attrs, position) - 20) * 2.6`, clamped to
-1-200. The displayed OVR is position-relative:
+1-200. The rating built from it (the grade) is position-relative:
 `74 + 8.7 * (ca - mean_pos) / sd_pos`, softened above 86. Each position is
 anchored to the distribution of its starters (`ratings.OVR_ANCHORS`).
 
 Two scales come from that number. `Player.grade` is what clubs decide by (trade value, cuts, re-signings,
-inactives, target shares); below 62 it falls 0.62 points per point. `Player.ovr` is what the user reads: equal
-to the grade from 70 (`OVR_LIFT`) up, and 0.50 points per point of ability below it (`LIFT_SLOPE`), so depth
-players read higher without changing order. A grade of 64 reads 67, 55 reads 60, 48 reads 55. New CPU rules must
-use `grade`, so the look of the scale can never move the sim. Team ratings are not raised.
+inactives, target shares): 74 is an average starter, and below 62 it falls 0.62 points per point. `Player.ovr` is
+what the user reads: equal to the grade from 90 (`SHOWN_TOP`) up, a straight line from there to 74 at a grade of 70
+(`SHOWN_KNEE`), then `SHOWN_LOW` (0.47) points per point of ability. Grades of 82, 74, 64 and 55 read 84, 77, 71 and
+65. It was set by comparing whole 53-man rosters, rank by rank, with published NFL player ratings, which run higher in
+the middle and at the bottom. Order never changes. New CPU rules must use `grade`, so the look of the scale can never
+move the sim. Team ratings are not raised (74 is still the average club).
 
 **Team ratings.** `Team.unit_ratings()` averages the starters' slot ratings into units (QB, RB, WR, TE,
 OL, DL, LB, DB, ST) and OFF, DEF and OVR. The 1-99 team rating is the club's standing in its own league:
@@ -307,7 +309,7 @@ attributes judged by what one club's system asks for:
   for comparison. His edge is the difference of the two weight vectors applied to his attributes measured
   from the typical level at his position (`REF_ATTRS`, from fresh leagues, so a system never marks a whole
   position down), in CA, times `STRENGTH` (7.0), converted to OVR points and softly limited (`tanh`, about
-  +6 / -10); `scheme_ovr(p, team) = OVR + edge` (below 70 the edge is added to the grade, then shown on the OVR scale). A good receiving back reads about 4 lower in Power Run and
+  +6 / -10); `scheme_ovr(p, team) = OVR + edge` (the edge is added to the grade, then shown on the OVR scale). A good receiving back reads about 4 lower in Power Run and
   6 higher in Air Raid; about one player in ten is 4+ below his OVR in his own club's system.
 - Positions a system names no roles at, and K/P, read their OVR. The edge is cached per scheme in
   `Player._fit_cache` (cleared by `recalc`), so it is cheap to call every week.
@@ -690,7 +692,7 @@ Every CPU club has three decision makers, all plain data plus small functions:
 
 **One valuation feeds every decision:**
 - `trades.trade_value` is on the draft-pick chart's scale (`roster_rules.pick_value`). A player's worth grows
-  exponentially with his position-relative OVR (`talent_value`: `TV_BASE × e^((OVR − 74) / TV_SCALE) ×
+  exponentially with his grade (`talent_value`: `TV_BASE × e^((grade − 74) / TV_SCALE) ×
   POSITION_VALUE`, flattening above 90), plus a share of the gap to the peak his club's scouts see
   (`front_office.seen_pa`), less `AGE_DECAY` a year past his position's usual prime (`ratings.AGE_CURVES`),
   plus contract surplus. An average starter at EDGE is worth about a third-round pick, an 85 about the first
