@@ -19,11 +19,13 @@ from ui_live import has_live_data
 from eras import TREND_KEYS
 from ratings import POSITIONS
 from season import playoff_round_name
+from contracts import market_value
 from settings import settings
 from stats import fantasy_like_value, summary_line, total_tackles
 from ui_screens_club import Screen, news_html, NEWS_COLORS
 from ui_theme import GAP, ROW, T, accent, ca_color, ovr_color, result_color
 from ui_art import badge_icon, face_icon
+from ui_card import PlayerCard
 from ui_menu import label
 from ui_widgets import (ALIGN_CENTER, ALIGN_RIGHT, Card, DataTable, LineChart, StatTile, TeamBadge, ovr_cell, fit_cell, pot_cell,
                         speed_cell, trend_cell, team_cell, cell, clear_layout, filter_chips, h_label, money,
@@ -916,16 +918,25 @@ class StatsScreen(Screen):
 
 # ── Players search ────────────────────────────────────────────────────────────
 
+PLAYER_VIEWS = {
+    "overview": ["Name", "Pos", "Team", "Age", "OVR", "Your Sch", "POT", "Trend", "Salary", "Yrs"],
+    "growth": ["Name", "Pos", "Team", "Age", "OVR", "POT", "Speed", "Trend", "Personality"],
+    "fit": ["Name", "Pos", "Team", "Age", "OVR", "Sch OVR", "Your Sch", "Best Role"],
+    "contract": ["Name", "Pos", "Team", "Age", "OVR", "Salary", "Yrs", "Market Value", "Rep"],
+}
+
+
 class PlayersScreen(Screen):
     subtitle = "Every player in the league, including free agents."
 
     def __init__(self, main):
         super().__init__(main)
         bar = QHBoxLayout()
+        bar.setSpacing(GAP)
         self.name = QLineEdit()
         self.name.setPlaceholderText("Search by name…")
         self.name.textChanged.connect(lambda _t: self.refresh())
-        bar.addWidget(self.name, 2)
+        bar.addWidget(self.name, 1)
         self.pos = QComboBox()
         self.pos.addItem("All positions", None)
         for p in POSITIONS:
@@ -947,12 +958,25 @@ class PlayersScreen(Screen):
         self.min_ca.setValue(55)
         self.min_ca.valueChanged.connect(lambda _v: self.refresh())
         bar.addWidget(self.min_ca)
+        views, get_view = filter_chips([(k, k.capitalize()) for k in PLAYER_VIEWS], self._set_view,
+                                       state_key="players_view")
+        self.view = get_view()
+        bar.addWidget(views)
         self.outer.addLayout(bar)
-        self.table = DataTable(["Name", "Pos", "Team", "Age", "OVR", "Sch OVR", "Your Sch", "POT", "Speed", "Trend",
-                                "Best Role", "Personality", "Salary", "Yrs", "Rep"], stretch=0)
+        body = QHBoxLayout()
+        body.setSpacing(1)
+        self.table = DataTable(PLAYER_VIEWS[self.view], stretch=0)
         self.table.on_activate = self.main.open_player
-        self.outer.addWidget(self.table, 1)
+        body.addWidget(self.table, 1)
+        self.card = PlayerCard(main)
+        self.card.follow(self.table)
+        body.addWidget(self.card)
+        self.outer.addLayout(body, 1)
         self._teams_loaded = False
+
+    def _set_view(self, view):
+        self.view = view
+        self.refresh()
 
     def refresh(self):
         lg = self.lg
@@ -968,8 +992,13 @@ class PlayersScreen(Screen):
         q = self.name.text().strip().lower()
         pos = self.pos.currentData()
         tf = self.team.currentData()
-        scouting = lg.user_team.scouting if lg.user_team else 10
-        rows, keys = [], []
+        user = lg.user_team
+        scouting = user.scouting if user else 10
+        show, cap = settings["show_ca_number"], lg.salary_cap
+        cols = PLAYER_VIEWS[self.view]
+        if self.table.columns != cols:
+            self.table.set_columns(cols)
+        found = []
         for p in lg.all_players(include_fa=True):
             if q and q not in p.name.lower():
                 continue
@@ -984,19 +1013,26 @@ class PlayersScreen(Screen):
             ovr = p.scouted_ovr(scouting)
             if p.age > self.age.value() or ovr < self.min_ca.value():
                 continue
-            rows.append([p.name, cell(p.position, POSITIONS.index(p.position)), p.team or "FA", p.age,
-                         ovr_cell(ovr, settings["show_ca_number"]),
-                         fit_cell(p, lg.teams.get(p.team) if p.team else None, ovr, settings["show_ca_number"]),
-                         fit_cell(p, lg.user_team, ovr, settings["show_ca_number"]),
-                         pot_cell(p, scouting), speed_cell(p, lg.user_team), trend_cell(p, lg.year),
-                         cell("{} {}".format(*p.best_role), p.best_role[1]),
-                         personality(p), cell(money(p.salary) if p.contract else "—", p.salary),
-                         p.contract_years, p.reputation])
-            keys.append(p.id)
-            if len(rows) >= 1500:
-                break
-        order = sorted(range(len(rows)), key=lambda i: -rows[i][4]["sort"])
-        self.table.set_rows([rows[i] for i in order], [keys[i] for i in order])
+            found.append((ovr, p))
+        found.sort(key=lambda x: -x[0])
+        del found[1500:]
+        rows = []
+        for ovr, p in found:
+            club = lg.teams.get(p.team) if p.team else None
+            role = p.best_role
+            made = {
+                "Name": lambda: p.name, "Pos": lambda: cell(p.position, POSITIONS.index(p.position)),
+                "Team": lambda: cell(p.team, icon=badge_icon(club)) if club else "FA", "Age": lambda: p.age,
+                "OVR": lambda: ovr_cell(ovr, show), "Sch OVR": lambda: fit_cell(p, club, ovr, show),
+                "Your Sch": lambda: fit_cell(p, user, ovr, show), "POT": lambda: pot_cell(p, scouting),
+                "Speed": lambda: speed_cell(p, user), "Trend": lambda: trend_cell(p, lg.year),
+                "Best Role": lambda: cell("{} {}".format(*role), role[1]), "Personality": lambda: personality(p),
+                "Salary": lambda: cell(money(p.salary) if p.contract else "—", p.salary),
+                "Yrs": lambda: p.contract_years, "Rep": lambda: p.reputation,
+                "Market Value": lambda: cell(money(market_value(p, cap)), market_value(p, cap)),
+            }
+            rows.append([made[c]() for c in cols])
+        self.card.fill(rows, [p.id for _ovr, p in found])
         self.set_subtitle(f"{len(rows)} players match · double-click for the full profile")
 
 

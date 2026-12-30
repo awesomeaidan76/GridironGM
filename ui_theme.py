@@ -352,6 +352,7 @@ def stylesheet():
                             border: 1px solid {p['border']}; background: {p['input']}; }}
     QCheckBox::indicator:checked {{ background: {fill}; border-color: {a};
                                     image: url("{ICON_DIR}/check.png"); }}
+    QSlider {{ min-height: 20px; }}
     QSlider::groove:horizontal {{ height: 6px; background: {p['border']}; border-radius: 3px; }}
     QSlider::sub-page:horizontal {{ background: {a}; border-radius: 3px; }}
     QSlider::handle:horizontal {{ background: white; border: 2px solid {a}; width: 14px;

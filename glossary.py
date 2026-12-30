@@ -993,7 +993,8 @@ SETTING_DESC = {
     "watch_games": "Open the live viewer for your games when you press Continue.",
     "sim_stop_injury": "Multi-week sims stop when one of your starters is hurt for 3+ weeks.",
     "sim_stop_offer": "Multi-week sims stop when a club makes you a trade offer.",
-    "watch_speed": "Speed of the live game viewer, 1 slow to 10 fast.",
+    "watch_speed": "Speed of the live game viewer: from about 9 seconds a play at 1, through 5 seconds at 5, "
+                   "to about 2 at 10.",
     "auto_roster_moves": "Your staff handle injured reserve and the practice squad for you.",
     "autosave": "Save automatically after each week.",
     "autosave_slots": "How many autosaves to keep before the oldest is replaced.",

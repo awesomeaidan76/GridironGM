@@ -1,78 +1,122 @@
 """
 ui_screens_moves.py — Draft, Free Agency and Trades.
 """
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import QSize, Qt
 from PyQt6.QtWidgets import (QComboBox, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
                              QPushButton, QVBoxLayout, QWidget)
 
 import draft as draft_mod
 import roster_rules as rr
-from ratings import ovr_from_ca
+import staff as staff_mod
 import free_agency as fa
+import front_office
 import trades
 from contracts import market_value
 from ratings import POSITIONS
 from settings import settings
 from ui_screens_club import Screen, POS_GROUP_FILTERS, pos_matches
-from ui_theme import GAP, T, accent, ca_color, ovr_color
-from ui_widgets import (Card, DataTable, MeterBar, StatTile, ovr_cell, fit_cell, pot_cell, speed_cell,
-                        trend_cell, cell, confirm, filter_chips, h_label, info, money, pot_text, personality,
-                        USER_ROLE)
+from ui_art import badge_icon, face_icon
+from ui_card import PlayerCard, combine, interest, prospect_view
+from ui_menu import ShortLabel, label, panel
+from ui_theme import GAP, T, accent
+from ui_widgets import (DataTable, MeterBar, ovr_cell, fit_cell, pot_cell, speed_cell, trend_cell, cell, confirm,
+                        filter_chips, info, money, personality, USER_ROLE)
 
 
 # ── Draft ─────────────────────────────────────────────────────────────────────
+
+DRAFT_VIEWS = {
+    "board": ["Rank", "Name", "Pos", "Age", "Proj", "OVR est", "POT est", "Speed", "Your Sch", "Scouted", "College"],
+    "combine": ["Rank", "Name", "Pos", "Age", "OVR est", "40yd", "Bench", "Vert", "Archetype", "Personality", "Region"],
+}
+
+
+# Left out first when the window is narrow; the card beside the board shows them all
+DRAFT_OPTIONAL = {"board": (("College",), ("Scouted",), ("Speed",), ("Proj",), ("Your Sch",)),
+                  "combine": (("Region",), ("Personality",), ("Archetype",))}
+
 
 class DraftScreen(Screen):
 
     def __init__(self, main):
         super().__init__(main)
+        tops = QHBoxLayout()
         chips, get = filter_chips(POS_GROUP_FILTERS[:-1], self._set_filter, state_key="draft")
         self.filter = get()
-        self.outer.addWidget(chips)
+        tops.addWidget(chips)
+        tops.addStretch(1)
+        views, get_view = filter_chips([("board", "Board"), ("combine", "Combine and character")], self._set_view,
+                                       state_key="draft_view")
+        self.view = get_view()
+        tops.addWidget(views)
+        self.outer.addLayout(tops)
         body = QHBoxLayout()
-        body.setSpacing(GAP)
-        self.table = DataTable(["Rank", "Name", "Pos", "Age", "Proj", "OVR est", "POT est", "Speed", "Your Sch",
-                                "Scouted", "College", "Region", "40yd", "Bench", "Vert", "Archetype",
-                                "Personality"], stretch=1)
+        body.setSpacing(1)
+        self.table = DataTable(DRAFT_VIEWS[self.view], stretch=1)
         self.table.on_activate = self.main.open_player
-        body.addWidget(self.table, 3)
-        side = QVBoxLayout()
-        side.setSpacing(GAP)
-        self.clock = Card("On the Clock")
+        clock, lay = panel()
+        row = QHBoxLayout()
+        row.setSpacing(GAP)
         self.clock_lbl = QLabel()
         self.clock_lbl.setTextFormat(Qt.TextFormat.RichText)
         self.clock_lbl.setWordWrap(True)
-        self.clock.add(self.clock_lbl)
-        self.focus_btn = QPushButton("Scouting Focus On / Off")
+        row.addWidget(self.clock_lbl, 1)
+        self.sim_btn = QPushButton("Sim to My Next Pick")
+        self.sim_btn.clicked.connect(self._sim)
+        row.addWidget(self.sim_btn)
+        self.auto_btn = QPushButton("Auto-Pick (Best Available)")
+        self.auto_btn.clicked.connect(self._auto)
+        row.addWidget(self.auto_btn)
+        lay.addLayout(row)
+        self.outer.addWidget(clock)
+        self.outer.setSpacing(1)
+        body.addWidget(self.table, 1)
+        # Your picks and the log only have something to show once the order is set
+        self.picks_side = QWidget()
+        self.picks_side.setObjectName("lines")
+        self.picks_side.setFixedWidth(250)
+        side = QVBoxLayout(self.picks_side)
+        side.setContentsMargins(0, 0, 0, 0)
+        side.setSpacing(1)
+        mine, lay = panel("Your picks")
+        self.my_picks = DataTable(["Rd", "Pick", "Player"], stretch=2, sortable=False)
+        lay.addWidget(self.my_picks, 1)
+        side.addWidget(mine, 1)
+        self.log_box, lay = panel("Draft log")
+        self.log = DataTable(["Pick", "Team", "Player", "Pos"], stretch=2, sortable=False)
+        self.log.on_activate = self.main.open_player
+        lay.addWidget(self.log, 1)
+        side.addWidget(self.log_box, 1)
+        body.addWidget(self.picks_side)
+        self.card = PlayerCard(main, "Click a prospect to see what your scouts think of him.")
+        self.card.changed = self._shown
+        self.focus_btn = QPushButton("Add to Scouting Focus")
         self.focus_btn.setToolTip("Your scouts prioritise focus prospects every week (up to 12)")
         self.focus_btn.clicked.connect(self._focus)
-        self.clock.add(self.focus_btn)
+        self.card.extra.addWidget(self.focus_btn)
         self.pick_btn = QPushButton("Draft Selected Player")
         self.pick_btn.setObjectName("primary")
         self.pick_btn.clicked.connect(self._pick)
-        self.clock.add(self.pick_btn)
-        self.sim_btn = QPushButton("Sim to My Next Pick")
-        self.sim_btn.clicked.connect(self._sim)
-        self.clock.add(self.sim_btn)
-        self.auto_btn = QPushButton("Auto-Pick (Best Available)")
-        self.auto_btn.clicked.connect(self._auto)
-        self.clock.add(self.auto_btn)
-        side.addWidget(self.clock)
-        mine = Card("Your Picks")
-        self.my_picks = DataTable(["Rd", "Pick", "Player"], stretch=2, sortable=False)
-        mine.add(self.my_picks)
-        side.addWidget(mine, 1)
-        log = Card("Draft Log")
-        self.log = DataTable(["Pick", "Team", "Player", "Pos"], stretch=2, sortable=False)
-        log.add(self.log)
-        side.addWidget(log, 1)
-        wrap = QWidget()
-        side.setContentsMargins(0, 0, 0, 0)
-        wrap.setLayout(side)
-        wrap.setMinimumWidth(340)
-        wrap.setMaximumWidth(420)
-        body.addWidget(wrap, 1)
+        self.card.extra.addWidget(self.pick_btn)
+        self.card.follow(self.table)
+        body.addWidget(self.card)
         self.outer.addLayout(body, 1)
+
+    def _set_view(self, view):
+        self.view = view
+        self.refresh()
+
+    def _shown(self, p):
+        """Name the buttons after the prospect on the card."""
+        self.focus_btn.setEnabled(p is not None)
+        self.focus_btn.setText("Remove from Scouting Focus" if p is not None and
+                               p.id in (getattr(self.user, "scout_focus", None) or []) else "Add to Scouting Focus")
+        self.pick_btn.setText(f"Draft {p.name}" if p is not None else "Draft Selected Player")
+        self.pick_btn.setEnabled(p is not None and self._on_clock())
+
+    def _on_clock(self):
+        cur = draft_mod.current_pick(self.lg)
+        return self.lg.phase == "draft" and cur is not None and cur[2] == self.lg.user_abbr
 
     def _set_filter(self, f):
         self.filter = f
@@ -82,7 +126,6 @@ class DraftScreen(Screen):
         lg = self.lg
         user = self.user
         cls = lg.draft_class
-        import staff as staff_mod
         staff_mod.ensure_league(lg)
         if not cls:
             self.set_subtitle("The next draft class appears when the new season starts.")
@@ -90,38 +133,39 @@ class DraftScreen(Screen):
             focus_n = len(getattr(user, "scout_focus", []))
             self.set_subtitle(f"{lg.year + 1} class · {len(cls)} prospects · focus list {focus_n}/"
                               f"{staff_mod.FOCUS_LIMIT} · scouts in {', '.join(s.region for s in user.scouts)}")
+        cols = DRAFT_VIEWS[self.view]
+        if self.table.columns != cols:
+            self.table.set_columns(cols)
+        self.table.optional = DRAFT_OPTIONAL[self.view]
         rows, keys = [], []
         focus = set(getattr(user, "scout_focus", []))
         for p in cls:
             if not pos_matches(p, self.filter):
                 continue
-            est_ca, est_pa, _, err = staff_mod.estimate(lg, user, p)
-            known = staff_mod.knowledge(lg, user.abbr, p.id)
-            c = (p.combine or {}) if lg.phase not in ("regular", "playoffs") else {}
-            rows.append([cell(p.proj_rank, p.proj_rank),
-                         cell(("◉ " if p.id in focus else "") + p.name, bold=p.id in focus,
-                              color=accent() if p.id in focus else None),
-                         cell(p.position, POSITIONS.index(p.position)), p.age,
-                         cell(f"R{p.proj_round}" if p.proj_round and p.proj_round <= 7 else "UDFA",
-                              p.proj_rank),
-                         ovr_cell(ovr_from_ca(est_ca, p.position)),
-                         cell(f"{ovr_from_ca(max(est_ca, est_pa - err / 2), p.position)}–"
-                              f"{ovr_from_ca(max(est_ca, est_pa + err / 2), p.position)}",
-                              ovr_from_ca(est_pa, p.position),
-                              color=ovr_color(ovr_from_ca(est_pa, p.position))),
-                         speed_cell(p, user),
-                         fit_cell(p, user, ovr_from_ca(est_ca, p.position)),
-                         cell(f"{known:.0f}%", known, color=T("good") if known >= 70 else
-                              T("warn") if known < 30 else None),
-                         p.college, staff_mod.college_region(p.college),
-                         cell(f"{c.get('forty', 0):.2f}", c.get("forty", 0)), c.get("bench", 0),
-                         cell(f"{c.get('vertical', 0):.1f}", c.get("vertical", 0)),
-                         p.archetype or "", personality(p)])
+            ovr, pot, known = prospect_view(lg, user, p)
+            c = combine(lg, p)
+            on = p.id in focus
+            made = {
+                "Rank": lambda: cell(p.proj_rank, p.proj_rank),
+                "Name": lambda: cell(p.name, bold=on, color=accent() if on else None, icon=face_icon(p),
+                                     tip="On your scouting focus list" if on else None),
+                "Pos": lambda: cell(p.position, POSITIONS.index(p.position)), "Age": lambda: p.age,
+                "Proj": lambda: cell(f"R{p.proj_round}" if p.proj_round and p.proj_round <= 7 else "UDFA", p.proj_rank),
+                "OVR est": lambda: ovr_cell(ovr), "POT est": lambda: pot, "Speed": lambda: speed_cell(p, user),
+                "Your Sch": lambda: fit_cell(p, user, ovr), "Scouted": lambda: known, "College": lambda: p.college,
+                "Region": lambda: staff_mod.college_region(p.college),
+                "40yd": lambda: cell(f"{c['forty']:.2f}" if c.get("forty") else "—", c.get("forty", 99)),
+                "Bench": lambda: cell(c.get("bench", "—"), c.get("bench", 0)),
+                "Vert": lambda: cell(f"{c['vertical']:.1f}" if c.get("vertical") else "—", c.get("vertical", 0)),
+                "Archetype": lambda: p.archetype or "", "Personality": lambda: personality(p),
+            }
+            rows.append([made[k]() for k in cols])
             keys.append(p.id)
-        self.table.set_rows(rows, keys)
+        self.card.pick_first = lg.phase != "draft"        # on draft day only a clicked man can be drafted
+        self.card.fill(rows, keys)
         # Clock
         cur = draft_mod.current_pick(lg)
-        on_clock = lg.phase == "draft" and cur is not None and cur[2] == lg.user_abbr
+        on_clock = self._on_clock()
         if lg.phase != "draft":
             order = [o for o in lg.draft_order if o[2] == lg.user_abbr]
             txt = ("Draft order is set. Your picks: " + ", ".join(f"R{r} #{pk}" for r, pk, _ in order[:7])
@@ -135,11 +179,16 @@ class DraftScreen(Screen):
             t = lg.teams[abbr]
             self.clock_lbl.setText(
                 f"<b>Pick {pk}</b> (Round {rnd}) — <b style='color:{accent() if on_clock else T('text')}'>"
-                f"{t.full_name}</b>" + ("<br><b>You are on the clock!</b> Select a prospect and draft him."
+                f"{t.full_name}</b>" + (" · <b>You are on the clock!</b> Select a prospect and draft him."
                                         if on_clock else
-                                        (f"<br>Your next pick is in {nxt} selections." if nxt is not None
-                                         else "<br>You have no picks left.")))
-        self.pick_btn.setEnabled(on_clock)
+                                        (f" · Your next pick is in {nxt} selections." if nxt is not None
+                                         else " · You have no picks left.")))
+        drafting = lg.phase == "draft"
+        self.pick_btn.setVisible(drafting)
+        self.auto_btn.setVisible(drafting)
+        self.sim_btn.setVisible(drafting)
+        self.picks_side.setVisible(bool(lg.draft_order))
+        self.log_box.setVisible(bool(lg.draft_log))
         self.auto_btn.setEnabled(on_clock)
         self.sim_btn.setEnabled(lg.phase == "draft" and cur is not None and not on_clock)
         mine = []
@@ -152,12 +201,11 @@ class DraftScreen(Screen):
                 note = " (comp)" if pk in comp else (f" (from {o})" if o != a else "")
                 mine.append([r, f"{pk}{note}", f"{pl[0]} ({pl[1]})" if pl else ""])
         self.my_picks.set_rows(mine)
-        self.log.set_rows([[pk, a, name, pos] for r, pk, a, pid, name, pos in reversed(lg.draft_log[-80:])],
+        self.log.set_rows([[pk, cell(a, icon=badge_icon(lg.teams[a])), name, pos]
+                           for r, pk, a, pid, name, pos in reversed(lg.draft_log[-80:])],
                           [pid for r, pk, a, pid, name, pos in reversed(lg.draft_log[-80:])])
-        self.log.on_activate = self.main.open_player
 
     def _focus(self):
-        import staff as staff_mod
         pid = self.table.selected_key()
         if pid is None:
             return
@@ -199,33 +247,37 @@ class FreeAgencyScreen(Screen):
 
     def __init__(self, main):
         super().__init__(main)
-        tiles = QHBoxLayout()
-        self.t_space = StatTile("Cap Space")
-        self.t_roster = StatTile("Roster")
-        self.t_pool = StatTile("Free Agents")
-        for t in (self.t_space, self.t_roster, self.t_pool):
-            tiles.addWidget(t)
-        self.outer.addLayout(tiles)
         chips, get = filter_chips(POS_GROUP_FILTERS[:-1], self._set_filter, state_key="fa")
         self.filter = get()
-        self.outer.addWidget(chips)
-        self.table = DataTable(["Name", "Pos", "Age", "OVR", "Your Sch", "POT", "Speed", "Trend", "Asking",
-                                "Market", "Interest", "Personality", "Archetype"], stretch=0)
-        self.table.on_activate = self.main.open_player
-        self.outer.addWidget(self.table, 1)
-        row = QHBoxLayout()
-        self.note = QLabel()
-        self.note.setObjectName("sub")
-        self.note.setWordWrap(True)
-        row.addWidget(self.note, 1)
+        tops = QHBoxLayout()
+        tops.addWidget(chips)
+        self.note = ShortLabel("", "muted")
+        tops.addWidget(self.note, 1)
         self.wave_btn = QPushButton("Run Next Signing Wave")
         self.wave_btn.clicked.connect(self._wave)
-        row.addWidget(self.wave_btn)
+        tops.addWidget(self.wave_btn)
+        self.outer.addLayout(tops)
+        body = QHBoxLayout()
+        body.setSpacing(1)
+        self.table = DataTable(["Name", "Pos", "Age", "OVR", "Your Sch", "POT", "Speed", "Trend", "Asking",
+                                "Market", "Interest", "Personality", "Archetype"], stretch=0)
+        self.table.optional = (("Archetype",), ("Personality",), ("Speed", "Trend"))      # the card shows them too
+        self.table.on_activate = self.main.open_player
+        body.addWidget(self.table, 1)
+        self.card = PlayerCard(main, "Click a free agent to see him here.")
+        self.card.rating = self._rating
         offer = QPushButton("Make Offer…")
         offer.setObjectName("primary")
         offer.clicked.connect(self._offer)
-        row.addWidget(offer)
-        self.outer.addLayout(row)
+        self.card.changed = lambda p: offer.setEnabled(p is not None)
+        self.card.extra.addWidget(offer)
+        self.card.follow(self.table)
+        body.addWidget(self.card)
+        self.outer.addLayout(body, 1)
+
+    def _rating(self, p):
+        """An undrafted rookie has no pro film yet: his rating is your scouts' estimate, as in his profile."""
+        return p.scouted_ovr(self.user.scouting) if p.years_pro == 0 else p.ovr
 
     def _set_filter(self, f):
         self.filter = f
@@ -234,42 +286,35 @@ class FreeAgencyScreen(Screen):
     def refresh(self):
         lg, team = self.lg, self.user
         cap = lg.salary_cap
-        space = team.cap_space(cap)
-        self.t_space.set(money(space), color=T("good") if space > 0 else T("bad"))
-        self.t_roster.set(f"{fa.active_count(team)} / {fa.roster_limit(lg)}", "Active players / limit")
-        self.t_pool.set(len(lg.free_agents), f"Signing wave {lg.fa_wave}/4" if lg.phase == "free_agency"
-                        else "Available any time")
         rows, keys = [], []
         scouting = team.scouting
-        # an undrafted rookie has no pro film yet: his rating is your scouts' estimate, as in his profile
-        seen = {p.id: p.scouted_ovr(scouting) if p.years_pro == 0 else p.ovr for p in lg.free_agents}
+        seen = {p.id: self._rating(p) for p in lg.free_agents}
         for p in sorted(lg.free_agents, key=lambda x: -seen[x.id]):
             if not pos_matches(p, self.filter):
                 continue
-            appeal = fa.team_appeal(lg, team, p)
-            interest = "Keen" if appeal >= 1.08 else "Open" if appeal >= 0.95 else "Reluctant"
+            word, appeal, color = interest(lg, team, p)
             ask = fa.asking(lg, p)
-            rows.append([p.name, cell(p.position, POSITIONS.index(p.position)), p.age,
+            rows.append([cell(p.name, icon=face_icon(p)), cell(p.position, POSITIONS.index(p.position)), p.age,
                          ovr_cell(seen[p.id], settings["show_ca_number"]),
                          fit_cell(p, team, seen[p.id], show=settings["show_ca_number"]),
                          pot_cell(p, scouting), speed_cell(p, team), trend_cell(p, lg.year),
                          cell(money(ask), ask),
                          cell(money(market_value(p, cap)), market_value(p, cap)),
-                         cell(interest, appeal, color=T("good") if interest == "Keen" else
-                              T("warn") if interest == "Reluctant" else None),
+                         cell(word, appeal, color=color),
                          personality(p), p.archetype or ""])
             keys.append(p.id)
             if len(rows) >= 400:
                 break
-        self.table.set_rows(rows, keys)
+        self.card.fill(rows, keys)
         self.wave_btn.setVisible(lg.phase == "free_agency")
         self.wave_btn.setEnabled(lg.phase == "free_agency" and lg.fa_wave < 4)
         if lg.phase == "free_agency":
-            self.note.setText("Rival teams sign players in waves. Each wave you let pass, the best "
+            self.note.set_text("Rival teams sign players in waves. Each wave you let pass, the best "
                               "free agents may be gone — but asking prices also drop over time.")
         else:
-            self.note.setText("Unsigned free agents can be added at any time to cover injuries.")
-        self.set_subtitle(f"{lg.year} · {lg.week_label}")
+            self.note.set_text("Unsigned free agents can be added at any time to cover injuries.")
+        wave = f" · signing wave {lg.fa_wave}/4" if lg.phase == "free_agency" else ""
+        self.set_subtitle(f"{len(lg.free_agents)} free agents · roster {fa.active_count(team)}/{fa.roster_limit(lg)}{wave}")
 
     def _offer(self):
         pid = self.table.selected_key()
@@ -296,74 +341,87 @@ class TradeScreen(Screen):
     def __init__(self, main):
         super().__init__(main)
         bar = QHBoxLayout()
+        bar.setSpacing(GAP)
         bar.addWidget(QLabel("Trade partner:"))
         self.partner = QComboBox()
-        self.partner.setMinimumWidth(260)
+        self.partner.setMinimumWidth(230)
         self.partner.currentIndexChanged.connect(lambda _i: self._partner_changed())
         bar.addWidget(self.partner)
-        bar.addStretch(1)
+        self.club_lbl = ShortLabel("", "sub")
+        bar.addWidget(self.club_lbl, 1)
         self.outer.addLayout(bar)
         body = QHBoxLayout()
-        body.setSpacing(GAP)
-        left = Card("Your Roster")
-        self.mine = DataTable(["Name", "Pos", "Age", "OVR", "Your Sch", "Salary", "Yrs"], stretch=0)
-        left.add(self.mine)
-        add_mine = QPushButton("Add to Offer  →")
-        add_mine.clicked.connect(lambda: self._add(self.mine, self.give))
-        left.add(add_mine)
-        body.addWidget(left, 3)
+        body.setSpacing(1)
+        self.mine, left = self._side("Your roster", "Add to Offer  →", lambda: self._add(self.mine, self.give))
+        body.addWidget(left, 1)
 
-        mid = Card("The Deal")
-        mid.add(QLabel("You give:"))
-        self.give = QListWidget()
-        mid.add(self.give)
-        mid.add(QLabel("You get:"))
-        self.get = QListWidget()
-        mid.add(self.get)
-        rm = QPushButton("Remove Selected")
-        rm.clicked.connect(self._remove)
-        mid.add(rm)
+        mid, lay = panel("The deal")
+        self.give_lbl, self.get_lbl = label("You give", "sub"), label("You get", "sub")
+        self.give, self.get = asset_list(), asset_list()
+        for lab, lw in ((self.give_lbl, self.give), (self.get_lbl, self.get)):
+            lay.addWidget(lab)
+            lay.addWidget(lw, 1)
         self.meter = MeterBar()
-        mid.add(self.meter)
+        lay.addWidget(self.meter)
         self.verdict = QLabel("Build a trade, then propose it.")
         self.verdict.setWordWrap(True)
-        mid.add(self.verdict)
+        lay.addWidget(self.verdict)
+        row = QHBoxLayout()
+        rm = QPushButton("Remove Selected")
+        rm.clicked.connect(self._remove)
+        row.addWidget(rm, 1)
+        clear = QPushButton("Clear")
+        clear.clicked.connect(lambda _c=False: (self._clear(), self._evaluate()))
+        row.addWidget(clear)
+        lay.addLayout(row)
         helper = QPushButton("What Would Make This Work?")
-        helper.setObjectName("ghost")
         helper.setToolTip("Find the smallest addition from your side that gets them to say yes")
         helper.clicked.connect(self._make_it_work)
-        mid.add(helper)
+        lay.addWidget(helper)
         propose = QPushButton("Propose Trade")
         propose.setObjectName("primary")
         propose.clicked.connect(self._propose)
-        mid.add(propose)
-        mid.setMinimumWidth(280)
-        body.addWidget(mid, 2)
+        lay.addWidget(propose)
+        mid.setFixedWidth(300)
+        body.addWidget(mid)
 
-        right = Card("Their Roster")
-        self.theirs = DataTable(["Name", "Pos", "Age", "OVR", "Your Sch", "Salary", "Yrs"], stretch=0)
-        right.add(self.theirs)
-        add_theirs = QPushButton("←  Ask For")
-        add_theirs.clicked.connect(lambda: self._add(self.theirs, self.get))
-        right.add(add_theirs)
-        body.addWidget(right, 3)
+        self.theirs, right = self._side("Their roster", "←  Ask For", lambda: self._add(self.theirs, self.get))
+        body.addWidget(right, 1)
         self.outer.addLayout(body, 1)
-        offers = Card("Offers From Other Teams")
-        self.offers = QListWidget()
-        self.offers.setMaximumHeight(110)
-        offers.add(self.offers)
+        self.outer.setSpacing(1)
+        # Offers take room only while there are some
+        self.offers_box, lay = panel("Offers from other clubs")
         orow = QHBoxLayout()
-        orow.addStretch(1)
-        dec = QPushButton("Decline")
-        dec.clicked.connect(self._decline_offer)
-        orow.addWidget(dec)
-        acc = QPushButton("Accept Offer")
-        acc.setObjectName("primary")
-        acc.clicked.connect(self._accept_offer)
-        orow.addWidget(acc)
-        offers.body.addLayout(orow)
-        self.outer.addWidget(offers)
+        self.offers = asset_list()
+        self.offers.setFixedHeight(84)
+        orow.addWidget(self.offers, 1)
+        col = QVBoxLayout()
+        for text, name, fn in (("Accept Offer", "primary", self._accept_offer), ("Decline", "", self._decline_offer)):
+            b = QPushButton(text)
+            b.setObjectName(name)
+            b.clicked.connect(fn)
+            col.addWidget(b)
+        col.addStretch(1)
+        orow.addLayout(col)
+        lay.addLayout(orow)
+        self.outer.addWidget(self.offers_box)
+        self.no_offers = label("No offers from other clubs right now. They call when they need someone you have.", "muted")
+        self.outer.addWidget(self.no_offers)
         self._partners_loaded = False
+
+    def _side(self, title, button, fn):
+        """One club's players and picks, with the button that adds the selected one to the deal."""
+        box, lay = panel(title, margins=(0, 9, 0, 0))
+        lay.itemAt(0).layout().setContentsMargins(12, 0, 12, 0)
+        table = asset_table()
+        lay.addWidget(table, 1)
+        b = QPushButton(button)
+        b.clicked.connect(lambda _c=False: fn())
+        foot = QHBoxLayout()
+        foot.setContentsMargins(10, 4, 10, 10)
+        foot.addWidget(b)
+        lay.addLayout(foot)
+        return table, box
 
     def set_partner(self, abbr):
         idx = self.partner.findData(abbr)
@@ -373,9 +431,7 @@ class TradeScreen(Screen):
     def preload(self, player):
         self.set_partner(player.team)
         self._clear()
-        it = QListWidgetItem(f"{player.position} {player.name} ({player.ovr} OVR)")
-        it.setData(USER_ROLE, player.id)
-        self.get.addItem(it)
+        self._add_asset(self.get, player)
         self._evaluate()
 
     def refresh(self):
@@ -384,7 +440,7 @@ class TradeScreen(Screen):
             self.partner.blockSignals(True)
             for t in lg.team_list():
                 if t.abbr != lg.user_abbr:
-                    self.partner.addItem(t.full_name, t.abbr)
+                    self.partner.addItem(badge_icon(t), t.full_name, t.abbr)
             self.partner.blockSignals(False)
             self._partners_loaded = True
         deadline = settings["trade_deadline_week"]
@@ -397,8 +453,18 @@ class TradeScreen(Screen):
         abbr = self.partner.currentData()
         if abbr:
             self._fill(self.theirs, lg.teams[abbr])
+            self._describe(lg.teams[abbr])
         self._prune()
         self._evaluate()
+
+    def _describe(self, team):
+        """What the other club is trying to do: its record, cap space, plan and priorities."""
+        lg = self.lg
+        rec = lg.standings.get(team.abbr)
+        focus = (getattr(team, "plan", None) or {}).get("focus") or []
+        self.club_lbl.set_text(" · ".join(([rec.wlt()] if rec else [])
+                                          + [f"{money(team.cap_space(lg.salary_cap))} cap space", front_office.plan_of(team)]
+                                          + [f"wants to {f[0].lower()}{f[1:]}" for f in focus[:2]]))
 
     def _fill_offers(self):
         import market
@@ -414,11 +480,11 @@ class TradeScreen(Screen):
                    f"{', '.join(trades.asset_label(lg, a) for a in give)}  for  "
                    f"{', '.join(trades.asset_label(lg, a) for a in get)}  ({o.get('made', '')})")
             it = QListWidgetItem(txt)
+            it.setIcon(badge_icon(lg.teams[o["from"]]))
             it.setData(USER_ROLE, i)
             self.offers.addItem(it)
-        if not self.offers.count():
-            self.offers.addItem(QListWidgetItem("No offers right now. Teams call when they need "
-                                                "someone you have."))
+        self.offers_box.setVisible(self.offers.count() > 0)
+        self.no_offers.setVisible(not self.offers.count())
 
     def _offer_selected(self):
         it = self.offers.currentItem()
@@ -455,26 +521,17 @@ class TradeScreen(Screen):
         abbr = self.partner.currentData()
         if abbr:
             self._fill(self.theirs, self.lg.teams[abbr])
+            self._describe(self.lg.teams[abbr])
         self._evaluate()
 
     def _add(self, table, target):
         pid = table.selected_key()
         if pid is None:
             return
-        for i in range(target.count()):
-            if target.item(i).data(USER_ROLE) == pid:
-                return
         asset = self._resolve(pid)
-        if asset is None:
-            return
-        if trades.is_pick(asset):
-            it = QListWidgetItem(trades.asset_label(self.lg, asset))
-        else:
-            p = asset
-            it = QListWidgetItem(f"{p.position} {p.name} ({p.ovr} OVR, {money(p.salary)})")
-        it.setData(USER_ROLE, pid)
-        target.addItem(it)
-        self._evaluate()
+        if asset is not None:
+            self._add_asset(target, asset)
+            self._evaluate()
 
     def _remove(self):
         for lw in (self.give, self.get):
@@ -520,11 +577,16 @@ class TradeScreen(Screen):
         give, get = self._players(self.give), self._players(self.get)
         if not give and not get:
             self.meter.set_values(0, 0)
+            self.verdict.setStyleSheet("")
+            self.give_lbl.setText("You give")
+            self.get_lbl.setText("You get")
             self.verdict.setText("Build a trade, then propose it.")
             return None
         ok, msg, vin, vout = trades.evaluate(self.lg, self.user, self.lg.teams[abbr], give, get)
         self.meter.set_values(vin, vout)
-        self.verdict.setText(f"Value you send: {vin:.0f} · value you ask for: {vout:.0f}\n{msg}")
+        self.give_lbl.setText(f"You give · value {vin:.0f}")
+        self.get_lbl.setText(f"You get · value {vout:.0f}")
+        self.verdict.setText(msg)
         self.verdict.setStyleSheet(f"color: {T('good') if ok else T('text2')};")
         return ok
 
@@ -551,9 +613,7 @@ class TradeScreen(Screen):
         for i in range(target.count()):
             if target.item(i).data(USER_ROLE) == key:
                 return
-        it = QListWidgetItem(asset_text(self.lg, asset))
-        it.setData(USER_ROLE, key)
-        target.addItem(it)
+        target.addItem(asset_item(self.lg, asset))
 
     def _make_it_work(self):
         import market
@@ -597,10 +657,35 @@ def asset_key(asset):
     return asset.id
 
 
+def asset_table():
+    table = DataTable(["Name", "Pos", "Age", "OVR", "Your Sch", "Salary", "Yrs"], stretch=0)
+    table.optional = (("Yrs",), ("Your Sch",), ("Age",))
+    return table
+
+
+def asset_list():
+    """A list of players, picks or offers, each with its picture."""
+    lw = QListWidget()
+    lw.setIconSize(QSize(20, 20))
+    lw.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+    return lw
+
+
+def asset_item(lg, asset):
+    it = QListWidgetItem(asset_text(lg, asset))
+    if trades.is_pick(asset):
+        if asset[3] in lg.teams:
+            it.setIcon(badge_icon(lg.teams[asset[3]]))
+    else:
+        it.setIcon(face_icon(asset, lg.teams.get(asset.team)))
+    it.setData(USER_ROLE, asset_key(asset))
+    return it
+
+
 def asset_text(lg, asset):
     if trades.is_pick(asset):
         return trades.asset_label(lg, asset)
-    return f"{asset.position} {asset.name} ({asset.ovr} OVR, {money(asset.salary)})"
+    return f"{asset.position} {asset.name} · {asset.ovr} · {money(asset.salary)}"
 
 
 def fill_asset_table(main, table, team, block=()):
@@ -610,12 +695,13 @@ def fill_asset_table(main, table, team, block=()):
     for p in sorted(team.roster, key=lambda x: (POSITIONS.index(x.position), -x.ca)):
         tag = " (PS)" if p.ps else " (IR)" if p.ir else ""
         tag += "  ◆" if p.id in block else ""
-        rows.append([p.name + tag, cell(p.position, POSITIONS.index(p.position)), p.age, ovr_cell(p.ovr),
+        rows.append([cell(p.name + tag, icon=face_icon(p, team)), cell(p.position, POSITIONS.index(p.position)), p.age, ovr_cell(p.ovr),
                      fit_cell(p, lg.user_team), cell(money(p.salary), p.salary), p.contract_years])
         keys.append(p.id)
     for y, r, o in rr.tradable_picks(lg, team.abbr):
         on = "  ◆" if ["pick", y, r, o] in [list(b) for b in block if isinstance(b, (list, tuple))] else ""
-        rows.append([cell(rr.pick_label(lg, y, r, o, team.abbr) + " pick" + on, color=T("gold")),
+        rows.append([cell(rr.pick_label(lg, y, r, o, team.abbr) + " pick" + on, color=T("gold"),
+                          icon=badge_icon(lg.teams.get(o, team))),
                      cell("PICK", 99), "", cell("", 0), cell("", 0), cell("", 0), cell("", 0)])
         keys.append(f"pick:{y}:{r}:{o}")
     table.set_rows(rows, keys)
@@ -643,49 +729,56 @@ class TradingBlockScreen(Screen):
         self.outer.addLayout(bar)
 
         body = QHBoxLayout()
-        body.setSpacing(GAP)
-        # Roster and block stacked on the left so names and offers both get room to read
-        col = QVBoxLayout()
-        col.setSpacing(GAP)
-        left = Card("Your Players and Picks")
-        self.mine = DataTable(["Name", "Pos", "Age", "OVR", "Your Sch", "Salary", "Yrs"], stretch=0)
-        left.add(self.mine)
+        body.setSpacing(1)
+        left, lay = panel("Your players and picks", margins=(0, 9, 0, 0))
+        lay.itemAt(0).layout().setContentsMargins(12, 0, 12, 0)
+        self.mine = asset_table()
+        lay.addWidget(self.mine, 1)
+        foot = QHBoxLayout()
+        foot.setContentsMargins(10, 4, 10, 10)
         add = QPushButton("Put on the Block")
         add.clicked.connect(self._add)
-        left.add(add)
-        col.addWidget(left, 7)
+        foot.addWidget(add)
+        lay.addLayout(foot)
+        body.addWidget(left, 5)
 
-        mid = Card("On the Block")
-        self.block = QListWidget()
-        mid.add(self.block)
+        col = QVBoxLayout()
+        col.setSpacing(1)
+        mid, lay = panel("On the block")
+        row = QHBoxLayout()
+        self.block = asset_list()
+        self.block.setFixedHeight(96)
+        row.addWidget(self.block, 1)
         rm = QPushButton("Take off the Block")
         rm.clicked.connect(self._remove)
-        mid.add(rm)
-        col.addWidget(mid, 3)
-        body.addLayout(col, 5)
-
-        right = Card("Offers")
+        row.addWidget(rm)
+        lay.addLayout(row)
+        col.addWidget(mid)
+        right, lay = panel("Offers", margins=(0, 9, 0, 0))
+        lay.itemAt(0).layout().setContentsMargins(12, 0, 12, 0)
+        self.note = QLabel("Put something on the block, then ask every club.")
+        self.note.setObjectName("muted")
+        self.note.setWordWrap(True)
+        self.note.setContentsMargins(12, 0, 12, 4)
+        lay.addWidget(self.note)
         self.offers_table = DataTable(["Club", "Plan", "They offer", "Value"], stretch=2)
         self.offers_table.header_tips = {"Value": "What the offer is worth to your club on your front office's "
                                                   "trade value scale (higher is better)."}
         self.offers_table.on_activate = lambda _k: self._open_in_trades()
-        right.add(self.offers_table)
-        self.note = QLabel("Put something on the block, then ask every club.")
-        self.note.setObjectName("muted")
-        self.note.setWordWrap(True)
-        right.add(self.note)
+        lay.addWidget(self.offers_table, 1)
         row = QHBoxLayout()
+        row.setContentsMargins(10, 4, 10, 10)
         row.addStretch(1)
         edit = QPushButton("Open in Trades")
-        edit.setObjectName("ghost")
         edit.clicked.connect(self._open_in_trades)
         row.addWidget(edit)
         acc = QPushButton("Accept Offer")
         acc.setObjectName("primary")
         acc.clicked.connect(self._accept)
         row.addWidget(acc)
-        right.body.addLayout(row)
-        body.addWidget(right, 6)
+        lay.addLayout(row)
+        col.addWidget(right, 1)
+        body.addLayout(col, 6)
         self.outer.addLayout(body, 1)
         self.offers = []
 
@@ -696,9 +789,7 @@ class TradingBlockScreen(Screen):
         fill_asset_table(self.main, self.mine, self.user, lg.trade_block)
         self.block.clear()
         for a in assets:
-            it = QListWidgetItem(asset_text(lg, a))
-            it.setData(USER_ROLE, asset_key(a))
-            self.block.addItem(it)
+            self.block.addItem(asset_item(lg, a))
         if not assets:
             self.block.addItem(QListWidgetItem("Nothing on the block."))
         self._show_offers()
@@ -750,7 +841,7 @@ class TradingBlockScreen(Screen):
             if any(a is None for a in give):
                 continue
             labels = [trades.asset_label(lg, a) for a in give]
-            rows.append([lg.teams[o["from"]].full_name, o.get("fit", ""),
+            rows.append([cell(lg.teams[o["from"]].name, icon=badge_icon(lg.teams[o["from"]])), o.get("fit", ""),
                          cell(", ".join(labels), tip="\n".join(labels)),
                          cell(f"{o['value']:.0f}", o["value"])])
             keys.append(i)

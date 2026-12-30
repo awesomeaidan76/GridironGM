@@ -21,7 +21,9 @@ from ui_menu import ShortLabel, label, panel
 from ui_theme import GAP, T, accent, club_tint, contrast, display_name
 from ui_widgets import ALIGN_CENTER, ALIGN_RIGHT, TeamBadge, filter_chips
 
-DELAYS = [1700, 1250, 950, 720, 520, 380, 260, 160, 80, 25]
+PACE = [9.0, 7.8, 6.8, 5.9, 5.0, 4.3, 3.6, 3.0, 2.4, 1.8]   # seconds a play at speeds 1 to 10
+DRAWN = 0.55                    # share of that time the play takes to unfold; the rest is for reading the result
+FRAME = 30                      # milliseconds between two frames of a play
 
 
 def has_live_data(res):
@@ -155,6 +157,7 @@ class PlayView(QWidget):
         self.diag = None
         self.off = self.dfn = None
         self.t = 1.0
+        self.seconds = PACE[4] * DRAWN          # how long the play takes to unfold
         self.setMinimumHeight(300)
         self.anim = QTimer(self)
         self.anim.timeout.connect(self._frame)
@@ -163,7 +166,7 @@ class PlayView(QWidget):
         self.diag, self.off, self.dfn = diag, off_team, def_team
         self.t = 0.0 if animate else 1.0
         if animate:
-            self.anim.start(30)
+            self.anim.start(FRAME)
         self.update()
 
     def clear(self):
@@ -172,7 +175,7 @@ class PlayView(QWidget):
         self.update()
 
     def _frame(self):
-        self.t = min(1.0, self.t + 0.035)
+        self.t = min(1.0, self.t + FRAME / 1000 / self.seconds)
         if self.t >= 1.0:
             self.anim.stop()
         self.update()
@@ -570,7 +573,7 @@ class LiveGameDialog(QDialog):
 
         self.timer = QTimer(self)
         self.timer.timeout.connect(self._tick)
-        self.timer.start(DELAYS[self.speed.value() - 1])
+        self._wait()
 
     # ── Helpers ──────────────────────────────────────────────────────────────
 
@@ -828,7 +831,7 @@ class LiveGameDialog(QDialog):
     def _speed_changed(self, v):
         settings.set("watch_speed", int(v))
         if self.timer.isActive():
-            self.timer.start(DELAYS[int(v) - 1])
+            self._wait()
 
     def toggle(self):
         if self.game_over:
@@ -837,7 +840,7 @@ class LiveGameDialog(QDialog):
             self.timer.stop()
             self.play_btn.setText("Play")
         else:
-            self.timer.start(DELAYS[self.speed.value() - 1])
+            self._wait()
             self.play_btn.setText("Pause")
 
     def _tick(self):
@@ -847,11 +850,14 @@ class LiveGameDialog(QDialog):
         self._skip_quiet()
         kind = self.res.plays[self.i][5] if self.i < self.n else ""
         self.step()
-        # Let big moments breathe
-        if kind == "score" and self.timer.isActive():
-            self.timer.start(DELAYS[self.speed.value() - 1] * 3)
-        elif self.timer.isActive():
-            self.timer.start(DELAYS[self.speed.value() - 1])
+        if self.timer.isActive():
+            self._wait(kind)
+
+    def _wait(self, kind="play"):
+        """Time until the next play: scores get longer, kickoffs and notes (nothing to watch) shorter."""
+        pace = PACE[self.speed.value() - 1]
+        self.playview.seconds = pace * DRAWN
+        self.timer.start(int(1000 * pace * {"score": 1.4, "note": 0.5}.get(kind, 1.0)))
 
     def _skip_quiet(self):
         """Pass over the plays the Show choice leaves out."""
@@ -952,7 +958,7 @@ class LiveGameDialog(QDialog):
 
     def _show_play(self, diag, situation):
         off, dfn = (self.home, self.away) if diag.get("home") else (self.away, self.home)
-        self.playview.set_play(diag, off, dfn, animate=self.timer.isActive())
+        self.playview.set_play(diag, off, dfn, animate=not self.game_over)
         self._show_calls(diag, off, dfn, situation)
 
     def _add_row(self, play):

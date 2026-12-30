@@ -345,6 +345,14 @@ class DataTable(QTableWidget):
         self._pending_sort = None
         self.setSortingEnabled(False)
 
+    def set_columns(self, columns):
+        """Show other columns (the next set_rows fills them)."""
+        for i in range(self.columnCount()):
+            self.setColumnHidden(i, False)        # `optional` may have hidden some of the old ones
+        self.columns = list(columns)
+        self.setColumnCount(len(columns))
+        self.setHorizontalHeaderLabels(list(columns))
+
     def _sort_changed(self, section, order):
         if not self._internal:
             self._user_sorted = True
@@ -869,7 +877,7 @@ class MeterBar(QWidget):
             lw = w * self.left / tot
             p.setBrush(QBrush(QColor(accent())))
             p.drawRoundedRect(QRectF(0, 0, lw, h), h / 2, h / 2)
-            p.setBrush(QBrush(QColor(T("info"))))
+            p.setBrush(QBrush(QColor(T("gold"))))
             p.drawRoundedRect(QRectF(lw, 0, w - lw, h), h / 2, h / 2)
         p.end()
 
