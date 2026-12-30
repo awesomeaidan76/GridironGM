@@ -100,7 +100,7 @@ def select_key(table, key):
 
 NEGOTIATIONS = []
 MOVE = {"slot": None}          # the position a PositionChangeDialog should move its player to
-from ui_screens_club import DEPTH_SLOTS  # noqa: E402
+from ui_depth import DEPTH_SLOTS  # noqa: E402
 import position_fit as fit  # noqa: E402
 DEPTH_SLOT_DT = DEPTH_SLOTS.index("DT")
 DEPTH_SLOT_LB = DEPTH_SLOTS.index("LB")
@@ -314,23 +314,27 @@ def main():
     scr = win.screens["roster"]
     for f, _ in __import__("ui_screens_club").POS_GROUP_FILTERS:
         scr._set_filter(f)
-    scr._set_filter("ALL")
+    for v in __import__("ui_screens_club").ROSTER_VIEWS:
+        scr._set_view(v)
+        scr._set_filter("QB")
+        scr._set_filter("ALL")
+    scr._set_view("overview")
     step("roster filters")
     dc = win.screens["depth"]
-    dc.slots.setCurrentRow(DEPTH_SLOT_DT)
+    dc.slots.setCurrentIndex(DEPTH_SLOT_DT)
     dc.rot_combo.setCurrentIndex(4)
     assert lg.user_team.rotation.get("DL") == "heavy", lg.user_team.rotation
     dc.rot_combo.setCurrentIndex(0)
     assert "DL" not in lg.user_team.rotation, lg.user_team.rotation       # back to the head coach's style
     dc.rot_combo.setCurrentIndex(4)
-    dc.slots.setCurrentRow(DEPTH_SLOT_LB)
+    dc.slots.setCurrentIndex(DEPTH_SLOT_LB)
     dc.rot_combo.setCurrentIndex(2)
     dc.inj_combo.setCurrentIndex(2)
     assert lg.user_team.injury_policy == "protect"
     dc.inj_combo.setCurrentIndex(0)
     assert lg.user_team.injury_policy is None
     for i in range(dc.slots.count()):
-        dc.slots.setCurrentRow(i)
+        dc.slots.setCurrentIndex(i)
         if dc.order.rowCount() > 1:
             dc.order.selectRow(1)
             dc._move(-1)
@@ -339,10 +343,20 @@ def main():
             dc.order.selectRow(1)
             dc._to_top()
             dc._reset()
+    # Every formation, and a click on every man in it
+    for unit, forms in __import__("formation").FORMATIONS.items():
+        for name, _what, men in forms:
+            dc._set_formation(unit, name)
+            assert (dc.unit, dc.form) == (unit, name), (dc.unit, dc.form)
+            assert len({s[0].pid for s in dc.field.spots}) == len(men) or unit == "st", name
+            for spot in [s[0] for s in dc.field.spots]:
+                dc._pick_spot(spot.slot, spot.pid)
+                assert dc._slot() == spot.slot and (dc.unit, dc.form) == (unit, name)
+    dc.field.paintEvent(None)
     step("depth chart")
     # Anyone at any slot: the Everyone list, adding a receiver at running back, locks, auto sort
     user = lg.user_team
-    dc.slots.setCurrentRow(DEPTH_SLOTS.index("RB"))
+    dc.slots.setCurrentIndex(DEPTH_SLOTS.index("RB"))
     dc.everyone.setChecked(True)
     n_listed = len(dc._listed_ids)
     assert dc.order.rowCount() > n_listed, "Everyone should list the whole roster"
@@ -373,7 +387,7 @@ def main():
     dc._lineup()
     assert "Warnings" in dc.lineup_text.text() or wr.position == "RB"
     for i in range(dc.slots.count()):
-        dc.slots.setCurrentRow(i)
+        dc.slots.setCurrentIndex(i)
     dc.tabs.setCurrentIndex(1)
     assert dc.matrix.rowCount() > 40
     dc._matrix_pick(0, 3 + __import__("ratings").POSITIONS.index("S"))
@@ -381,14 +395,14 @@ def main():
     assert dc.tabs.currentIndex() == 0
     dc.everyone.setChecked(False)
     # Leave the receiver at running back for the season so the engine and learning paths run
-    dc.slots.setCurrentRow(DEPTH_SLOTS.index("RB"))
+    dc.slots.setCurrentIndex(DEPTH_SLOTS.index("RB"))
     ids = [wr.id] + [i for i in user.depth_overrides.get("RB", []) if i != wr.id]
     user.depth_overrides["RB"] = ids
     OOP_PLAYER = (wr, fit.familiarity(wr, "RB"))
     step("depth chart: anyone at any slot")
     # Permanent position change: a corner to safety from the right-click menu, then his profile
     cb = max((p for p in user.roster if p.position == "CB" and not p.ps), key=lambda p: p.ca)
-    dc.slots.setCurrentRow(DEPTH_SLOTS.index("S"))
+    dc.slots.setCurrentIndex(DEPTH_SLOTS.index("S"))
     dc.everyone.setChecked(True)
 
     def menu_for(p):
@@ -435,8 +449,8 @@ def main():
     assert user.depth("NCB")[0].id not in starting_cbs, "auto NCB list should add the next corner"
     nb = next(p for p in user.depth("S")[2:] if not p.converted_from)      # not the corner just moved there
     slot_wr = user.depth("WR")[3]
-    dc.slots.setCurrentRow(DEPTH_SLOTS.index("NCB"))
-    assert dc.slot_title.text() == "Nickel and Dime Backs"
+    dc.slots.setCurrentIndex(DEPTH_SLOTS.index("NCB"))
+    assert dc.slots.currentText() == "Nickel and Dime Backs"
     assert "Package" in dc.fit_note.text() or "nickel" in dc.fit_note.text(), dc.fit_note.text()
     dc.everyone.setChecked(True)
     row = next(r for r in range(dc.order.rowCount()) if dc.order.key_at(r) == nb.id)
@@ -452,12 +466,12 @@ def main():
     lo, hi = nb.pot_range_at("NCB", user.scouting)
     assert nb.ovr_at("NCB") <= lo <= hi <= 99, (nb.ovr_at("NCB"), lo, hi)
     dc.everyone.setChecked(False)
-    dc.slots.setCurrentRow(DEPTH_SLOTS.index("SLOT"))
+    dc.slots.setCurrentIndex(DEPTH_SLOTS.index("SLOT"))
     dc._to_top(slot_wr.id)
     assert user.depth("SLOT")[0] is slot_wr
     dc._lineup()
     assert "Packages" in dc.lineup_text.text() and nb.name in dc.lineup_text.text()
-    dc.slots.setCurrentRow(DEPTH_SLOTS.index("3DRB"))
+    dc.slots.setCurrentIndex(DEPTH_SLOTS.index("3DRB"))
     dc._auto()
     PACKAGE = (nb, fit.familiarity(nb, "CB"), slot_wr)
     step(f"package slots: S {nb.name} at NCB ({nb.ovr_at('NCB')}), WR {slot_wr.name} in the slot")

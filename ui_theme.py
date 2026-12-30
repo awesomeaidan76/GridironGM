@@ -208,6 +208,16 @@ def stylesheet():
     QFrame#fact {{ background: {p['bg2']}; border: none; border-radius: 3px; }}
     QDialog#menu, QWidget#lines {{ background: {p['border_soft']}; }}
     QLabel#strong {{ font-weight: 700; }}
+    QWidget#fieldbar {{ background: {p['bg1']}; }}
+    QPushButton#spot, QPushButton#spoton, QPushButton#spothurt {{ background: {p['card']}; border-radius: 6px;
+        padding: 0; border: 2px solid {p['card']}; }}
+    QPushButton#spothurt {{ border-color: {p['bad']}; }}
+    QPushButton#spoton {{ border-color: {a}; }}
+    QPushButton#spot:hover, QPushButton#spoton:hover, QPushButton#spothurt:hover {{ background: {p['hover']}; }}
+    QPushButton#spot:focus {{ border-color: {p['text2']}; }}
+    QLabel#spotovr {{ color: {p['ink']}; border-radius: 3px; padding: 0; font-weight: 700; }}
+    QLabel#spottag {{ background: {p['bad']}; color: {p['ink']}; border-radius: 3px; padding: 0 5px;
+                      font-size: {f - 2}px; font-weight: 700; }}
     QLabel#story {{ font-size: {f + 1}px; font-weight: 700; }}
     QLabel#kind {{ font-size: {f - 1}px; font-weight: 700; }}
     QLabel#menunote {{ color: #ffffff; font-size: {f - 1}px; }}

@@ -12,7 +12,7 @@ there, so porting is a matter of translating it, not inventing it.
 │ UI (PyQt6 today, Unreal UMG later)                           │
 │   ui_main.py, ui_shell.py, ui_home.py, ui_screens_*.py,      │
 │   ui_profile.py, ui_dialogs.py, ui_live.py, ui_menu.py,      │
-│   ui_art.py, ui_widgets.py,                                  │
+│   ui_depth.py, ui_art.py, ui_widgets.py,                     │
 │   ui_theme.py, ui_stats.py                                   │
 ├──────────────────────────────────────────────────────────────┤
 │ Game flow (no UI code at all)                                │
@@ -61,6 +61,10 @@ open them from anywhere. Tasks that end in a decision (contract offers, position
 **Home and the player page.** `ui_home.py` is the first page: next match (or what the phase asks of you), division,
 last result, leaders, decisions, injuries and news. It only reads the league. The player page opens on an Overview
 tab: skills, ratings history with the staff's projection, this season, career and a profile column.
+
+**The depth chart.** `ui_depth.py` draws the lineup on a field beside the list of the slot you clicked. Which men
+stand where is data in `formation.py` (no UI code): personnel groups and defensive packages, together covering every
+slot, filled in the order the engine uses (one spot per man, package lists set by hand first).
 
 **Faces and badges.** `faces.py` (no UI code) draws a person as SVG from their id with its own dice, so a face is
 always the same, needs nothing in the save and never disturbs the simulation. The parts in `assets/faces/` come from

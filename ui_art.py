@@ -194,6 +194,13 @@ def _portrait(person, colors, size, ratio, coach):
     return pm
 
 
+def face_icon(person, team=None, size=20):
+    """A person's picture for a table row."""
+    colors = team.colors if team else None
+    return _cached(("faceicon", faces.seed_of(person), person.name, person.age, tuple(colors or ()), size, T("bg2")),
+                   lambda: QIcon(face(person, colors, size, 2.0)))
+
+
 class Face(QLabel):
     """A person's picture. `team` gives the jersey its colors (None for a free agent)."""
 
