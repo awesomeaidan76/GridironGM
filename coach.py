@@ -165,6 +165,12 @@ class Coach:
     star_lean = None         # 0-1: how much he favours the big name in a close call (benching.coach_star_lean)
     loyalty = None           # 0-1: how much he sticks with veterans he has coached for years (reputation.coach_loyalty)
     protect = None           # 0-1: how protective he is with hurt or worn players (front_office.coach_protect)
+    club_games = None        # games coached at his current club (coaching.py)
+    interim = False          # an interim head coach for the rest of a season
+    hired_year = None
+    hired_by = None          # name of the GM who hired him, or "user"
+    fired_year = None        # season he was last fired
+    last_change = None       # [(rating, change)] in his last offseason (coaching.offseason)
 
     def __init__(self, name=None, age=None):
         self.name = name or names.random_name()

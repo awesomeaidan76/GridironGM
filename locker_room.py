@@ -232,7 +232,9 @@ def factors(lg, team):
     else:
         win = 0.0
     out.append(("winning", "Results", win))
-    out.append(("coach", "Head coach", (team.coach.r("motivation") - MOTIV_MID) * MOTIV_W))
+    import coaching
+    out.append(("coach", "Head coach", (team.coach.r("motivation") - MOTIV_MID) * MOTIV_W
+                + coaching.room_points(team)))
     f = sum(friction(p) * voices[p.id] for p in members)
     soft = 1.0 - (team.coach.r("discipline") - 10) * 0.035 - max(0.0, lead - 70) * 0.012
     out.append(("friction", "Friction", -(f * max(0.45, min(1.3, soft)) - FRICTION_MID) * FRICTION_W))
@@ -267,9 +269,17 @@ def form(lg, team, gone=False):
     """Game-day form from the room (attribute points for every player)."""
     chem = chemistry(team)
     f = (chem - BASE) / CHEM_SPAN * FORM
-    if gone and chem < QUIT_CHEM:
-        f -= (QUIT_CHEM - chem) / QUIT_CHEM * QUIT_FORM     # playing out the string
+    if gone and quits(team):
+        f -= (QUIT_CHEM - min(chem, QUIT_CHEM - 4)) / QUIT_CHEM * QUIT_FORM     # playing out the string
     return f
+
+
+def quits(team):
+    """A club out of the race that has stopped playing for its coach: a divided room, or one that has lost faith
+    in him (coaching.py)."""
+    import coaching
+    chem = chemistry(team)
+    return chem < QUIT_CHEM or (coaching.buy_in(team) < coaching.LOST_ROOM and chem < QUIT_CHEM + 8)
 
 
 POINTS_PER_FORM = 3.1     # points a game per attribute point of whole-club form (tools/room_probe.py --experiment)
@@ -282,7 +292,7 @@ def form_points(team):
 
 def set_form(lg, team, gone=False):
     team.room_form = round(form(lg, team, gone), 3)
-    team.room_quit = bool(gone and chemistry(team) < QUIT_CHEM)
+    team.room_quit = bool(gone and quits(team))
 
 
 def _event(lg, team, kind, text, shock, pid=None, news=True):

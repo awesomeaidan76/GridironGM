@@ -1044,9 +1044,23 @@ class TeamPage(DetailPage):
         words.addWidget(meta)
         head.addLayout(words, 1)
         cl.addLayout(head)
+        body = QHBoxLayout()
+        body.setSpacing(24)
+        rate = QVBoxLayout()
         for r in COACH_RATINGS:
-            cl.addWidget(AttrBar(COACH_RATING_LABELS[r], c.ratings[r] * 5))
-        cl.addStretch(1)
+            rate.addWidget(AttrBar(COACH_RATING_LABELS[r], c.ratings[r] * 5))
+        left = QWidget()
+        left.setLayout(rate)
+        rate.setContentsMargins(0, 0, 0, 0)
+        rate.setSpacing(4)
+        body.addWidget(left, 1, Qt.AlignmentFlag.AlignTop)
+        side = QVBoxLayout()
+        side.setSpacing(4)
+        from ui_coaching import standing
+        standing(side, self.lg, team)
+        side.addStretch(1)
+        body.addLayout(side, 1)
+        cl.addLayout(body, 1)
         return cw
 
     def _office_tab(self):

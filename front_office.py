@@ -2163,6 +2163,9 @@ def _gm_carousel(lg):
             if rank < 10 and rec.pct < 0.45:
                 p += 0.10
         p *= (1.45 - o.patience * 0.045) * hot
+        if getattr(t, "force_gm_out", False):
+            p = 1.0                         # the owner sided with his coach in a power struggle
+            t.force_gm_out = False
         retiring = g.age >= 70 or (g.age >= 64 and random.random() < 0.15)
         if not retiring and random.random() >= min(0.85, p):
             continue

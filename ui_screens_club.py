@@ -585,6 +585,8 @@ class StaffScreen(Screen):
         while self.coach_box.count() > 1:          # keep the panel's title
             _drop(self.coach_box, 1)
         self._coach_card(self.coach_box, c)
+        from ui_coaching import standing
+        standing(self.coach_box, self.lg, team, events=4)
         rows, keys = [], []
         for pc in sorted(self.lg.coach_pool, key=lambda x: -x.overall):
             rows.append([cell(pc.name, icon=face_icon(pc, team, coach=True)), pc.age, cell(f"{pc.overall:.1f}", pc.overall, bold=True),
@@ -740,10 +742,13 @@ class StaffScreen(Screen):
             return
         old = team.coach
         self.lg.coach_pool.remove(pick)
-        old.team_seasons = 0
+        import coaching
+        coaching.note_departure(self.lg, team, old)
+        coaching.leave_in_season(self.lg, team)
         self.lg.coach_pool.append(old)
         pick.team_seasons = 0
         team.coach = pick
+        coaching.new_coach(self.lg, team, hired_by="user")
         self.lg.add_news("Coaching", f"{team.full_name} hire {pick.name} as head coach, replacing "
                                      f"{old.name}.", team.abbr)
         self.main.refresh_all()
