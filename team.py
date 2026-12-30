@@ -59,7 +59,8 @@ TACTIC_SLIDERS = {
 
 
 def _active(p):
-    return not p.ps and not p.ir and not p.holdout
+    """Available to take the field: on the 53, not holding out, and dressed for today's game."""
+    return not p.ps and not p.ir and not p.holdout and not p.inactive
 
 
 class Team:
@@ -76,6 +77,11 @@ class Team:
     depth_locks = None       # {slot: [player ids]} players auto sort never moves
     cpu_oop = None           # {slot: [player ids]} players a CPU staff has chosen to start out of position
     cpu_role = None          # {slot: [player id, place]} a CPU star's part-time second role (two-way players)
+    inactive_plan = None     # the user's game-day inactives: None (head coach picks) or {"ids": [...], "eqb": id}
+    emergency_qb = None      # this game's emergency third quarterback (roster_rules.set_inactives)
+    inactive_week = None     # the game the current inactive list is for
+    inactive_last = None     # the last game's inactive ids (news only when the list changes)
+    eqb_last = None
 
     def __init__(self, abbr, city, name, conference, division, colors):
         self.abbr = abbr
@@ -283,7 +289,14 @@ class Team:
         out = self.full_depth(pos)
         if include_injured:
             return out
-        return [p for p in out if not p.sidelined and not p.ir and not p.holdout]
+        ready = [p for p in out if not p.sidelined and not p.ir and not p.holdout and not p.inactive]
+        if pos == "QB" and self.emergency_qb is not None:
+            # the emergency third quarterback comes in only once no dressed quarterback can play
+            if not any(p.position == "QB" for p in ready):
+                q = self.get_player(self.emergency_qb)
+                if q is not None and not q.sidelined:
+                    ready.insert(0, q)
+        return ready
 
     def starter_ids(self, exclude=None):
         """Players starting at any slot (optionally ignoring one slot)."""

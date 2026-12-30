@@ -483,6 +483,17 @@ class GameCenterScreen(Screen):
             for pid, name, team, inj, wk in g.injuries:
                 parts.append(f"<li>{name} ({team}) — {inj}, {wk} wk</li>")
             parts.append("</ul>")
+        if g.inactives:
+            parts.append("<b>Inactives</b><ul>")
+            for abbr in (g.away, g.home):
+                eqb = (g.emergency_qb or {}).get(abbr)
+                names = [f"{pos} {name}" for pid, name, pos in g.inactives.get(abbr, []) if pid != eqb]
+                line = ", ".join(names) or "none"
+                if eqb is not None:
+                    who = next((n for pid, n, _p in g.inactives.get(abbr, []) if pid == eqb), "")
+                    line += f" · emergency QB {who}"
+                parts.append(f"<li>{abbr}: {line}</li>")
+            parts.append("</ul>")
         box.setHtml("".join(parts))
         return box
 

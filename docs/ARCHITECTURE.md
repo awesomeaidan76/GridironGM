@@ -42,7 +42,7 @@ C++ classes). Widgets read from it and call its commands.
 
 | Object | Key fields |
 |---|---|
-| **Player** | `attrs` (≈60 attributes, 1-100), `hidden` traits (consistency, work_rate, temperament, adaptability, ambition, big_game), `pa`, cached `_ca` (1-200), position, archetype, age, `curve_shift` (personal growth/decline ages), contract `{salary, years, signed, length, bonus, guaranteed, guar_left}`, injury, morale, reputation, `season_stats`/`playoff_stats` (counters), `career` {year: stats}, flags `ps` (practice squad), `ir` (injured reserve), `holdout`, `potw` |
+| **Player** | `attrs` (≈60 attributes, 1-100), `hidden` traits (consistency, work_rate, temperament, adaptability, ambition, big_game), `pa`, cached `_ca` (1-200), position, archetype, age, `curve_shift` (personal growth/decline ages), contract `{salary, years, signed, length, bonus, guaranteed, guar_left}`, injury, morale, reputation, `season_stats`/`playoff_stats` (counters), `career` {year: stats}, flags `ps` (practice squad), `ir` (injured reserve), `holdout`, `inactive` (game day only), `potw` |
 | **Team** | roster (list of Player; PS and IR players stay in it with flags), `depth_overrides`, `tactics` (user sliders 0-100), coach, `staff` {role: StaffMember}, `scouts`, `owner`, facilities, scouting, dead_cap, history |
 | **Coach** | ratings 1-20 (offense, defense, development, motivation, game_management, adaptability, discipline), offensive and defensive scheme, `tendencies` (pass_lean, deep, outside, qb_run, heavy, tempo, screen, committee, play_action, rpo, trick, blitz, zone, two_high, aggression) |
 | **League** | teams, structure (conference → division → teams), phase, week, schedule, results, standings, draft class and order (`draft_order` (round, pick, owner), `draft_orig`, `draft_comp`), `pick_owner`, free_agents, history, news, `pipeline` (talent per position group), `archetype_weights`, `rules` (competition committee), `gm` (owner confidence, reputation, history), `game_records`, `weekly_awards`, `negotiations` |
@@ -122,6 +122,29 @@ over 50, minus 0.4 per point of the head coach's adaptability over 10, at
 least 7). One move per slot, one slot per player; news on each new move.
 Injury cover on game day stays in `Team.lineup` (`FALLBACK` positions, then
 the whole roster, by rating at the slot).
+
+**Game-day inactives** (`front_office.gameday_inactives`, called from
+`game_week_prep` after the play-hurt calls; rules in `roster_rules`): of the
+active roster (not PS or IR) `roster_size - GAMEDAY_INACTIVE` (48 of 53) dress,
+one fewer unless `GAMEDAY_OL` (8) of them are tackles and guards. Sidelined and
+holdout players are inactive first. `choose_inactives` (pure, so the Game Day
+tab previews it) never sits a starter at any slot, a package starter or a
+returner, and sits the healthy players with the lowest `scratch_value`: OVR,
++12 inside `GAME_DEPTH` at his position (+4 for the next man), +6 as a package's
+first backup, special-teams value `(st_value - 60) × 0.30 × (0.6 + STC/25)` at
+the coverage positions, `(group_rotation - 1) × 10` for the head coach's
+rotation style, and a youth credit for prospects (youth boost, coach youth
+trust, the plan's `kids`, less when the stakes are high), while keeping
+`GAMEDAY_MIN` at every position (relaxed only if it can't be met). A third
+healthy quarterback is the emergency QB (`Team.emergency_qb`): inactive, not
+counted, and `Team.depth("QB")` lists him only when no dressed quarterback can
+play. The user's `Team.inactive_plan` {"ids", "eqb"} is followed (None = the head
+coach picks); if it dresses too many the staff sits the rest. `p.inactive` is
+set by `roster_rules.set_inactives` and cleared by `front_office.end_gameday`
+after the games, so it only exists while games are played; `team._active` and
+`Team.depth` skip it, which keeps inactives out of every lineup, rotation,
+injury cover, special-teams unit, return and package. `GameResult.inactives`
+{abbr: [(id, name, pos)]} and `emergency_qb` are kept for the box score.
 
 **Two-way roles** (`front_office._two_way`, in the same weekly pass, stored in
 `Team.cpu_role` {slot: [player id, place]}): at most one per club. A healthy

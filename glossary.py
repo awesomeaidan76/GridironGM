@@ -231,6 +231,18 @@ GAMEDAY_DESC = [
      "a club out of the race. Concussions always sit. Playing hurt he gives up a little of everything and "
      "is more likely to get hurt again. Your club follows the Injured players choice on the Depth Chart "
      "(head coach decides, play through it, or protect them)."),
+    ("Inactive", "A player on the 53-man roster who doesn't dress for a game. 48 of the 53 dress (47 "
+     "unless eight of them are offensive linemen); hurt and holdout players take the inactive spots first "
+     "and the rest are healthy scratches. An inactive player can't play at all that day: not on offense or "
+     "defense, special teams, returns or in any package. The head coach picks them every week (starters, "
+     "the kicker, punter and returners and package players always dress; he keeps enough at every spot, "
+     "values special-teams play and dresses more of a group he rotates), or set your own list on the "
+     "Depth Chart's Game Day tab. Inactives are listed in the box score."),
+    ("Healthy scratch", "A player who is fit to play but is made inactive for a game because only 48 can "
+     "dress: usually the fourth running back, sixth receiver or corner, or a backup lineman."),
+    ("Emergency QB", "The emergency third quarterback: a quarterback on the 53 who is inactive but doesn't "
+     "count against the 48, and can come in only once both active quarterbacks are out (hurt during the "
+     "game). Head coaches name their third quarterback when they have one."),
     ("Knock", "A minor in-game injury that costs no games (bruised ribs, a quad contusion, back spasms). The "
      "trainers look at him for a few series and the staff decides whether he goes back in: usually in a "
      "close game or the playoffs, rarely in a blowout, a lost season or under a protective coach."),
@@ -1005,3 +1017,17 @@ def setting_entries(lg=None):
             text += " " + reading + "."
         out.append((f"{group} · {label}", text))
     return out
+
+
+# The Depth Chart's Game Day tab (game-day inactives)
+COLUMN_DESC.update({
+    "Game Day": "Whether he dresses for the next game: Active, Inactive (hurt, holding out or a healthy "
+                "scratch) or Emergency QB (inactive, doesn't count against the 48, and plays only if both "
+                "active quarterbacks go down).",
+    "Depth": "His place on the depth chart at his own position (WR #6 is the sixth receiver), counting "
+             "injured players.",
+    "ST": "Special-teams coverage value: speed, tackling, pursuit, strength and awareness, the same mix the "
+          "game uses for coverage and return units. Staffs keep good special-teamers dressed.",
+    "Reason": "Why he sits (injury, your choice, healthy scratch and where he is on the depth chart) or "
+              "why he must dress (starter, package player, returner).",
+})

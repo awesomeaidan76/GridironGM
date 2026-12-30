@@ -398,6 +398,36 @@ def main():
     dc._auto()
     PACKAGE = (nb, fit.familiarity(nb, "CB"), slot_wr)
     step(f"package slots: S {nb.name} at NCB ({nb.ovr_at('NCB')}), WR {slot_wr.name} in the slot")
+    # Game Day: the head coach's inactives, then the user's own list with an emergency quarterback
+    dc.show_game_day()
+    assert dc.gd_table.rowCount() == len([p for p in user.roster if not p.ps and not p.ir]), dc.gd_table.rowCount()
+    assert user.inactive_plan is None and "dressed" in dc.gd_summary.text(), dc.gd_summary.text()
+    keep = {nb.id, slot_wr.id, wr.id, CONVERTED[0].id}
+    sit = next(p for p in user.depth("LB")[3:] if p.id not in keep and p.position == "LB")
+    dc._gd_toggle(sit.id)
+    assert user.inactive_plan is not None and sit.id in user.inactive_plan["ids"]
+    assert dc.gd_mode.currentData() == "mine"
+    dc._gd_toggle(sit.id)
+    assert sit.id not in user.inactive_plan["ids"]
+    dc._gd_toggle(sit.id)
+    qbs = [p for p in user.depth("QB") if p.position == "QB"]
+    if len(qbs) >= 3:
+        before = user.inactive_plan["eqb"]
+        dc._gd_eqb(qbs[2].id)
+        assert user.inactive_plan["eqb"] == (None if before == qbs[2].id else qbs[2].id)
+        dc._gd_eqb(qbs[2].id)
+        assert user.inactive_plan["eqb"] == (qbs[2].id if before == qbs[2].id else None)
+        dc._gd_eqb(qbs[2].id) if user.inactive_plan["eqb"] is None else None
+        assert dc.gd_summary.text().endswith("emergency QB"), dc.gd_summary.text()
+    dc._gd_coach()
+    assert user.inactive_plan is None and dc.gd_mode.currentIndex() == 0
+    dc._gd_toggle(sit.id)
+    dc.gd_mode.setCurrentIndex(0)
+    assert user.inactive_plan is None
+    dc.gd_mode.setCurrentIndex(1)
+    dc._gd_toggle(sit.id)
+    GAMEDAY = sit
+    step(f"game day: {dc.gd_summary.text()}, sitting LB {sit.name}")
     tac = win.screens["tactics"]
     for key, (s, _) in tac.sliders.items():
         s.setValue(80)
@@ -506,6 +536,15 @@ def main():
         assert nb_share > 0.2 and wr_share > 0.2, (nb_share, wr_share, [p.name for p in user.depth("SLOT")[:3]])
         step(f"packages on the field: nickel back {nb_share:.0%} of snaps (CB {nfam0:.0f} -> "
              f"{fit.familiarity(nb, 'CB'):.0f}), slot receiver {wr_share:.0%}")
+    sit = GAMEDAY
+    mine = [g for g in lg.all_results() if lg.user_abbr in (g.home, g.away) and g.season == lg.year]
+    if sit.team == lg.user_abbr and mine:
+        for g in mine:
+            assert sit.id in [i for i, _n, _p in g.inactives[lg.user_abbr]], "the user's inactive should sit"
+            assert sit.id not in g.player_stats and sit.id not in g.starters, "an inactive player took the field"
+        assert any("inactives" in n[3].lower() for n in lg.news), "the user's inactives go in the news"
+        step(f"game day: {sit.name} inactive for {len(mine)} games, never on the field")
+    user.inactive_plan = None
     wr, fam0 = OOP_PLAYER
     if wr.team == lg.user_abbr and lg.week >= 1:
         assert fit.familiarity(wr, "RB") > fam0, (fam0, fit.familiarity(wr, "RB"))

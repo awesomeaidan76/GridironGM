@@ -320,6 +320,7 @@ class Player:
     potw = 0                # Player of the Week awards
     holdout = False         # staying away from the team over his contract
     holdout_weeks = 0
+    inactive = False        # not dressed for today's game (roster_rules.set_inactives, cleared after it)
     fa_origin = None        # (team, year) when he left a team in free agency
     familiarity = None      # {slot: 0-100} learned at other positions (position_fit.py)
     fam_used = None         # {slot: season} last season he got reps there
