@@ -26,7 +26,7 @@ from settings import settings
 from stats import summary_line, total_tackles
 from position_fit import DEPTH_SLOTS, RETURN_SLOTS, STARTERS
 from team import TACTIC_SLIDERS
-from ui_theme import GAP, PAGE, ROW, T, accent, attr_color, ca_color, morale_color, ovr_color, result_color
+from ui_theme import GAP, PAGE, ROW, T, accent, attr_color, ca_color, morale_color, ovr_color, result_color, team_color
 from ui_widgets import (AttrBar, Card, Chip, DataTable, DragTable, StatTile, TeamBadge, attr_cell, ovr_cell,
                         fit_cell, pot_cell, speed_cell, trend_cell, cell, clear_layout, confirm, divider,
                         filter_chips, form_cell, h_label, info, money, pot_text, personality, screen_header,
@@ -152,7 +152,7 @@ class HomeScreen(Screen):
         ovr_rank = ranks.index(team) + 1
         tov = lg.team_rating(team)
         t = StatTile("Team Overall", tov, f"#{ovr_rank} of 32")
-        t.set(tov, color=ovr_color(tov))
+        t.set(tov, color=team_color(tov))
         tiles.addWidget(t)
         space = team.cap_space(lg.salary_cap)
         t = StatTile("Cap Space", money(space), f"Payroll {money(team.payroll)}")
@@ -191,7 +191,7 @@ class HomeScreen(Screen):
         ph = lg.phase
         nxt = f"Press <b>{continue_label(lg)}</b> (top right, or Ctrl+Space) when you're ready."
         if ph == "regular":
-            injured = [p for p in team.roster if p.is_injured and p.ovr >= 70]
+            injured = [p for p in team.roster if p.is_injured and p.grade >= 70]
             extra = (f" {len(injured)} key players are injured — check your depth chart (players out "
                      f"4+ weeks can go on injured reserve from the Roster screen)." if injured else "")
             return (f"<b>Regular season.</b> Set your tactics and depth chart, then play.{extra} Your "
@@ -640,7 +640,7 @@ class RosterScreen(Screen):
             elif p.on_rookie_deal:
                 status = "Rookie deal"
             role, rv = p.best_role
-            row = [cell(p.name, bold=p.ovr >= 85), p.jersey,
+            row = [cell(p.name, bold=p.grade >= 85), p.jersey,
                    cell(p.position, POSITIONS.index(p.position)), p.age, ovr_cell(p.ovr, show_ca),
                    fit_cell(p, team, show=show_ca), pot_cell(p, scouting),
                    speed_cell(p, lg.user_team), trend_cell(p, lg.year),

@@ -347,7 +347,7 @@ def key_attributes(position, n=4):
 # ── Display ratings: OVR / POT (1-99), position-relative ─────────────────────
 # Internally every player has Current Ability (1-200). What the manager sees is
 # a 1-99 rating where the same number means the same standing at every
-# position: 75 is a league-average starter, 85 a Pro Bowl level player, 90+
+# position: 77 is a league-average starter, 84 a Pro Bowl level player, 90+
 # elite. Each position is anchored to the distribution of starters there
 # (mean CA, spread), measured from freshly generated leagues. Anchors are fixed,
 # so when an era produces a deep or thin crop at a position the ratings show it.
@@ -366,10 +366,10 @@ UNIT_ANCHORS = {
 
 OVR_TIERS = [
     (90, "Elite"),
-    (82, "Pro Bowl"),
-    (72, "Starter"),
-    (67, "Rotation"),
-    (60, "Backup"),
+    (84, "Pro Bowl"),
+    (76, "Starter"),
+    (71, "Rotation"),
+    (65, "Backup"),
     (0,  "Fringe"),
 ]
 
@@ -388,17 +388,18 @@ SOFT_FLOOR = 62.0
 FLOOR_SQUEEZE = 0.62
 
 
-OVR_MID = 74.0      # rating of a league-average starter
+OVR_MID = 74.0      # grade of a league-average starter
 OVR_SPREAD = 8.7    # rating points per standard deviation among starters
 
 
 # Two scales come from the same ability. The *grade* is the one clubs decide by (trades, cuts,
-# re-signings, who gets the ball). OVR is what the user reads: the same number from OVR_LIFT up,
-# and a gentler slope below it, so depth players read in the high 50s and 60s instead of the 40s.
-# Order never changes. Keep decisions on the grade, so the look of the scale can't move the sim.
-OVR_LIFT = 70.0             # below this the shown rating is raised
-LIFT_SLOPE = 0.50           # shown points per point of ability below OVR_LIFT
-_GRADE_AT_FLOOR = OVR_LIFT - (OVR_LIFT - SOFT_FLOOR) * LIFT_SLOPE       # the shown rating of a 62 grade
+# re-signings, who gets the ball), with 74 an average starter. OVR is what the user reads: the same
+# number from SHOWN_TOP up, and higher the further below it a player is, since everyone in the league
+# is a professional (an average starter reads 77, a depth player around 70). Order never changes.
+# Keep decisions on the grade, so the look of the scale can't move the sim.
+SHOWN_TOP = 90.0            # elite players read the same on both scales
+SHOWN_KNEE = (70.0, 74.0)   # a 70 grade (a fringe starter) reads 74; straight line from here to the top
+SHOWN_LOW = 0.47            # below the knee: shown points per point of ability
 
 
 def _grade(ca, position):
@@ -413,20 +414,25 @@ def grade_from_ca(ca, position):
 
 def shown_from_grade(g):
     """A grade on the OVR scale the user reads."""
-    if g >= OVR_LIFT:
+    knee, at_knee = SHOWN_KNEE
+    if g >= SHOWN_TOP:
         return g
+    if g >= knee:
+        return SHOWN_TOP - (SHOWN_TOP - g) * (SHOWN_TOP - at_knee) / (SHOWN_TOP - knee)
     if g < SOFT_FLOOR:
         g = SOFT_FLOOR - (SOFT_FLOOR - g) / FLOOR_SQUEEZE
-    return OVR_LIFT - (OVR_LIFT - g) * LIFT_SLOPE
+    return at_knee - (knee - g) * SHOWN_LOW
 
 
 def grade_from_shown(v):
     """Inverse of shown_from_grade."""
-    if v >= OVR_LIFT:
+    knee, at_knee = SHOWN_KNEE
+    if v >= SHOWN_TOP:
         return v
-    if v >= _GRADE_AT_FLOOR:
-        return OVR_LIFT - (OVR_LIFT - v) / LIFT_SLOPE
-    return SOFT_FLOOR - (_GRADE_AT_FLOOR - v) / LIFT_SLOPE * FLOOR_SQUEEZE
+    if v >= at_knee:
+        return SHOWN_TOP - (SHOWN_TOP - v) * (SHOWN_TOP - knee) / (SHOWN_TOP - at_knee)
+    g = knee - (at_knee - v) / SHOWN_LOW
+    return g if g >= SOFT_FLOOR else SOFT_FLOOR - (SOFT_FLOOR - g) * FLOOR_SQUEEZE
 
 
 def ovr_from_ca(ca, position):
@@ -437,9 +443,10 @@ def ovr_from_ca(ca, position):
 def ca_from_ovr(ovr, position):
     """Inverse of ovr_from_ca (ignoring the soft top)."""
     mu, sd = OVR_ANCHORS.get(position, (130.0, 16.0))
-    if ovr < OVR_LIFT:
-        ovr = OVR_LIFT - (OVR_LIFT - ovr) / LIFT_SLOPE
-    return mu + (ovr - OVR_MID) * sd / OVR_SPREAD
+    g = grade_from_shown(ovr)
+    if g < SOFT_FLOOR:
+        g = SOFT_FLOOR - (SOFT_FLOOR - g) / FLOOR_SQUEEZE
+    return mu + (g - OVR_MID) * sd / OVR_SPREAD
 
 
 # Team ratings are a club's standing in its own league: the average club reads 74 in every
