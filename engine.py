@@ -73,18 +73,18 @@ RECV_DRAW = 0.02
 # Calibrated so the league's tackles split by position like the NFL's (1999-2025): linebackers about
 # 29%, safeties 24%, corners 21%, edge rushers 14%, interior linemen 12% of defensive tackles.
 TACKLE_ZONE = {
-    "line":   {"DT": 1.00, "EDGE": 0.95, "LB": 0.70, "S": 0.20, "CB": 0.10},
-    "second": {"DT": 0.40, "EDGE": 0.44, "LB": 0.70, "S": 0.60, "CB": 0.30},
-    "open":   {"DT": 0.06, "EDGE": 0.10, "LB": 0.42, "S": 0.90, "CB": 0.58},
-    "catch":  {"DT": 0.18, "EDGE": 0.22, "LB": 0.70, "S": 0.68, "CB": 0.40},
+    "line":   {"DT": 1.00, "EDGE": 0.95, "LB": 0.62, "S": 0.20, "CB": 0.10},
+    "second": {"DT": 0.42, "EDGE": 0.46, "LB": 0.62, "S": 0.58, "CB": 0.30},
+    "open":   {"DT": 0.06, "EDGE": 0.10, "LB": 0.38, "S": 0.90, "CB": 0.58},
+    "catch":  {"DT": 0.20, "EDGE": 0.24, "LB": 0.62, "S": 0.66, "CB": 0.40},
 }
 TACKLE_OUTSIDE = {"EDGE": 1.35, "CB": 1.35, "DT": 0.55, "LB": 0.95}
 PD_HELP = 0.22            # share of medium and deep breakups made by the safety help, not the man in coverage
 BATTED_SHARE = 0.035       # share of short and medium incompletions knocked down at the line
-OOB_TACKLE = 0.6           # a man who drives the runner out of bounds is credited with the tackle
+OOB_TACKLE = 0.35         # a man who drives the runner out of bounds is credited with the tackle
 TACKLE_ASSIST = 0.30       # share of tackles shared by two defenders (NFL about 0.27-0.33)
 TACKLE_NORM = {"DT": 59.0, "EDGE": 69.0, "LB": 66.0, "S": 68.5, "CB": 67.5}   # a typical starter's mix
-TACKLE_SKILL = 32.0        # rating points per e-fold of tackle chance (pursuit, tackling, speed)
+TACKLE_SKILL = 40.0        # rating points per e-fold of tackle chance (pursuit, tackling, speed)
 RUSH_HELP = 0.15           # protection help toward a feared pass rusher (at reputation 100)
 SCRAMBLE_BASE = 0.08       # chance a pressured (not sacked) quarterback takes off, before his speed
 RUN_BASE_MEAN = 2.1        # the sure part of a run's gain before blocking and matchups
@@ -2889,7 +2889,7 @@ class GameSim:
             # within a game the defence rolls coverage toward the man who keeps getting the ball
             line = self.res.player_stats.get(p.id)
             tg = line["targets"] if line else 0
-            return 1.0 / (1.0 + max(0, tg - 6) * 0.10)
+            return 1.0 / (1.0 + max(0, tg - 6) * 0.12)
         tw = self.poss.ogp["targets"]
 
         def draw(p, pos):

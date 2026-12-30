@@ -455,7 +455,7 @@ class Team:
         plan = {
             # Coach philosophy moves the pass rate about 15 points either way: the run-heaviest
             # and pass-happiest NFL offences sit roughly 0.40 and 0.68 in dropbacks
-            "pass_rate": 0.545 + PASS_LEAN_SPREAD * t["pass_lean"] + roster_lean,
+            "pass_rate": 0.54 + PASS_LEAN_SPREAD * t["pass_lean"] + roster_lean,
             "deep": t["deep"],
             "outside": t["outside"],
             "qb_run": t["qb_run"],
