@@ -16,7 +16,7 @@ from contracts import market_value, asking_salary, contract_length, POSITION_MAX
 from player import ARCHETYPES
 from ratings import (ATTRIBUTES, ATTRIBUTE_GROUPS, POSITION_DISPLAY_GROUPS, POSITIONS,
                      HIDDEN_TRAITS, POSITION_NAMES, stars_text, ca_tier)
-from glossary import SETTING_DESC, league_readings, setting_reading
+from glossary import RATING_DESC, SETTING_DESC, column_tip, group_label, league_readings, setting_reading
 from settings import settings, SPEC, GROUPS as SETTING_GROUPS
 from coach import COACH_RATINGS, COACH_RATING_LABELS
 from stats import merge, summary_line
@@ -131,20 +131,24 @@ class PlayerDialog(BaseDialog):
         ca.setObjectName("bigvalue")
         ca.setAlignment(Qt.AlignmentFlag.AlignRight)
         ca.setStyleSheet(f"color: {ovr_color(shown)};")
+        ca.setToolTip(column_tip("OVR") if p.team == lg.user_abbr else column_tip("OVR est"))
         right.addWidget(ca)
         st = QLabel(f"{p.tier}")
         st.setAlignment(Qt.AlignmentFlag.AlignRight)
         st.setStyleSheet(f"color: {T('gold')};")
+        st.setToolTip(dict(RATING_DESC)["Tiers"])
         right.addWidget(st)
         role, rv = p.best_role
         rl = QLabel(f"Best role: <b>{role}</b> {rv}")
         rl.setObjectName("sub")
         rl.setAlignment(Qt.AlignmentFlag.AlignRight)
+        rl.setToolTip(dict(RATING_DESC)["Role ratings"])
         right.addWidget(rl)
         if settings["show_pa_number"]:
             pa = QLabel(f"Potential (scouted): {pot_text(p, scouting)}")
             pa.setObjectName("sub")
             pa.setAlignment(Qt.AlignmentFlag.AlignRight)
+            pa.setToolTip(column_tip("POT"))
             right.addWidget(pa)
         hl.addLayout(right)
         self.root.addWidget(hero)
@@ -154,17 +158,23 @@ class PlayerDialog(BaseDialog):
         tiles.setSpacing(10)
         t1 = StatTile("Morale", p.morale, "Happiness at the club")
         t1.set(p.morale, color=morale_color(p.morale))
+        t1.setToolTip(column_tip("Morale"))
         tiles.addWidget(t1)
-        tiles.addWidget(StatTile("Reputation", p.reputation, "League-wide fame"))
+        t2 = StatTile("Reputation", p.reputation, "League-wide fame")
+        t2.setToolTip(column_tip("Rep"))
+        tiles.addWidget(t2)
         if p.contract:
-            tiles.addWidget(StatTile("Contract", money(p.salary),
-                                     f"{p.contract_years} yr left"
-                                     + (" · rookie deal" if p.on_rookie_deal else "")))
+            t3 = StatTile("Contract", money(p.salary), f"{p.contract_years} yr left"
+                          + (" · rookie deal" if p.on_rookie_deal else ""))
+            t3.setToolTip(f"{column_tip('Salary')} {column_tip('Yrs')}")
         else:
-            tiles.addWidget(StatTile("Asking", money(asking_salary(p, lg.salary_cap)),
-                                     "Free agent" if not p.retired else "Retired"))
-        tiles.addWidget(StatTile("Market Value", money(market_value(p, lg.salary_cap)),
-                                 "Estimated per season"))
+            t3 = StatTile("Asking", money(asking_salary(p, lg.salary_cap)),
+                          "Free agent" if not p.retired else "Retired")
+            t3.setToolTip(column_tip("Asking"))
+        tiles.addWidget(t3)
+        t4 = StatTile("Market Value", money(market_value(p, lg.salary_cap)), "Estimated per season")
+        t4.setToolTip(column_tip("Market Value"))
+        tiles.addWidget(t4)
         best = sorted(((p.ovr_at(pos), pos) for pos in POSITIONS if pos not in ("K", "P")
                        or pos == p.position), reverse=True)[:3]
         tiles.addWidget(StatTile("Best Positions", f"{best[0][1]} {best[0][0]}",
@@ -299,25 +309,39 @@ class PlayerDialog(BaseDialog):
         rows_src = seasons + ([current] if current else [])
         if not groups:
             groups = []
+        # Stat groups side by side: shared labels get the group's prefix ("Rec Yds"), and a column
+        # another group already shows (the advanced tables repeat Att, Yds, Tgt...) is shown once
         cols = ["Year", "Team", "GP", "GS"]
+        keep, tips = [], {}
         for g in groups:
-            cols += [f"{g[:4]} {c}" if c in ("Att", "Yds", "TD", "Lng", "Avg") else c
-                     for c in ui_stats.columns(g)]
+            idx = []
+            for i, c in enumerate(ui_stats.columns(g)):
+                label = group_label(g, c)
+                if label in cols:
+                    continue
+                cols.append(label)
+                idx.append(i)
+                tip = column_tip(c, g)
+                if tip:
+                    tips[label] = tip
+            keep.append(idx)
         table = DataTable(cols, stretch=None)
+        table.header_tips = tips
+
+        def stat_row(st):
+            out = []
+            for g, idx in zip(groups, keep):
+                vals = ui_stats.values(g, st)
+                out += [vals[i] for i in idx]
+            return out
         rows = []
         total = Counter()
         for yr, s in rows_src:
             st = s["stats"]
             total = merge(total, st)
-            row = [cell(yr, yr), s["team"], st["gp"], st["gs"]]
-            for g in groups:
-                row += ui_stats.values(g, st)
-            rows.append(row)
+            rows.append([cell(yr, yr), s["team"], st["gp"], st["gs"]] + stat_row(st))
         if rows:
-            row = [cell("Career", 99999, bold=True), "", total["gp"], total["gs"]]
-            for g in groups:
-                row += ui_stats.values(g, total)
-            rows.append(row)
+            rows.append([cell("Career", 99999, bold=True), "", total["gp"], total["gs"]] + stat_row(total))
         table.set_rows(rows)
         lay.addWidget(table, 1)
         po = Counter()
@@ -454,6 +478,16 @@ class PlayerDialog(BaseDialog):
         rows = fit.staff_report(p, staff_team, lg.year, n=6)
         table = DataTable(["Position", "Today", "Once Learned", "Potential", "Knows It", "Weeks", "Size",
                            "Staff View"], stretch=7, sortable=False)
+        table.header_tips = {
+            "Today": "The staff's estimate of his rating there now (Slot OVR): his attributes on that "
+                     "position's formula, less the familiarity and size penalties.",
+            "Once Learned": "His rating there once he knows the position and has been conditioned to its build.",
+            "Potential": "What he could become there (Slot POT).",
+            "Knows It": "Familiarity: how well he knows the position, 0-100.",
+            "Weeks": "About how many weeks of practice it would take him to learn it.",
+            "Size": "Whether he is light or heavy for the position (see Size fit).",
+            "Staff View": "Your position coaches' verdict, from Natural fit down to Not suited. "
+                          "Better coaches judge it more accurately."}
         trs = []
         for r in rows:
             weeks = "—" if r["familiarity"] >= 90 else str(r["weeks"])
@@ -1147,7 +1181,8 @@ class SettingsDialog(BaseDialog):
             # What the setting currently produces in this league, next to the slider
             # (a fixed-width column so every slider in the tab lines up)
             reading = setting_reading(key, self.readings, self.readings_when)
-            avg = QLabel(reading.split(": ", 1)[1] if reading else "")
+            avg = QLabel(reading.split(": ", 1)[1] if reading.startswith(self.readings_when.capitalize() + ": ")
+                         and self.readings_when else reading)
             avg.setObjectName("muted")
             avg.setFixedWidth(340)
             avg.setToolTip(reading)

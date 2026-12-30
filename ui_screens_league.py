@@ -12,6 +12,7 @@ from PyQt6.QtWidgets import (QCheckBox, QComboBox, QGridLayout, QHBoxLayout, QLa
 import eras
 import records
 import ui_stats
+from glossary import group_tips
 import weather
 from ui_live import has_live_data
 from eras import TREND_KEYS
@@ -45,6 +46,7 @@ class ScheduleScreen(Screen):
         body.setSpacing(12)
         wk_card = Card("Games")
         self.games = DataTable(["Away", "", "Home", "", "Status", "Notes"], stretch=5, sortable=False)
+        self.games.header_tips = {"Status": "Final score, or when the game kicks off."}
         self.games.on_activate = self._open
         wk_card.add(self.games)
         body.addWidget(wk_card, 3)
@@ -286,6 +288,9 @@ class GameCenterScreen(Screen):
         n = max(len(g.quarters[g.home]), len(g.quarters[g.away]))
         cols = ["Team"] + [str(q + 1) if q < 4 else "OT" for q in range(n)] + ["T"]
         qt = DataTable(cols, stretch=0, sortable=False)
+        qt.header_tips = {"T": "Final score.", "OT": "Points in overtime.", "1": "Points in the 1st quarter.",
+                          "2": "Points in the 2nd quarter.", "3": "Points in the 3rd quarter.",
+                          "4": "Points in the 4th quarter."}
         rows = []
         for abbr in (g.away, g.home):
             q = g.quarters[abbr] + [0] * (n - len(g.quarters[abbr]))
@@ -342,6 +347,7 @@ class GameCenterScreen(Screen):
                 lbl.setObjectName("caps")
                 col.addWidget(lbl)
                 table = DataTable(["Player"] + ui_stats.columns(group), stretch=0)
+                table.header_tips = group_tips(group)
                 rows, keys = [], []
                 for pid, l in sel:
                     name, pos, _, num = g.player_meta[pid]
@@ -693,6 +699,7 @@ class StatsScreen(Screen):
             return
         title, qual, sort_col = ui_stats.LEADERBOARDS[self.group]
         cols = ["Player", "Team", "Pos", "Age", "GP"] + ui_stats.columns(self.group)
+        self.table.header_tips = group_tips(self.group)
         self.table.columns = cols
         self.table.setColumnCount(len(cols))
         self.table.setHorizontalHeaderLabels(cols)
@@ -732,9 +739,19 @@ class StatsScreen(Screen):
 
     def _fill_teams(self, year):
         lg = self.lg
+        self.table.header_tips = {}
         if self.group == "TeamAdv":
             return self._fill_team_adv(year)
         defense = self.group == "TeamDef"
+        self.table.header_tips = {
+            "Pts/G": "Points allowed per game.", "Yds/G": "Yards allowed per game.",
+            "Pass/G": "Net passing yards allowed per game (sack yardage taken off).",
+            "Rush/G": "Rushing yards allowed per game.", "Y/Play": "Yards allowed per play.",
+            "1st Dn": "First downs allowed.", "3rd %": "Third-down conversion rate allowed.",
+            "TO": "Takeaways: interceptions plus fumbles recovered.", "Sacks": "Sacks made by the defense.",
+            "Pen Yds": "Penalty yards by its opponents."} if defense else {
+            "Pass/G": "Net passing yards per game (sack yardage taken off).",
+            "Sacks": "Times its quarterbacks were sacked.", "1st Dn": "First downs gained."}
         cols = ["Team", "GP", "Pts/G", "Yds/G", "Pass/G", "Rush/G", "Y/Play", "1st Dn", "3rd %",
                 "TO", "Sacks", "Pen Yds"]
         self.table.columns = cols
@@ -1108,6 +1125,7 @@ class HistoryScreen(Screen):
         # Awards
         self.awards = DataTable(["Year"] + ["MVP", "OPOY", "DPOY", "OROY", "DROY", "Coach", "Comeback",
                                             "Special Teams"], stretch=None)
+        self.awards.header_tips = {"Coach": "Coach of the Year.", "Special Teams": "Special Teams Player of the Year."}
         self.tabs.addTab(self.awards, "Awards")
         # Records
         rw = QWidget()
@@ -1130,6 +1148,7 @@ class HistoryScreen(Screen):
         rl.addLayout(rbar)
         self.rec_table = DataTable(["#", "Value", "Player", "Pos", "Team / Status", "Season / Yrs"],
                                    stretch=2, sortable=False)
+        self.rec_table.header_tips = {"#": "Place in the record book.", "Value": "The record figure."}
         self.rec_table.on_activate = self.main.open_player
         rl.addWidget(self.rec_table, 1)
         self.tabs.addTab(rw, "Record Book")
@@ -1330,7 +1349,7 @@ class NewsScreen(Screen):
 
 class GlossaryScreen(Screen):
     title = "Glossary"
-    subtitle = "What every rating, attribute, trait, stat and play call means."
+    subtitle = "What every rating, attribute, trait, stat, table column, setting and play call means."
 
     def __init__(self, main):
         super().__init__(main)
@@ -1368,12 +1387,11 @@ class GlossaryScreen(Screen):
         self.sections.append(("Front offices, plans and owners", [(n, d, "") for n, d in front_office_desc()]))
         self.sections.append(("Advanced stats", [(n, d, "") for n, d in STATS_DESC]))
         self.sections.append(("Playbooks and calls", [(n, d, "") for n, d in PLAYBOOK_DESC]))
-        from glossary import COLUMN_DESC, SETTING_DESC
-        from settings import SPEC
+        from glossary import column_entries, setting_entries
         self.sections.append(("Table columns (also shown when you hover over a column header)",
-                              [(n, d, "") for n, d in COLUMN_DESC.items()]))
+                              [(n, d, "") for n, d in column_entries()]))
         self.sections.append(("Settings (also shown when you hover over a setting)",
-                              [(SPEC[k][2], d, "") for k, d in SETTING_DESC.items() if k in SPEC]))
+                              [(n, d, "") for n, d in setting_entries(main.lg)]))
 
     def refresh(self):
         q = self.search.text().strip().lower()
