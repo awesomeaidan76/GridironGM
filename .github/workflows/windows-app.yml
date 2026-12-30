@@ -1,11 +1,10 @@
 # Builds the Windows app, starts it on a real Windows computer and opens every screen.
-# The finished app is under "Artifacts" on the run's page (GitHub > Actions > Windows app).
+# To get a new app: GitHub > Actions > Windows app > Run workflow. It also runs when a pull request changes
+# how the app is built. The finished app is under "Artifacts" on the run's page (GitHub > Actions > Windows app).
 name: Windows app
 
 on:
-  workflow_dispatch:
-  push:
-    branches: [main]
+  workflow_dispatch:          # the "Run workflow" button: a new app only when one is wanted
   pull_request:
     paths: ["app_paths.py", "app_check.py", "main.py", "shortcut.py", "gridiron.spec", "tools/build_app.py",
             ".github/workflows/windows-app.yml"]

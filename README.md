@@ -13,8 +13,8 @@ play-by-play simulation built to behave like real NFL football — for one seaso
 4. For an icon on your desktop, choose **Add desktop icon** in the main menu. From then on, double-click
    the icon to play, with no black console window.
 
-**As an app, without Python:** on GitHub open **Actions → Windows app**, click the newest run with a green tick and
-download "Gridiron GM for Windows" at the bottom (you must be signed in). Unzip it anywhere and double-click
+**As an app, without Python:** on GitHub open **Actions → Windows app**, press **Run workflow** for an app of the
+latest version, wait for its green tick, click that run and download "Gridiron GM for Windows" at the bottom (you must be signed in). Unzip it anywhere and double-click
 `Gridiron GM`. Or double-click `Build App.bat` to build the same app yourself in `dist`. To bring your careers
 along, copy `saves`, `graphics`, `settings.json` and `ui_state.json` into the app's folder.
 
