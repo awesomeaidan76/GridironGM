@@ -165,6 +165,10 @@ RATING_DESC = [
      "the closer it is to the truth. Natural fit and Worth the work mean he should be about as good there as "
      "where he is; Could make the switch and Long project a few points worse; Emergency option and Not suited "
      "well below."),
+    ("Sleepers", "Every class has a few dozen prospects the whole league gets wrong: ordinary in every report, "
+     "future starters underneath. Most go in the late rounds or undrafted, and many never get their chance. Scouting "
+     "a prospect thoroughly shows you part of it. Once he is on your roster your coaches see what they have; other "
+     "clubs catch on after a season or two."),
     ("Tiers", "Elite 90+, Pro Bowl 82-89, Starter 72-81, Rotation 67-71, Backup 60-66, Fringe below 60."),
     ("Team ratings (OVR / OFF / DEF)", "A club's standing in its own league this season, built from its starters "
      "at every position. 74 is the league's average club in each unit; a few points either way is a small edge, "

@@ -11,7 +11,7 @@ import zlib
 from contracts import rookie_salary, make_contract
 from eras import POS_GROUP
 from player import DEV_GAP, generate_player, random_profile, youth_gap
-from ratings import POSITION_VALUE
+from ratings import OVR_ANCHORS, POSITION_VALUE
 from settings import settings
 
 PA_MEAN = 106.5
@@ -24,6 +24,18 @@ PA_POS_OFFSET = {"QB": 16, "RB": 14, "FB": -20, "WR": 6, "TE": 3, "OT": 5, "IOL"
 AGE_GAP = {21: 31, 22: 25, 23: 19, 24: 13}
 GAP_SPREAD = 0.60          # spread of that gap (share of its mean): prospects with one rating differ widely
 CEILING_GAP = 0.20         # extra gap per CA point of ceiling: the highest ceilings are the furthest away
+
+# The far end of a class. The draft pool proper is DRAFTABLE players; CAMP_BODIES more fill out the
+# undrafted group, most of them short of the league. SLEEPERS more are the ones everybody gets wrong:
+# future starters (some of them good ones) whose ceiling the whole league underrates by
+# SLEEPER_MISS CA points on draft day (Player.overlooked), so they go late or not at all.
+DRAFTABLE = 7 * 32 + 90
+CAMP_BODIES = 140
+CAMP_PA = (84.0, 11.0)       # ceiling: mean, spread
+SLEEPERS = 70
+SLEEPER_PA = (-0.1, 0.3)    # ceiling against an average starter at his position: mean, spread (in starter SDs)
+SLEEPER_GAP = (20.0, 6.0)    # how far below it he enters the league
+SLEEPER_MISS = (35.0, 80.0)
 
 DRAFT_POS_DIST = {"QB": 4, "RB": 7, "FB": 1, "WR": 14, "TE": 6, "OT": 8, "IOL": 9,
                   "DT": 9, "EDGE": 9, "LB": 9, "CB": 12, "S": 8, "K": 1.5, "P": 1.5}
@@ -43,21 +55,54 @@ def combine_numbers(p):
     return {"forty": round(forty, 2), "bench": bench, "vertical": vert, "cone": cone}
 
 
+def _prospect(lg, pos, age, ca, pa, prof):
+    p = generate_player(pos, age, ca, pa=pa, archetype_weights=lg.archetype_weights.get(pos))
+    p.set_profile(prof)
+    p.years_pro = 0
+    p.reputation = int(max(1, min(60, (p.ca - 60) * 0.35 + random.gauss(0, 6))))
+    p.combine = combine_numbers(p)
+    p.contract = None
+    p.team = None
+    p.draft = None
+    return p
+
+
+def sleepers(lg, strength=0.0):
+    """The prospects the whole league misjudges: ordinary on film today, future starters underneath."""
+    positions = [p for p in DRAFT_POS_DIST if p not in ("K", "P", "FB")]
+    weights = [DRAFT_POS_DIST[p] for p in positions]
+    scale = settings["draft_class_strength"]
+    out = []
+    for _ in range(int(round(SLEEPERS * random.uniform(0.75, 1.25)))):
+        pos = random.choices(positions, weights=weights, k=1)[0]
+        mu, sd = OVR_ANCHORS[pos]
+        pa = mu + sd * random.gauss(*SLEEPER_PA) + strength * 0.5
+        pa = int(max(60, min(200, 100 + (pa - 100) * scale)))
+        ca = int(max(45, pa - max(8.0, random.gauss(*SLEEPER_GAP))))
+        age = random.choices([21, 22, 23, 24], weights=[15, 45, 30, 10], k=1)[0]
+        p = _prospect(lg, pos, age, ca, pa, random_profile())
+        p.overlooked = int(random.uniform(*SLEEPER_MISS))
+        out.append(p)
+    return out
+
+
 def generate_class(lg):
-    n = draft_rounds() * 32 + 90
     strength = random.gauss(0, 4.5)
     lg.class_strength = strength
     scale = settings["draft_class_strength"]
     positions = list(DRAFT_POS_DIST)
     weights = [DRAFT_POS_DIST[p] for p in positions]
     out = []
-    for _ in range(n):
+    for i in range(DRAFTABLE + CAMP_BODIES):
         pos = random.choices(positions, weights=weights, k=1)[0]
         age = random.choices([21, 22, 23, 24], weights=[30, 45, 20, 5], k=1)[0]
         pipe = lg.pipeline.get(POS_GROUP[pos], 0.0)
-        pa = random.gauss(PA_MEAN + PA_POS_OFFSET[pos] + strength + pipe, PA_SD)
-        if random.random() < 0.035:
-            pa += random.uniform(22, 45)          # elite ceiling
+        if i >= DRAFTABLE:
+            pa = random.gauss(CAMP_PA[0] + PA_POS_OFFSET[pos], CAMP_PA[1])
+        else:
+            pa = random.gauss(PA_MEAN + PA_POS_OFFSET[pos] + strength + pipe, PA_SD)
+            if random.random() < 0.035:
+                pa += random.uniform(22, 45)      # elite ceiling
         pa = 100 + (pa - 100) * scale
         pa = int(max(60, min(200, pa)))
         k = youth_gap(pos)
@@ -67,19 +112,12 @@ def generate_class(lg):
         mean = AGE_GAP[age] * k * DEV_GAP[prof] + (pa - 100) * CEILING_GAP
         gap = max(3.0, random.gauss(mean, AGE_GAP[age] * k * GAP_SPREAD))
         ca = int(max(45, min(pa, pa - gap)))
-        p = generate_player(pos, age, ca, pa=pa,
-                            archetype_weights=lg.archetype_weights.get(pos))
-        p.set_profile(prof)
-        p.years_pro = 0
-        p.reputation = int(max(1, min(60, (p.ca - 60) * 0.35 + random.gauss(0, 6))))
-        p.combine = combine_numbers(p)
-        p.contract = None
-        p.team = None
-        p.draft = None
-        out.append(p)
+        out.append(_prospect(lg, pos, age, ca, pa, prof))
+    out += sleepers(lg, strength)
+    import staff as staff_mod
     # Media consensus big board (with noise) -> projected round
     def consensus(p):
-        return p.ca * 0.5 + p.pa * 0.5 + POSITION_VALUE[p.position] * 18 \
+        return sum(staff_mod.draft_view(p)) * 0.5 + POSITION_VALUE[p.position] * 18 \
             + random.gauss(0, 9) - (p.age - 21) * 2 \
             - {"K": 22, "P": 22, "FB": 12}.get(p.position, 0)      # as every club's board does
     ranked = sorted(out, key=consensus, reverse=True)
@@ -87,7 +125,6 @@ def generate_class(lg):
         p.proj_rank = i + 1
         p.proj_round = min(8, i // 32 + 1)
     lg.draft_class = ranked
-    import staff as staff_mod
     staff_mod.reset_scouting(lg)
     return ranked
 

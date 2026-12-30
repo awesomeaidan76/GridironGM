@@ -536,6 +536,16 @@ underplaying his rating with real snaps moves it by up to about 15% a year.
 with one rating have very different ceilings. `PA_MEAN` is set so that the league's talent level stays where the match
 engine is calibrated; re-check it with `tools/career_probe.py` after any change here.
 
+*Late rounds and undrafted.* A class is `DRAFTABLE` (314) ordinary prospects, `CAMP_BODIES` (140) with low ceilings,
+and about `SLEEPERS` (70) future contributors everyone underrates: `Player.overlooked` CA points come off the ceiling
+and `staff.DOUBT_NOW` (0.4) of them off today's rating in every club's estimate (`staff.draft_view`), the consensus
+board and the scouted range. A fully scouted prospect loses 60% of the error; after a year in the league 40% of the
+ceiling error is left, after two none. `tools/rookie_probe.py` measures how many rookies of each round become regular
+starters, against the NFL (rookies of 2013-20). Match `SLEEPERS` and `SLEEPER_PA` to it after changes to growth or creation.
+Measured on the same five leagues before and after: serviceable players a class from round 5 on 7.6 -> 26.8 (NFL 31),
+all rounds 73 -> 86 (NFL 108), round 1 80% -> 74% and round 2 61% -> 50% (NFL 84% and 66%), because the extra starters
+take jobs from early picks. Players at 90+ and 82+ and league scoring stay level; 74+ rises by roughly a tenth.
+
 *Who uses it.* `projected_peak` (ceiling, speed and years left, no luck) is the common currency.
 `front_office.seen_rate` and `seen_peak` are a club's scouted view of it, used by trade value (`trades.trade_value`),
 the draft board, and early extensions (`rising`). Roster cuts and signings use `free_agency.player_value`.

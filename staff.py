@@ -247,6 +247,15 @@ def combine_bump(lg):
             kmap[p.id] = min(100.0, kmap.get(p.id, 0.0) + 12 + team.scouting * 0.4)
 
 
+def draft_view(p, doubt=1.0):
+    """(CA, PA) of a prospect as the league rates him: the truth, except for sleepers (Player.overlooked)."""
+    ca = p.ca - p.overlooked * DOUBT_NOW * doubt
+    return ca, max(ca, p.pa - p.overlooked * doubt)
+
+
+DOUBT_NOW = 0.4        # share of a sleeper's underrated ceiling that hides in his rating today
+
+
 def estimate(lg, team, p):
     """
     (est CA, est PA, error width CA, error width PA) a team believes about a
@@ -262,7 +271,9 @@ def estimate(lg, team, p):
     rng = random.Random(zlib.crc32(f"{team.abbr}:{p.id}".encode()))
     z1, z2 = rng.gauss(0, 1), rng.gauss(0, 1)
     # Knowledge shrinks the error *and* the bias of the estimate
-    return (p.ca + z1 * err_ca * 0.6, p.pa + z2 * err_pa * 0.6, err_ca, err_pa)
+    # A sleeper is misjudged by everyone; only a department that really knows him sees part of it
+    ca, pa = draft_view(p, 1.0 - 0.6 * k)
+    return (ca + z1 * err_ca * 0.6, pa + z2 * err_pa * 0.6, err_ca, err_pa)
 
 
 def toggle_focus(lg, team, pid):

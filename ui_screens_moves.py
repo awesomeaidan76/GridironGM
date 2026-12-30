@@ -244,15 +244,17 @@ class FreeAgencyScreen(Screen):
                         else "Available any time")
         rows, keys = [], []
         scouting = team.scouting
-        for p in sorted(lg.free_agents, key=lambda x: -x.ovr):
+        # an undrafted rookie has no pro film yet: his rating is your scouts' estimate, as in his profile
+        seen = {p.id: p.scouted_ovr(scouting) if p.years_pro == 0 else p.ovr for p in lg.free_agents}
+        for p in sorted(lg.free_agents, key=lambda x: -seen[x.id]):
             if not pos_matches(p, self.filter):
                 continue
             appeal = fa.team_appeal(lg, team, p)
             interest = "Keen" if appeal >= 1.08 else "Open" if appeal >= 0.95 else "Reluctant"
             ask = fa.asking(lg, p)
             rows.append([p.name, cell(p.position, POSITIONS.index(p.position)), p.age,
-                         ovr_cell(p.ovr, settings["show_ca_number"]),
-                         fit_cell(p, team, show=settings["show_ca_number"]),
+                         ovr_cell(seen[p.id], settings["show_ca_number"]),
+                         fit_cell(p, team, seen[p.id], show=settings["show_ca_number"]),
                          pot_cell(p, scouting), speed_cell(p, team), trend_cell(p, lg.year),
                          cell(money(ask), ask),
                          cell(money(market_value(p, cap)), market_value(p, cap)),
