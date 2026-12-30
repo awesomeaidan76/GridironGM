@@ -77,7 +77,10 @@ The owner set the order of this work in October 2026.
 - ✅ **CPU AI, substitutions**: rotation identity per coach (styles, leverage-aware rotation, protectiveness),
   blowout subs in the final minute only, workload that carries over between games, knocks, questionable
   players playing through injuries, IR shutdowns for clubs out of the race, snap-based development credit.
-- 🔜 **Game-day inactives** (48 of 53).
+- ✅ **Game-day inactives** (48 of 53): 47 unless eight linemen dress, the emergency third quarterback,
+  hurt and holdout players inactive first, CPU healthy scratches by role, depth, special teams and the
+  head coach's habits, the user's own list on the Depth Chart's Game Day tab (or the head coach's),
+  inactives in the box score, news and Inbox; inactive players can't take the field in any way.
 - 💡 The rest of the depth chart GUI ideas: a game-day preview of who takes the field in each
   personnel group after injuries and rotation; depth warnings fed into the Inbox; "compare at
   slot" for two players; a staff recommendation with its reason, and delegating the depth chart

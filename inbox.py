@@ -27,7 +27,7 @@ IN_SEASON = ("regular", "playoffs")
 
 # Navigation actions: action id -> screen key
 GO = {"go_trades": "trades", "go_finances": "finances", "go_roster": "roster",
-      "go_depth": "depth", "go_draft": "draft", "go_fa": "fa"}
+      "go_depth": "depth", "go_draft": "draft", "go_fa": "fa", "go_inactives": "depth"}
 
 
 def _item(kind, priority, title, detail, actions, pid=None, offer=None):
@@ -135,6 +135,25 @@ def action_items(lg):
                     "Players from other positions will fill in. Sign a free agent, promote "
                     "from the practice squad or reorder the depth chart.",
                     [("go_depth", "Depth Chart"), ("go_fa", "Free Agents")]))
+
+    # Game-day inactives: the user's own list no longer fits the week
+    if ph in IN_SEASON and team.inactive_plan is not None:
+        import front_office as fo
+        got = fo.choose_inactives(lg, team, picks=team.inactive_plan.get("ids", []),
+                                  eqb=team.inactive_plan.get("eqb"))
+        if got["added"]:
+            out.append(_item(
+                "inactives", 2, f"Your inactive list leaves {got['dressed'] + len(got['added'])} dressed "
+                                f"(the limit is {got['limit']})",
+                "Injuries or roster moves changed the numbers. The head coach will sit "
+                f"{len(got['added'])} more unless you update the list on the Depth Chart's Game Day tab.",
+                [("go_inactives", "Game Day")]))
+        elif got["dressed"] < got["limit"]:
+            out.append(_item(
+                "inactives", 3, f"Only {got['dressed']} of {got['limit']} game-day spots are used",
+                "Your inactive list sits more players than it has to. Dress more on the Depth Chart's "
+                "Game Day tab, or let the head coach pick.",
+                [("go_inactives", "Game Day")]))
 
     # Roster limit
     if ph in ("preseason",) + IN_SEASON:

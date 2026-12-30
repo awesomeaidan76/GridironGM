@@ -94,6 +94,8 @@ def _short(name):
 
 class GameResult:
     returned = ()                         # (older saves) players who came back after a knock
+    inactives = None                      # (older saves) {abbr: [player ids]} who didn't dress
+    emergency_qb = None                   # (older saves) {abbr: emergency third quarterback id}
     wear = None                           # pid -> end-of-game fatigue (read by season, then dropped)
 
     def __init__(self, home, away, week, season, playoff=None):
@@ -121,6 +123,8 @@ class GameResult:
         self.diagrams = []                # parallel to plays: play diagram dict or None
         self.slot_snaps = {}              # pid -> {slot: snaps} for snaps away from his own position
         self.returned = []                # players who came back into the game after a knock
+        self.inactives = {home: [], away: []}   # (id, name, position) of players who didn't dress
+        self.emergency_qb = {}            # abbr -> the emergency third quarterback's id
 
     @property
     def winner(self):
@@ -303,6 +307,11 @@ class GameSim:
         self._fam = {}                  # (pid, slot) -> familiarity at kickoff
         self._slot_now = {}             # pid -> slot he lined up at on the latest snap
         self._bust = set()              # players who blew their assignment this snap
+        # Game-day inactives (front_office.game_week_prep) don't dress: they never reach the Side's lists
+        for t in (home, away):
+            self.res.inactives[t.abbr] = [(p.id, p.name, p.position) for p in t.roster if p.inactive]
+            if t.emergency_qb is not None:
+                self.res.emergency_qb[t.abbr] = t.emergency_qb
         self.home = Side(home, True, self)
         self.away = Side(away, False, self)
         # How sharp each staff is today: the user's own staff always works at the

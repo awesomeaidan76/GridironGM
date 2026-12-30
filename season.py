@@ -206,6 +206,7 @@ def play_week(lg):
         lg.record_game(res)
         _apply_game(lg, res, playoff=False)
         results.append(res)
+    fo.end_gameday(lg, [a for g in lg.schedule[lg.week] for a in g])
     lg.results[lg.week] = results
     _post_week(lg, results)
     lg.week += 1
@@ -422,6 +423,7 @@ def play_playoff_round(lg):
                             playoff=name, neutral=True, rules=lg.rules,
                             diagrams=lg.user_abbr in (home, away), **_staff_args(lg, home, away))
         _apply_game(lg, res, playoff=True)
+        fo.end_gameday(lg, [home, away])
         results.append(res)
         lg.playoff_results[name] = results
         champ = res.winner
@@ -460,6 +462,7 @@ def play_playoff_round(lg):
             lg.playoff_exit[loser] = lg.playoff_round
             if name == "Conference Championship":
                 lg.teams[res.winner].conf_titles += 1
+    fo.end_gameday(lg, list(lg.teams))
     played = {a for r in results for a in (r.home, r.away)}
     for alive in lg.playoff_alive.values():
         for a in alive:
