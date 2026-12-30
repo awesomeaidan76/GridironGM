@@ -8,8 +8,6 @@ stay UI-free (see `docs/ARCHITECTURE.md`).
 - Play: `python main.py` (Windows users run `Play.bat`, which makes a venv and installs PyQt6).
 - UI smoke test (no display needed, uses the strict fake PyQt6 in `tests/fakeqt`):
   `python tools/ui_test.py` — clicks through every screen over two seasons. Must pass before committing.
-- Game-day inactives (CPU choices, injuries, positional coverage, emergency QB, never on the field, old saves):
-  `python tests/test_inactives.py` (~1 min).
 - Sim calibration vs NFL averages: `python tools/calibrate.py [games] [seed]`.
 - Player-level distributions (carry/target shares, 1,000-yard seasons, leaders):
   `python tools/usage.py`.
@@ -24,6 +22,8 @@ stay UI-free (see `docs/ARCHITECTURE.md`).
   young players reach their ceiling): `python tools/dev_probe.py [seasons] [seed]` (~25 s a season).
 - Substitutions over one season (snap shares by depth place and coach rotation style, backup QB snaps,
   injuries and knocks, questionable players who played, workloads): `python tools/subs_probe.py [seed]` (~20 s).
+- Game-day inactives (CPU choices, injuries, positional coverage, emergency QB, never on the field, old saves):
+  `python tests/test_inactives.py` (~1 min).
 - Offensive system identity (pass rate, depth, personnel, shotgun, QB runs, motion per system): `python tools/schemes.py`.
 - Check several calibrate seeds before trusting a change: league talent landscapes vary a lot.
 
