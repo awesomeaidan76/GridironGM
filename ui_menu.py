@@ -16,7 +16,7 @@ import save_manager
 import shortcut
 from league import TEAM_DATA
 from settings import settings
-from ui_theme import GAP, ICON_DIR, PAGE, ROW, T, accent, club_tint, display_name, ovr_color
+from ui_theme import GAP, ICON_DIR, PAGE, ROW, T, accent, club_tint, display_name, team_color
 from ui_widgets import (ALIGN_CENTER, Card, DataTable, StatTile, TeamBadge, cell, clear_layout, confirm,
                         divider, h_label, info, money, ovr_cell, team_cell)
 
@@ -151,7 +151,7 @@ class ClubHero(QFrame):
         cap = club["cap_space"]
         for name, value, color in (
                 ("Record", club["record"] or "0-0", None),
-                ("Team overall", club["ovr"], ovr_color(club["ovr"])),
+                ("Team overall", club["ovr"], team_color(club["ovr"])),
                 ("Cap space", money(cap), None if cap >= 0 else T("bad")),
                 ("Owner", "" if club["owner"] is None else f"{club['owner']}%", None)):
             col = QVBoxLayout()
@@ -791,7 +791,7 @@ class NewGameDialog(QDialog):
         for name, unit in (("Offense", "OFF"), ("Defense", "DEF"), ("Special teams", "ST")):
             v = lg.team_rating(t, unit)
             tile = StatTile(name, v)
-            tile.set(v, color=ovr_color(v))
+            tile.set(v, color=team_color(v))
             tiles.addWidget(tile)
         tiles.addWidget(StatTile("Cap space", money(t.cap_space(lg.salary_cap))))
         self.preview.addLayout(tiles)
