@@ -360,7 +360,9 @@ def coach_style(c):
     elif yt <= 0.34:
         extra.append("trusts veterans")
     import substitutions as sub
-    for note in (sub.STYLE_NOTES.get(coach_rotation(c), ""), sub.protect_label(coach_protect(c))):
+    import benching
+    for note in (sub.STYLE_NOTES.get(coach_rotation(c), ""), sub.protect_label(coach_protect(c)),
+                 benching.label(c), benching.star_label(c)):
         if note:
             extra.append(note)
     return style + (f" ({', '.join(extra)})" if extra else "")
@@ -1393,6 +1395,7 @@ def weekly_depth(lg, team, news=True):
     """A CPU staff's out-of-position starters for this week (team.cpu_oop), with news when it changes."""
     if team.abbr == lg.user_abbr:
         team.cpu_oop = None
+        team.cpu_starters = None
         return
     old = team.cpu_oop or {}
     team.cpu_oop = {}
@@ -1437,6 +1440,33 @@ def weekly_depth(lg, team, news=True):
             behind = f", ahead of {backup.name} ({backup.ovr_at(slot)})" if backup is not None else ""
             lg.add_news("Depth Chart", f"The {team.name} will also use {p.position} {p.name} at {slot}: "
                                        f"he rates {p.ovr_at(slot)} there{behind}.", team.abbr)
+    tape_jobs(lg, team, news)
+
+
+TAPE_NEWS_GAMES = 2.5      # full games of tape before a benching is reported as a run of poor games
+TAPE_NEWS_OVR = 76          # job changes on tape make the news at QB, or when either man rates this high
+
+
+def tape_jobs(lg, team, news=True):
+    """
+    The CPU staff's weekly look at the tape (benching.py): a healthy starter whose recent games
+    cost him his job makes the news, and this week's starters become the ones to beat.
+    """
+    import benching
+    from position_fit import STARTERS
+    from ratings import POSITIONS
+    slots = [s for s in POSITIONS if s not in ("K", "P")]
+    old = team.cpu_starters
+    if old and news and lg.phase == "regular":
+        for slot, p, new in benching.changes(team, old, slots, STARTERS):
+            if p.tape_w < TAPE_NEWS_GAMES:
+                continue                         # one game is not a run of them
+            if slot == "QB" or max(p.ovr_at(slot), new.ovr_at(slot)) >= TAPE_NEWS_OVR:
+                tail = f"{new.name} has earned the start" if benching.tape(new) > 1.0 \
+                    else f"{new.name} starts this week"
+                lg.add_news("Depth Chart", f"The {team.name} have benched {slot} {p.name} after a run of "
+                                           f"poor games; {tail}.", team.abbr)
+    team.cpu_starters = benching.snapshot(team, slots, STARTERS)
 
 
 def weekly_depth_all(lg, news=True):
