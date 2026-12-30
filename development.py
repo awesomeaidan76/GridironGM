@@ -16,7 +16,9 @@ less depending on where he is in his career:
   Reputation              Famous players with a poor work ethic can get
                           complacent.
   Morale                  Unhappy players develop slower.
-  Chance                  Late bloomers, breakouts and busts happen.
+  Chance                  Late bloomers, breakouts and busts happen, and any
+                          established player can make a leap or drop off
+                          (veteran_swing).
 
 Growth goes into real attributes: young players add strength and technique,
 veterans keep their football IQ while their speed fades.
@@ -379,6 +381,10 @@ def _staff_quote(player, ovr_change, seen, note, stage):
         return f"Something clicked for {first} this offseason. He looks like a different player."
     if note == "late bloomer":
         return f"{first} was written off by most people. He has put it all together late."
+    if note == "leap":
+        return f"{first} came back from this offseason a clearly better player. Everything he worked on showed up."
+    if note == "drop":
+        return f"{first} didn't look like himself this offseason. We hope he finds it again."
     if note == "bust":
         return f"We're worried {first} has hit his ceiling. The tools haven't translated."
     top = seen[0][0].lower() if seen else "natural development"
@@ -413,6 +419,58 @@ DRIFT_SPREAD = 1.15        # how far a young player's ceiling can drift in one o
 CEILING_FADE = 0.30        # share of the room he can no longer realistically use that he loses each year
 RATE_FORM = 0.14           # how much a year of out- or underplaying his rating moves his development speed
 LATE_BLOOM = 0.018         # yearly chance that a player in his prime who never got there blooms late
+
+# Players past their growing years can still move a lot in one offseason, both ways (veteran_swing).
+# Drops are a little more common than leaps, so the league's level and its number of stars hold.
+VET_LEAP = 0.050           # yearly chance of a leap after an ordinary season
+VET_DROP = 0.066           # yearly chance of a sudden drop after an ordinary season
+VET_FORM = 1.3             # how strongly last season's play decides which of the two it is
+VET_LEAP_AGE = 0.80        # the chance of a leap for each year past his prime, against the year before
+VET_STAR = (80.0, 0.10)    # from this grade up, leaps get rarer and drops likelier: staying on top is hard
+VET_SIZE = (11.0, 0.50)    # CA points: the middle size and the spread (lognormal), about 5 OVR points
+VET_SIZE_MAX = 36.0
+
+
+def season_form(player, last_season):
+    """How last season went, about -1 to 1: his production, and what was expected of a player his level."""
+    ev = getattr(player, "season_eval", None) or {}
+    if ev.get("year") != last_season or ev.get("prod_pct") is None:
+        return None
+    prod = ev["prod_pct"]
+    return 0.6 * (prod - ev.get("ca_pct", 0.5)) + 0.8 * (prod - 0.5)
+
+
+def veteran_swing(player, last_season):
+    """
+    An established player's leap or drop this offseason in CA points (0 for most). A great season, hard work
+    and youth make a leap likelier; a poor season, a serious injury and poor habits make a drop likelier.
+    """
+    grow, prime_end, _ = player.curve()
+    if player.age < grow:
+        return 0.0
+    form = season_form(player, last_season)
+    work = player.hidden.get("work_rate", 50) / 100.0
+    past = max(0.0, player.age - prime_end)
+    up = VET_LEAP * (0.5 + work) * VET_LEAP_AGE ** past * settings["breakout_rate"]
+    down = VET_DROP * (1.5 - work) * settings["bust_rate"]
+    if form is None:
+        up *= 0.5                            # he barely played: little to build on
+        down *= 0.7
+        form = 0.0
+    up *= math.exp(VET_FORM * form)
+    down *= math.exp(-VET_FORM * form)
+    star = math.exp(VET_STAR[1] * max(0.0, player.grade - VET_STAR[0]))
+    up /= star
+    down *= star
+    if sum(w for (yr, _, w) in player.injury_history if yr == last_season) >= 8:
+        up *= 0.6
+        down *= 1.4
+    roll = random.random()
+    if roll >= up + down:
+        return 0.0
+    mid, sd = VET_SIZE
+    size = min(VET_SIZE_MAX, mid * math.exp(random.gauss(0, sd)))
+    return size if roll < up else -size
 
 
 def growth_share(player):
@@ -470,7 +528,7 @@ def trend(player, year):
     shown = (player.ovr - ovr_from_ca(hist[base], player.position)) / float(year - base)
     d = (player.grade - grade_from_ca(hist[base], player.position)) / float(year - base)     # sets the word
     stage = player.development_stage()
-    if stage == "Declining":
+    if stage == "Declining" and d < 1.5:
         return ("Fading fast", shown, -1) if d <= -3.0 else ("Declining", shown, -1) if d < -0.5 else \
             ("Holding on", shown, 0)
     if d >= 4.0:
@@ -577,6 +635,12 @@ def develop(player, team, last_season=None):
     change, expected, factors = yearly_change(player, team, last_season=last_season, detail=True)
     if age < grow and note is None:
         _carry_growth(player, change - expected * GROWTH_LUCK_MEAN)
+    swing = veteran_swing(player, last_season) if note is None else 0.0
+    if swing:
+        change = max(0.0, change) + swing if swing > 0 else min(0.0, change) + swing
+        note = "leap" if swing > 0 else "drop"
+        if swing > 0:
+            player.pa = min(200, max(player.pa, int(round(player.ca + change))))
     if note in ("breakout", "late bloomer"):
         change = max(0.0, change) + max(0, player.pa - player.ca) * 0.35
     target = int(round(player.ca + change))

@@ -398,6 +398,8 @@ def main():
     assert "Move to CB permanently…" in acts and "Train CB as his second position" in acts, list(acts)
     lo, hi = nb.pot_range_at("NCB", user.scouting)
     assert nb.ovr_at("NCB") <= lo <= hi <= 99, (nb.ovr_at("NCB"), lo, hi)
+    from ui_widgets import pot_text
+    assert pot_text(nb, user.scouting).isdigit()          # potential is one number, never a range
     dc.everyone.setChecked(False)
     dc.slots.setCurrentRow(DEPTH_SLOTS.index("SLOT"))
     dc._to_top(slot_wr.id)

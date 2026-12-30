@@ -184,8 +184,8 @@ class PlayerDialog(BaseDialog):
             pa.setToolTip(column_tip("POT"))
             right.addWidget(pa)
             if show:
-                bar = PotentialBar(shown, *p.scouted_pot_range(scouting))
-                bar.setToolTip("Solid: his rating today. Shaded: where your scouts think he could end up. "
+                bar = PotentialBar(shown, p.shown_pot(scouting))
+                bar.setToolTip("Solid: his rating today. Shaded: the highest your scouts think he can reach. "
                                "The marks are a backup (65), an average starter (77), a Pro Bowler (84) and an elite player (90).")
                 right.addWidget(bar)
         hl.addLayout(right)
@@ -451,7 +451,7 @@ class PlayerDialog(BaseDialog):
         series = [("OVR", accent(), [(float(x), float(y)) for x, y in pts])]
         left.body.addWidget(QLabel(self._outlook_text(p)))
         if p.years_to_peak() > 0 and settings["show_pa_number"] and not p.retired:
-            # where your scouts and staff see him going: the two ends of the scouted range, year by year
+            # where your scouts and staff see him going: a good and a poor run of it, year by year
             sc = self.lg.user_team.scouting if self.lg.user_team else 10
             lo, hi = p.scouted_pa_range(sc)
             rate = fo.seen_rate(self.lg.user_team, p)
@@ -506,9 +506,9 @@ class PlayerDialog(BaseDialog):
             q.setWordWrap(True)
             mid.add(q)
             if r.get("pot") and settings["show_pa_number"]:
-                a, b = ("–".join(str(v) for v in sorted(set(x))) for x in r["pot"])
+                a, b = (max(x) for x in r["pot"])
                 if a != b:
-                    up = sum(r["pot"][1]) - sum(r["pot"][0])
+                    up = b - a
                     pl = QLabel(f"Scouted potential: {a} → {b}")
                     pl.setStyleSheet(f"color: {T('good') if up > 0 else T('bad') if up < 0 else T('muted')};")
                     mid.add(pl)
@@ -975,8 +975,7 @@ class CompareDialog(BaseDialog):
         scouting = lg.user_team.scouting if lg.user_team else 10
         mine = x.team == lg.user_abbr
         ovr = x.ovr if mine else x.scouted_ovr(scouting)
-        lo, hi = x.scouted_pot_range(scouting)      # nobody knows a ceiling exactly, his own club included
-        return ovr, lo, hi
+        return ovr, x.shown_pot(scouting)
 
     def _fill(self):
         from ratings import POSITION_WEIGHTS
@@ -995,11 +994,10 @@ class CompareDialog(BaseDialog):
                 edge = cell(p.name.split()[-1] if win else o.name.split()[-1],
                             color=T("good") if win else T("bad"))
             rows.append([label, fmt(a), fmt(b), edge])
-        pa, pl, ph = self._view(p)
-        oa, ol, oh = self._view(o)
+        pa, ph = self._view(p)
+        oa, oh = self._view(o)
         line("Overall", pa, oa)
-        line("Potential (top of range)", ph, oh)
-        line("Potential (bottom of range)", pl, ol)
+        line("Potential", ph, oh)
         line("Age", p.age, o.age, "low")
         line("Salary", p.salary, o.salary, "low", lambda v: money(v) if v else "—")
         line("Years left", p.contract_years, o.contract_years, "none")

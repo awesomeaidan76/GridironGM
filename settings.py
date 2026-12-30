@@ -64,8 +64,8 @@ SPEC = {
     # ── Player development ───────────────────────────────────────────────────
     "growth_rate":         (1.0, "Development", "Young player growth", "float", (0.2, 3.0, 0.1)),
     "decline_rate":        (1.0, "Development", "Veteran decline", "float", (0.2, 3.0, 0.1)),
-    "breakout_rate":       (1.0, "Development", "Breakout / late bloomer frequency", "float", (0.0, 3.0, 0.1)),
-    "bust_rate":           (1.0, "Development", "Bust frequency", "float", (0.0, 3.0, 0.1)),
+    "breakout_rate":       (1.0, "Development", "Breakout, late bloomer and veteran leap frequency", "float", (0.0, 3.0, 0.1)),
+    "bust_rate":           (1.0, "Development", "Bust and veteran drop-off frequency", "float", (0.0, 3.0, 0.1)),
     "retirement_age_shift": (0, "Development", "Retirement age shift (years)", "int", (-4, 4, 1)),
     "draft_class_strength": (1.0, "Development", "Draft class strength", "float", (0.5, 1.5, 0.05)),
 

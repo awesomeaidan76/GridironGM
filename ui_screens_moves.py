@@ -100,6 +100,7 @@ class DraftScreen(Screen):
             est_ca, est_pa, _, err = staff_mod.estimate(lg, user, p)
             known = staff_mod.knowledge(lg, user.abbr, p.id)
             c = (p.combine or {}) if lg.phase not in ("regular", "playoffs") else {}
+            top = ovr_from_ca(max(est_ca, est_pa + err / 2), p.position)       # the highest he could reach
             rows.append([cell(p.proj_rank, p.proj_rank),
                          cell(("◉ " if p.id in focus else "") + p.name, bold=p.id in focus,
                               color=accent() if p.id in focus else None),
@@ -107,10 +108,7 @@ class DraftScreen(Screen):
                          cell(f"R{p.proj_round}" if p.proj_round and p.proj_round <= 7 else "UDFA",
                               p.proj_rank),
                          ovr_cell(ovr_from_ca(est_ca, p.position)),
-                         cell(f"{ovr_from_ca(max(est_ca, est_pa - err / 2), p.position)}–"
-                              f"{ovr_from_ca(max(est_ca, est_pa + err / 2), p.position)}",
-                              ovr_from_ca(est_pa, p.position),
-                              color=ovr_color(ovr_from_ca(est_pa, p.position))),
+                         cell(top, top, color=ovr_color(top)),
                          speed_cell(p, user),
                          fit_cell(p, user, ovr_from_ca(est_ca, p.position)),
                          cell(f"{known:.0f}%", known, color=T("good") if known >= 70 else
