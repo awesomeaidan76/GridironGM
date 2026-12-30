@@ -48,11 +48,25 @@ PAD = 9
 # Attribute (1-100) color bands, FM style
 ATTR_BANDS_DARK = [(90, "#6cc4ee"), (75, "#63cf9d"), (60, "#b5d56a"), (45, "#e8be5c"), (0, "#ec9088")]
 ATTR_BANDS_LIGHT = [(90, "#0369a1"), (75, "#047857"), (60, "#4d7c0f"), (45, "#b45309"), (0, "#b91c1c")]
+
+# Blue to orange instead of green to red, for players who can't tell green from red. The steps also
+# differ in brightness, so they can be told apart without any color.
+SAFE = {"dark": {"good": "#74bdf5", "warn": "#ecd77a", "bad": "#ee9152", "gold": "#ecd77a"},
+        "light": {"good": "#0b5fa5", "warn": "#765900", "bad": "#8a2f00", "gold": "#765900"}}
+SAFE_BANDS = {"dark": [(90, "#5cb3f5"), (75, "#8fcdf7"), (60, "#d3dde8"), (45, "#ecd77a"), (0, "#ee9152")],
+              "light": [(90, "#0a4f94"), (75, "#1f6fb8"), (60, "#56657a"), (45, "#806000"), (0, "#8a2f00")]}
+SAFE_PALETTES = {"dark": {**DARK, **SAFE["dark"]}, "light": {**LIGHT, **SAFE["light"]}}
 # Current Ability (1-200) bands
 CA_BANDS = [(180, 90), (140, 75), (100, 60), (70, 45), (0, 0)]
 
 
+def color_safe():
+    return settings["color_vision"] == "color blind"
+
+
 def palette():
+    if color_safe():
+        return SAFE_PALETTES["light" if settings["theme"] == "light" else "dark"]
     return LIGHT if settings["theme"] == "light" else DARK
 
 
@@ -72,7 +86,10 @@ def accent_fill():
 
 
 def attr_color(value):
-    bands = ATTR_BANDS_LIGHT if settings["theme"] == "light" else ATTR_BANDS_DARK
+    if color_safe():
+        bands = SAFE_BANDS["light" if settings["theme"] == "light" else "dark"]
+    else:
+        bands = ATTR_BANDS_LIGHT if settings["theme"] == "light" else ATTR_BANDS_DARK
     for floor, col in bands:
         if value >= floor:
             return col

@@ -16,6 +16,7 @@ import save_manager
 import search
 import season as season_mod
 import ui_art
+from app_paths import HOME
 from settings import settings
 from ui_dialogs import SettingsDialog
 from ui_home import HomeScreen
@@ -47,7 +48,7 @@ SCREENS = {
 PAGES = {"player": PlayerPage, "team": TeamPage}        # opened for one player or club, never from the sidebar
 
 WINDOWS = []          # keep references so windows aren't garbage collected
-ERROR_LOG = os.path.join(os.path.dirname(os.path.abspath(__file__)), "gridiron_errors.log")
+ERROR_LOG = os.path.join(HOME, "gridiron_errors.log")
 
 
 _fonts_loaded = []
@@ -119,7 +120,7 @@ class MainWindow(QMainWindow):
         self.worker = None
         self.current = "home"
         self.setWindowTitle(f"Gridiron GM — {lg.user_team.full_name}")
-        self.setWindowIcon(icon("gridiron"))
+        self.setWindowIcon(ui_art.game_icon())
         self.resize(1440, 900)
         self.setMinimumSize(1180, 720)
 
@@ -228,6 +229,7 @@ class MainWindow(QMainWindow):
         fm.addSeparator()
         fm.addAction("Settings…").triggered.connect(self.open_settings)
         fm.addAction("Toggle Light / Dark").triggered.connect(self.toggle_theme)
+        fm.addAction("Customize…").triggered.connect(self.open_customize)
         fm.addAction("Open Graphics Folder").triggered.connect(self.open_graphics)
         fm.addAction("Reload Graphics").triggered.connect(self.reload_graphics)
         fm.addAction("Keyboard Shortcuts…").triggered.connect(self.show_shortcuts)
@@ -350,6 +352,7 @@ class MainWindow(QMainWindow):
     def _actions(self):
         return {"save": ("Save", "Ctrl+S", self.quick_save), "saveas": ("Save As", "", self.save_as),
                 "load": ("Load Game", "", self.load_game), "settings": ("Settings", "", self.open_settings),
+                "customize": ("Customize clubs, colors and logos", "", self.open_customize),
                 "theme": ("Light or dark theme", "", self.toggle_theme),
                 "keys": ("Keyboard shortcuts", "", self.show_shortcuts), "menu": ("Main Menu", "", self.main_menu)}
 
@@ -450,6 +453,15 @@ class MainWindow(QMainWindow):
         if self.busy:
             return
         SettingsDialog(self).exec()
+
+    def open_customize(self):
+        """Club names, colors and logos, and the game's own logo."""
+        if self.busy:
+            return
+        from ui_customize import CustomizeDialog
+        if CustomizeDialog(self, self.lg).exec():
+            self.apply_theme()
+            self.status("Your changes are in place. Club names and colors are kept with this career: save it to keep them.")
 
     # ── Saving ───────────────────────────────────────────────────────────────
 

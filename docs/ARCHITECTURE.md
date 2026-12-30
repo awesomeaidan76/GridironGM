@@ -13,7 +13,7 @@ there, so porting is a matter of translating it, not inventing it.
 │   ui_main.py, ui_shell.py, ui_home.py, ui_screens_*.py,      │
 │   ui_profile.py, ui_dialogs.py, ui_live.py, ui_menu.py,      │
 │   ui_depth.py, ui_tactics.py, ui_card.py, ui_art.py,         │
-│   ui_widgets.py,                                             │
+│   ui_customize.py, ui_widgets.py,                            │
 │   ui_theme.py, ui_stats.py                                   │
 ├──────────────────────────────────────────────────────────────┤
 │ Game flow (no UI code at all)                                │
@@ -82,6 +82,16 @@ always the same, needs nothing in the save and never disturbs the simulation. Th
 facesjs (Apache 2.0). `ui_art.py` turns faces and club badges into pictures, caches them, and uses your own files
 first when they exist: `graphics/logos/NOL.png`, `graphics/players/<name>.png`, `graphics/coaches/<name>.png`
 (Game > Open Graphics Folder, then Reload Graphics).
+
+**Customize.** `ui_customize.py` (Game > Customize) changes a club's city, nickname and two colors, which are saved
+on its `Team`, and its logo, the game's logo and the main menu's picture, which are copied into `graphics/`. It is
+looks only: nothing in the simulation reads them. A club's three letters are its key everywhere, so they can never
+be changed. Pictures that are replaced move to `graphics/replaced/`. The originals come from `league.TEAM_DATA`.
+
+**Where files are.** `app_paths.py`: CODE holds the game's own files, HOME the player's (saves, settings, graphics,
+playbooks, error log). From source they are the same folder; in the Windows app HOME is the folder with the .exe.
+Never build a path to a player's file from `__file__`. The app is made by `tools/build_app.py` (PyInstaller,
+`gridiron.spec`); `.github/workflows/windows-app.yml` builds it on Windows and runs `app_check.py` in it.
 
 **Before a career is open.** `ui_menu.py` holds the main menu, New Career and Load Game. Every save writes a small
 JSON file next to itself (`career.gsav.json`, built by `menu_summary.build`) with the club, latest scores,

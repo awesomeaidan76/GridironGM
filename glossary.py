@@ -920,6 +920,8 @@ def column_tip(label, group=None):
 
 SETTING_DESC = {
     # Display
+    "color_vision": "Color blind swaps the green, amber and red of ratings, results and warnings for blue, yellow "
+                    "and orange, which stay different for people who can't tell red from green.",
     "theme": "Dark (easier on the eyes, the default) or light colors for the whole game.",
     "accent": "The highlight color used for buttons, the menu and your club's rows.",
     "font_size": "Base text size in points. Tables and headings scale with it.",

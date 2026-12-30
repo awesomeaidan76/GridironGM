@@ -9,3 +9,6 @@ tools/_test_settings.json
 ui_state.json
 tools/_test_ui_state.json
 graphics/
+build/
+dist/
+check/

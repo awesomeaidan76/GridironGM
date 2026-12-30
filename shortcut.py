@@ -8,8 +8,9 @@ import os
 import subprocess
 import sys
 
-GAME_DIR = os.path.dirname(os.path.abspath(__file__))
-ICON = os.path.join(GAME_DIR, "assets", "icons", "gridiron.ico")
+from app_paths import CODE, HOME, PACKED
+
+ICON = os.path.join(CODE, "assets", "icons", "gridiron.ico")
 NAME = "Gridiron GM.lnk"
 APP_ID = "GridironGM.Game"
 
@@ -37,10 +38,12 @@ def exists():
 
 def target():
     """(program, arguments) that start the game without a console window."""
+    if PACKED:
+        return sys.executable, ""
     windowless = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")
     if os.path.exists(windowless):
         return windowless, "main.py"
-    return os.path.join(GAME_DIR, "Play.bat"), ""
+    return os.path.join(HOME, "Play.bat"), ""
 
 
 def create():
@@ -49,7 +52,7 @@ def create():
         return "Desktop icons can only be made on Windows."
     exe, args = target()
     env = dict(os.environ, GRIDIRON_NAME=NAME, GRIDIRON_EXE=exe, GRIDIRON_ARGS=args,
-               GRIDIRON_DIR=GAME_DIR, GRIDIRON_ICON=ICON)
+               GRIDIRON_DIR=HOME, GRIDIRON_ICON=ICON)
     try:
         done = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", _SCRIPT], env=env,
                               capture_output=True, text=True, timeout=30,

@@ -121,7 +121,7 @@ The owner set the order of this work in October 2026.
 - 💡 Roles beyond GM: play as head coach or coordinator; apply for jobs; coordinators leaving for
   head-coaching jobs (this already happens for the CPU).
 - 💡 Achievements and scenarios ("rebuild this club in 3 years"), owner directives.
-- 💡 Accessibility: remappable shortcuts, colourblind palettes, UI scaling, a density setting.
+- 💡 Accessibility: remappable shortcuts, UI scaling, a density setting.
 - 💡 UI patterns for the port:
   - full panels instead of pop-ups;
   - menus that land on content;

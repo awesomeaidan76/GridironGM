@@ -196,6 +196,55 @@ def exercise_cap_planner(win, tag):
     step(f"cap planner {tag}")
 
 
+def exercise_customize(win):
+    """New name, colors and pictures for a club, refused mistakes, and all the way back."""
+    import pickle
+    import tempfile
+    import ui_art
+    import ui_customize as uc
+    lg, me = win.lg, win.lg.user_abbr
+    real, t = ui_art.FOLDER, lg.teams[me]
+    before, rest = (t.city, t.name, tuple(t.colors)), len(pickle.dumps(lg.schedule))
+    is_picture, ui_art.is_picture = ui_art.is_picture, lambda path: path.endswith(".png")   # no picture reader here
+    logo = os.path.join(ui_art.ICON_DIR, "gridiron.png")
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            ui_art.FOLDER = os.path.join(tmp, "graphics")
+            ui_art.reload()
+            d = uc.CustomizeDialog(win, lg)
+            assert d.abbr == me
+            d._named("name", " Night <b> Owls ")
+            d._typed(0, "#12345")                      # not a color yet
+            d._typed(0, "#123456")
+            d._typed(1, "ffcc00")
+            d._use("logos", me, "notes.txt")           # not a picture: ignored
+            d._use("logos", me, logo)
+            d._use("game", "logo", logo)
+            d.field.paintEvent(None)
+            d.menu_pic.paintEvent(None)
+            assert t.name == before[1], "changed before saving"
+            d._save()
+            assert (t.city, t.name, t.colors) == (before[0], "Night b Owls", ("#123456", "#ffcc00"))
+            assert ui_art.own("logos", me) and ui_art.own("game", "logo")
+            other = next(a for a in lg.teams if a != me)
+            twice = {other: {"city": "Here", "name": "night b owls", "colors": ("#000000", "#ffffff")}}
+            assert "both called" in uc.problem(lg, twice)
+            assert "needs a" in uc.problem(lg, {me: {"city": "", "name": "X", "colors": t.colors}})
+            d = uc.CustomizeDialog(win, lg)
+            d._reset()
+            d._save()
+            assert (t.city, t.name, t.colors) == uc.ORIGINAL[me] and not ui_art.own("logos", me)
+            assert len(os.listdir(os.path.join(ui_art.FOLDER, "replaced"))) == 1      # kept, not deleted
+            uc.CustomizeDialog(win)._save()            # as opened from the main menu, with no career
+            win.open_customize()
+    finally:
+        ui_art.FOLDER, ui_art.is_picture = real, is_picture
+        ui_art.reload()
+    t.city, t.name, t.colors = before
+    assert len(pickle.dumps(lg.schedule)) == rest
+    step("customize")
+
+
 def exercise_graphics(win):
     """Your own pictures: the folder is made with instructions, new files are found, broken ones ignored."""
     import tempfile
@@ -596,6 +645,7 @@ def main():
     win.open_player(lg.free_agents[0].id)
     step("player overview, every position")
     exercise_graphics(win)
+    exercise_customize(win)
     win.goto("teams")
     win.open_team(lg.team_list()[7].abbr)
     assert win.current == "team" and win.here.text().endswith(lg.team_list()[7].full_name), win.here.text()

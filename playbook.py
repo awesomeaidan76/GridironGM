@@ -15,6 +15,8 @@ import json
 import os
 import random
 
+from app_paths import HOME
+
 # ── Formations ────────────────────────────────────────────────────────────────
 # Skill slots: X (split end), Z (flanker), SL / SL2 (slots), TE / TE2 / TE3, RB, FB
 # (in 20 personnel the FB spot is a second running back).
@@ -556,7 +558,7 @@ def defense_alignment(front, n_lb, n_cb, n_s, coverage):
 # ── Library & selection ───────────────────────────────────────────────────────
 
 _EXTRA_LOADED = False
-USER_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "playbooks")
+USER_DIR = os.path.join(HOME, "playbooks")
 
 
 def load_user_plays():

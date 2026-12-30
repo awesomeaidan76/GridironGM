@@ -6,7 +6,9 @@ simulation never reads it.
 import json
 import os
 
-STATE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui_state.json")
+from app_paths import HOME
+
+STATE_FILE = os.path.join(HOME, "ui_state.json")
 
 _data = None
 

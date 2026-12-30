@@ -10,7 +10,6 @@ from PyQt6.QtWidgets import (QCheckBox, QComboBox, QFrame, QGridLayout, QHBoxLay
                              QPushButton, QScrollArea, QSpinBox, QTabWidget, QTextBrowser,
                              QVBoxLayout, QWidget)
 
-import eras
 import records
 import ui_stats
 from glossary import group_tips
@@ -18,18 +17,17 @@ import weather
 from ui_live import has_live_data
 from eras import TREND_KEYS
 from ratings import POSITIONS
-from season import playoff_round_name
+from season import playoff_pairs, playoff_round_name
 from contracts import market_value
 from settings import settings
 from stats import fantasy_like_value, summary_line, total_tackles
-from ui_screens_club import Screen, news_html, NEWS_COLORS
-from ui_theme import GAP, ROW, T, accent, ca_color, ovr_color, result_color
+from ui_screens_club import Screen, scrolled, story_row
+from ui_theme import GAP, ROW, T, accent, result_color
 from ui_art import badge_icon, face_icon
 from ui_card import PlayerCard
-from ui_menu import label
-from ui_widgets import (ALIGN_CENTER, ALIGN_RIGHT, Card, DataTable, LineChart, StatTile, TeamBadge, ovr_cell, fit_cell, pot_cell,
-                        speed_cell, trend_cell, team_cell, cell, clear_layout, filter_chips, h_label, money,
-                        pot_text, personality)
+from ui_menu import ShortLabel, label, panel
+from ui_widgets import (ALIGN_CENTER, ALIGN_RIGHT, Card, DataTable, LineChart, TeamBadge, ovr_cell, fit_cell, pot_cell, speed_cell,
+                        trend_cell, team_cell, cell, clear_layout, filter_chips, h_label, money, personality)
 
 
 # ── Schedule ──────────────────────────────────────────────────────────────────
@@ -43,7 +41,18 @@ class ScheduleScreen(Screen):
         self.week = QComboBox()
         self.week.setMinimumWidth(160)
         self.week.currentIndexChanged.connect(lambda _i: self._fill_week())
-        top.addWidget(self.week)
+        for text, step, tip in (("‹", -1, "The week before"), ("›", 1, "The week after")):
+            b = QPushButton(text)
+            b.setObjectName("chipbtn")
+            b.setToolTip(tip)
+            b.setAccessibleName(tip)
+            b.clicked.connect(lambda _c=False, d=step: self._turn(d))
+            top.addWidget(b)
+            if step < 0:
+                top.addWidget(self.week)
+        self.byes = label("", "muted")
+        top.addSpacing(10)
+        top.addWidget(self.byes)
         top.addStretch(1)
         self.outer.addLayout(top)
         body = QHBoxLayout()
@@ -57,6 +66,7 @@ class ScheduleScreen(Screen):
         my_card = Card("Your Season")
         self.mine = DataTable(["Wk", "Opponent", "Result", "Record"], stretch=1, sortable=False)
         self.mine.on_activate = self._open
+        self.mine.optional = (("Record",),)
         my_card.add(self.mine)
         body.addWidget(my_card, 2)
         self.outer.addLayout(body, 1)
@@ -80,8 +90,16 @@ class ScheduleScreen(Screen):
         self._fill_mine()
         self.set_subtitle(f"{lg.year} season · double-click a played game to open the Game Center")
 
+    def _turn(self, step):
+        self.week.setCurrentIndex(max(0, min(self.week.count() - 1, self.week.currentIndex() + step)))
+
+    def _club(self, abbr, bold=False, before="", mark=True):
+        t, mine = self.lg.teams[abbr], mark and abbr == self.lg.user_abbr
+        return cell(before + t.full_name, bold=bold, color=accent() if mine else None, icon=badge_icon(t))
+
     def _fill_week(self):
         lg = self.lg
+        self.byes.setText("")
         data = self.week.currentData()
         if data is None:
             self.games.set_rows([])
@@ -92,33 +110,31 @@ class ScheduleScreen(Screen):
             results = {(g.home, g.away): g for g in lg.results.get(key, [])}
             for h, a in lg.schedule[key]:
                 g = results.get((h, a))
-                mine = lg.user_abbr in (h, a)
                 if g:
                     self._game_index[id(g)] = g
                     w = g.winner
-                    rows.append([cell(lg.teams[a].full_name, bold=w == a, color=accent() if mine else None),
+                    rows.append([self._club(a, w == a),
                                  cell(g.away_score, g.away_score, bold=w == a),
-                                 cell(lg.teams[h].full_name, bold=w == h, color=accent() if mine else None),
+                                 self._club(h, w == h),
                                  cell(g.home_score, g.home_score, bold=w == h),
                                  "Final" + (" (OT)" if g.overtime else ""), _game_note(g)])
                     keys.append(id(g))
                 else:
-                    rows.append([cell(lg.teams[a].full_name, color=accent() if mine else None), "",
-                                 cell(lg.teams[h].full_name, color=accent() if mine else None), "",
+                    rows.append([self._club(a), "",
+                                 self._club(h), "",
                                  "Scheduled", f"OVR {lg.team_rating(a)} @ {lg.team_rating(h)}"])
                     keys.append(None)
             playing = {t for pair in lg.schedule[key] for t in pair}
             byes = [t for t in lg.teams if t not in playing]
             if byes:
-                rows.append([cell("Bye: " + ", ".join(sorted(byes)), color=T("muted")), "", "", "", "", ""])
-                keys.append(None)
+                self.byes.setText("Off this week: " + ", ".join(sorted(lg.teams[t].name for t in byes)))
         else:
             for g in lg.playoff_results.get(key, []):
                 self._game_index[id(g)] = g
                 w = g.winner
-                rows.append([cell(lg.teams[g.away].full_name, bold=w == g.away),
+                rows.append([self._club(g.away, w == g.away),
                              cell(g.away_score, bold=w == g.away),
-                             cell(lg.teams[g.home].full_name, bold=w == g.home),
+                             self._club(g.home, w == g.home),
                              cell(g.home_score, bold=w == g.home), "Final" + (" (OT)" if g.overtime else ""),
                              _game_note(g)])
                 keys.append(id(g))
@@ -138,7 +154,7 @@ class ScheduleScreen(Screen):
             h, a = game
             opp = a if h == me else h
             res = next((g for g in lg.results.get(i, []) if g.home == h and g.away == a), None)
-            label = ("vs " if h == me else "@ ") + lg.teams[opp].full_name
+            club = self._club(opp, before="vs " if h == me else "@ ")
             if res:
                 ms, ts = res.score_of(me), res.score_of(opp)
                 r = "W" if ms > ts else "L" if ms < ts else "T"
@@ -146,11 +162,11 @@ class ScheduleScreen(Screen):
                 l += r == "L"
                 t += r == "T"
                 self._game_index[id(res)] = res
-                rows.append([i + 1, label, cell(f"{r} {ms}-{ts}", color=result_color(r), bold=True),
+                rows.append([i + 1, club, cell(f"{r} {ms}-{ts}", color=result_color(r), bold=True),
                              f"{w}-{l}" + (f"-{t}" if t else "")])
                 keys.append(id(res))
             else:
-                rows.append([i + 1, label, "", ""])
+                rows.append([i + 1, club, "", ""])
                 keys.append(None)
         for rnd, games in lg.playoff_results.items():
             for g in games:
@@ -158,8 +174,7 @@ class ScheduleScreen(Screen):
                     ms, ts = g.score_of(me), g.score_of(g.opponent(me))
                     r = "W" if ms > ts else "L"
                     self._game_index[id(g)] = g
-                    rows.append([rnd.split()[0], ("vs " if g.home == me else "@ ") +
-                                 lg.teams[g.opponent(me)].full_name,
+                    rows.append([rnd.split()[0], self._club(g.opponent(me), before="vs " if g.home == me else "@ "),
                                  cell(f"{r} {ms}-{ts}", color=result_color(r), bold=True), "Playoffs"])
                     keys.append(id(g))
         self.mine.set_rows(rows, keys)
@@ -588,7 +603,8 @@ class StandingsScreen(Screen):
         self.inner = QWidget()
         self.inner.setObjectName("screen")
         self.grid = QGridLayout(self.inner)
-        self.grid.setSpacing(GAP)
+        self.grid.setHorizontalSpacing(GAP)
+        self.grid.setVerticalSpacing(GAP)
         self.grid.setContentsMargins(0, 0, 0, 0)
         scroll.setWidget(self.inner)
         self.outer.addWidget(scroll, 1)
@@ -619,42 +635,38 @@ class StandingsScreen(Screen):
             i = 0
             for conf, divs in lg.structure.items():
                 for div in divs:
-                    card = Card(f"{conf} {div}")
-                    t = DataTable(self.COLS, stretch=0, sortable=False)
-                    t.optional = (("Home", "Away"), ("T",), ("Diff",))
                     recs = lg.division_standings(conf, div)
-                    t.set_rows([self._row(r) for r in recs], [r.abbr for r in recs])
-                    t.fit_height()
-                    t.on_activate = self.main.open_team
-                    card.add(t)
-                    self.grid.addWidget(card, i // 2, i % 2)
+                    self._table(f"{conf} {div}", [self._row(r) for r in recs], [r.abbr for r in recs], i // 2, i % 2)
                     i += 1
+            self.grid.setRowStretch(i // 2, 1)
         elif self.mode == "conference":
             n = settings["playoff_teams"]
             for ci, conf in enumerate(lg.structure):
-                card = Card(f"{conf} — playoff seeds ({n} teams)")
                 seeds = lg.playoff_seeds.get(conf) or lg.conference_seeds(conf, n)
                 rest = sorted((r for r in (lg.standings[a] for divs in lg.structure[conf].values()
                                            for a in divs) if r.abbr not in seeds),
                               key=lambda r: r.sort_key(), reverse=True)
                 rows = [self._row(lg.standings[a], i + 1) for i, a in enumerate(seeds)]
                 rows += [self._row(r) for r in rest]
-                keys = list(seeds) + [r.abbr for r in rest]
-                t = DataTable(self.COLS, stretch=0, sortable=False)
-                t.set_rows(rows, keys)
-                t.fit_height()
-                t.on_activate = self.main.open_team
-                card.add(t)
-                self.grid.addWidget(card, ci, 0)
+                self._table(f"{conf}: the top {n} are in", rows, list(seeds) + [r.abbr for r in rest], 0, ci)
+            self.grid.setRowStretch(1, 1)
         else:
-            card = Card("League")
             recs = sorted(lg.standings.values(), key=lambda r: r.sort_key(), reverse=True)
-            t = DataTable(self.COLS, stretch=0)
-            t.set_rows([self._row(r, i + 1) for i, r in enumerate(recs)], [r.abbr for r in recs])
-            t.fit_height()
-            t.on_activate = self.main.open_team
-            card.add(t)
-            self.grid.addWidget(card, 0, 0)
+            self._table("League", [self._row(r, i + 1) for i, r in enumerate(recs)], [r.abbr for r in recs], 0, 0, True)
+            self.grid.setRowStretch(1, 1)
+
+    def _table(self, title, rows, keys, row, column, sortable=False):
+        """One group of clubs. Its name stands where the "Team" heading would, which saves a line each."""
+        ties = any(r.t for r in self.lg.standings.values())
+        keep = [i for i, c in enumerate(self.COLS) if (c != "T" or ties) and (sortable or c not in ("Home", "Away"))]
+        t = DataTable([title] + [self.COLS[i] for i in keep[1:]], stretch=0, sortable=sortable)
+        t.header_tips = {title: "Double-click a club to open its page."}
+        t.optional = (("PF", "PA"), ("Conf",), ("Diff",), ("Div",))
+        t.set_rows([[r[i] for i in keep] for r in rows], keys)
+        t.keep_names(225)
+        t.fit_height()
+        t.on_activate = self.main.open_team
+        self.grid.addWidget(t, row, column)
 
 
 # ── Stats ─────────────────────────────────────────────────────────────────────
@@ -780,7 +792,7 @@ class StatsScreen(Screen):
         team_f = self.team.currentData()
         pos_f = self.pos.currentData()
         lines = self._season_lines(year, playoffs)
-        rows, keys = [], []
+        rows, keys, people = [], [], []
         team_games = max(1, max((s["gp"] for _, _, s in lines), default=1))
         team_tgt = Counter()
         for _, abbr, s in lines:
@@ -800,6 +812,13 @@ class StatsScreen(Screen):
                               bold=mine), abbr, cell(p.position, POSITIONS.index(p.position)), age,
                          s["gp"]] + ui_stats.values(self.group, s, {"team_tgt": team_tgt[abbr]}))
             keys.append(p.id)
+            people.append((p, abbr))
+        few = len(rows) <= 300                  # drawing 1,500 faces takes a second, so long lists go without
+        for row, (p, abbr) in zip(rows, people):
+            t = lg.teams.get(abbr)
+            row[1] = cell(abbr, icon=badge_icon(t) if t else None)
+            if few:
+                row[0]["icon"] = face_icon(p, t)
         # Default ordering by the group's headline stat
         idx = cols.index(sort_col)
 
@@ -849,14 +868,14 @@ class StatsScreen(Screen):
                 if hist and a in hist["standings"]:
                     w, l, ti, pf, pa = hist["standings"][a]
                     n = max(1, w + l + ti)
-                    rows.append([t.full_name, n, cell(f"{(pa if defense else pf) / n:.1f}",
+                    rows.append([cell(t.full_name, icon=badge_icon(t)), n, cell(f"{(pa if defense else pf) / n:.1f}",
                                                       (pa if defense else pf) / n)] + [""] * 9)
                     keys.append(a)
         else:
             for a, s in tot.items():
                 n = max(1, gp[a])
                 plays = s["pass_att"] + s["sacked"] + s["rush_att"]
-                rows.append([lg.teams[a].full_name, gp[a],
+                rows.append([cell(lg.teams[a].full_name, icon=badge_icon(lg.teams[a])), gp[a],
                              cell(f"{s['points'] / n:.1f}", s["points"] / n),
                              cell(f"{s['total_yds'] / n:.1f}", s["total_yds"] / n),
                              cell(f"{(s['pass_yds'] - s['sack_yds']) / n:.1f}", (s['pass_yds'] - s['sack_yds']) / n),
@@ -904,7 +923,7 @@ class StatsScreen(Screen):
             pa = 100.0 * o["pressured"] / o["dropbacks"] if o["dropbacks"] else 0.0
             pm = 100.0 * d["pressured"] / d["dropbacks"] if d["dropbacks"] else 0.0
             ad = o["iay"] / o["pass_att"] if o["pass_att"] else 0.0
-            rows.append([lg.teams[a].full_name, gp[a],
+            rows.append([cell(lg.teams[a].full_name, icon=badge_icon(lg.teams[a])), gp[a],
                          cell(f"{oe:+.3f}", oe, bold=True), cell(f"{adv.team_success(o):.1f}%", adv.team_success(o)),
                          cell(f"{de_:+.3f}", -de_, bold=True), cell(f"{adv.team_success(d):.1f}%", -adv.team_success(d)),
                          cell(f"{pdb:+.3f}", pdb), cell(f"{pa:.1f}%", -pa), cell(f"{pm:.1f}%", pm),
@@ -1072,7 +1091,8 @@ class TeamsScreen(Screen):
             mine = t.abbr == lg.user_abbr
             rows.append([cell(t.full_name, bold=mine, color=accent() if mine else None, icon=badge_icon(t)), t.conference,
                          t.division, cell(r.wlt(), r.pct), team_cell(u["OVR"], "OVR", sc),
-                         team_cell(u["OFF"], "OFF", sc), team_cell(u["DEF"], "DEF", sc), t.coach.name, t.coach.off_scheme,
+                         team_cell(u["OFF"], "OFF", sc), team_cell(u["DEF"], "DEF", sc),
+                         cell(t.coach.name, icon=face_icon(t.coach, t, coach=True)), t.coach.off_scheme,
                          t.coach.def_scheme, cell(money(t.payroll), t.payroll), t.titles])
             keys.append(t.abbr)
         self.table.set_rows(rows, keys)
@@ -1108,77 +1128,168 @@ class TeamsScreen(Screen):
 
 # ── Playoffs ──────────────────────────────────────────────────────────────────
 
+def bracket_rounds(lg, conf, n):
+    """The rounds of one conference: [(name, [game, (away, home) or None for one still open], [byes])].
+    Changes nothing. Without seeds yet, the first round is the one that would be played today."""
+    seeds = lg.playoff_seeds.get(conf) or lg.conference_seeds(conf, n)
+    now = None
+    if lg.phase == "playoffs" and lg.playoff_seeds and not lg.champion:
+        now = playoff_round_name(lg)
+    out, left, first = [], len(seeds), True
+    while left > 1:
+        pow2 = 1 << (left.bit_length() - 1)
+        games = left // 2 if left == pow2 else left - pow2
+        depth = (left - 1).bit_length()
+        name = {1: "Conference Championship", 2: "Divisional Round"}.get(depth, "Wild Card Round")
+        played = [g for g in lg.playoff_results.get(name, []) if lg.teams[g.home].conference == conf]
+        byes = seeds[:left - 2 * games] if first else []
+        if played:
+            slots = played
+        elif name == now:
+            slots = [(a, h) for h, a in playoff_pairs(lg) if lg.teams[h].conference == conf]
+        elif first and not lg.playoff_seeds:
+            playing = seeds[left - 2 * games:]
+            slots = [(playing[-1 - i], playing[i]) for i in range(games)]
+        else:
+            slots = [None] * games
+        out.append((name, slots, byes))
+        left, first = left - games, False
+    return out
+
+
+class BracketGame(QFrame):
+    """Two clubs and the score. A played game opens in the Game Center."""
+
+    def __init__(self, screen, slot, seeds, final=False):
+        super().__init__()
+        self.game = slot if slot is not None and not isinstance(slot, tuple) else None
+        self.screen = screen
+        lg = screen.lg
+        pair = (self.game.away, self.game.home) if self.game else slot or (None, None)
+        mine = lg.user_abbr in pair
+        self.setObjectName("decision")
+        edge = accent() if mine else T("border")
+        self.setStyleSheet(f"QFrame#decision {{ background: {T('bg2')}; border: 1px solid {edge}; border-radius: 4px; }}")
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(9, 7, 9, 7)
+        lay.setSpacing(5)
+        for abbr in pair:
+            row = QHBoxLayout()
+            row.setSpacing(6)
+            if abbr is None:
+                row.addWidget(label("To be decided", "muted"))
+                row.addSpacing(1)
+                lay.addLayout(row)
+                continue
+            t = lg.teams[abbr]
+            lost = self.game is not None and self.game.winner != abbr
+            row.addWidget(TeamBadge(t, 34 if final else 24))
+            seed = label(str(seeds[abbr]) if abbr in seeds else "", "muted")
+            seed.setFixedWidth(12)
+            row.addWidget(seed)
+            name = ShortLabel(t.full_name if screen.width() > 1080 else t.name, "muted" if lost else "strong")
+            row.addWidget(name, 1)
+            if self.game is not None:
+                row.addWidget(label(str(self.game.score_of(abbr)), "muted" if lost else "strong"))
+            else:
+                row.addWidget(label(lg.standings[abbr].wlt(), "muted"))
+            lay.addLayout(row)
+        if self.game is not None:
+            self.setCursor(Qt.CursorShape.PointingHandCursor)
+            self.setToolTip("Open the Game Center" + (" (this one went to overtime)" if self.game.overtime else ""))
+
+    def mouseReleaseEvent(self, event):
+        if self.game is not None:
+            self.screen.main.open_game(self.game)
+
+
 class PlayoffsScreen(Screen):
+    """The bracket: a row for each conference, round by round, and the final at the right."""
 
     def __init__(self, main):
         super().__init__(main)
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
         self.inner = QWidget()
-        self.inner.setObjectName("screen")
+        self.inner.setObjectName("feed")
         self.lay = QVBoxLayout(self.inner)
         self.lay.setContentsMargins(0, 0, 0, 0)
         self.lay.setSpacing(GAP)
-        scroll.setWidget(self.inner)
-        self.outer.addWidget(scroll, 1)
+        self.outer.addWidget(self.inner, 1)
 
     def refresh(self):
         lg = self.lg
         clear_layout(self.lay)
         n = settings["playoff_teams"]
+        projected = not lg.playoff_seeds
+        text = "Projected field if the season ended today" if projected else f"{lg.year} playoffs"
+        if lg.phase == "playoffs" and not lg.champion:
+            text += f" · next: {playoff_round_name(lg)}"
+        self.set_subtitle(f"{text} · {n} clubs from each conference")
         if lg.champion:
             champ = lg.teams[lg.champion]
-            card = Card()
-            card.setStyleSheet(f"QFrame#card {{ border: 2px solid {T('gold')}; }}")
+            box, lay = panel()
+            box.setStyleSheet(f"QFrame#panel {{ border: none; border-left: 5px solid {T('gold')}; }}")
             row = QHBoxLayout()
-            row.addWidget(TeamBadge(champ, 56))
-            row.addWidget(h_label(f"🏆  {lg.year} Champions: {champ.full_name}", "h1"), 1)
-            card.body.addLayout(row)
-            self.lay.addWidget(card)
-        projected = not lg.playoff_seeds
-        self.set_subtitle(("Projected field if the season ended today" if projected else
-                           f"{lg.year} playoffs") + f" · {n} teams per conference")
-        cols = QHBoxLayout()
-        cols.setSpacing(GAP)
+            row.setSpacing(12)
+            row.addWidget(TeamBadge(champ, 52))
+            words = QVBoxLayout()
+            words.setSpacing(0)
+            words.addWidget(label(f"{lg.year} champions", "kind", T("gold")))
+            words.addWidget(h_label(champ.full_name, "h1"))
+            row.addLayout(words, 1)
+            lay.addLayout(row)
+            self.lay.addWidget(box)
+        seeds = {}
         for conf in lg.structure:
-            seeds = lg.playoff_seeds.get(conf) or lg.conference_seeds(conf, n)
-            card = Card(f"{conf} Bracket")
-            for i, a in enumerate(seeds):
-                t = lg.teams[a]
-                alive = a in lg.playoff_alive.get(conf, seeds) if not projected else True
-                exit_r = lg.playoff_exit.get(a, -1)
-                status = "" if projected else ("alive" if alive and not lg.champion else
-                                               "Champions" if exit_r == 9 else
-                                               "Runner-up" if exit_r == 8 else "eliminated")
-                col = T("muted") if status == "eliminated" else (accent() if a == lg.user_abbr else T("text"))
-                lbl = QLabel(f"<span style='color:{T('muted')}'>{i + 1}.</span> "
-                             f"<b style='color:{col}'>{t.full_name}</b> "
-                             f"<span style='color:{T('muted')}'>{lg.standings[a].wlt()} {status}</span>")
-                lbl.setTextFormat(Qt.TextFormat.RichText)
-                card.add(lbl)
-            card.body.addStretch(1)
-            cols.addWidget(card, 1)
-        self.lay.addLayout(cols)
-        for rnd, games in lg.playoff_results.items():
-            card = Card(rnd)
-            for g in games:
-                w = g.winner
-                lbl = QLabel(f"{lg.teams[g.away].full_name} <b>{g.away_score}</b>  @  "
-                             f"{lg.teams[g.home].full_name} <b>{g.home_score}</b>"
-                             f"{' (OT)' if g.overtime else ''} — <span style='color:{accent()}'>"
-                             f"{lg.teams[w].name} advance</span>")
-                lbl.setTextFormat(Qt.TextFormat.RichText)
-                card.add(lbl)
-                btn = QPushButton("Box score")
-                btn.setObjectName("ghost")
-                btn.clicked.connect(lambda _c=False, gg=g: self.main.open_game(gg))
-                card.add(btn)
-            self.lay.addWidget(card)
-        if lg.phase == "playoffs" and not lg.champion:
-            nxt = QLabel(f"Next up: {playoff_round_name(lg)}")
-            nxt.setObjectName("h3")
-            self.lay.addWidget(nxt)
-        self.lay.addStretch(1)
+            field = lg.playoff_seeds.get(conf) or lg.conference_seeds(conf, n)
+            seeds.update({a: i + 1 for i, a in enumerate(field)})
+        board = QGridLayout()
+        board.setSpacing(GAP)
+        rounds = {conf: bracket_rounds(lg, conf, n) for conf in lg.structure}
+        last = max(len(r) for r in rounds.values())
+        for row, (conf, columns) in enumerate(rounds.items()):
+            for k, (name, slots, byes) in enumerate(columns):
+                board.addWidget(self._round(f"{conf} · {name}", slots, byes, seeds), row, k)
+            board.setRowStretch(row, 1)
+        board.addWidget(self._final(seeds), 0, last, len(rounds), 1)
+        for k in range(last + 1):
+            board.setColumnStretch(k, 1)
+        self.lay.addLayout(board, 1)
+
+    def _round(self, title, slots, byes, seeds):
+        box, lay = panel()
+        lay.setSpacing(ROW)
+        lay.addWidget(ShortLabel(title, "sub"))
+        for a in byes:
+            t = self.lg.teams[a]
+            row = QHBoxLayout()
+            row.setContentsMargins(9, 0, 9, 0)
+            row.setSpacing(6)
+            row.addWidget(TeamBadge(t, 22))
+            number = label(str(seeds[a]), "muted")
+            number.setFixedWidth(12)
+            row.addWidget(number)
+            row.addWidget(ShortLabel(t.full_name if self.width() > 1080 else t.name, "strong"), 1)
+            row.addWidget(label("Bye week", "muted"))
+            lay.addLayout(row)
+        lay.addStretch(1)
+        for slot in slots:
+            lay.addWidget(BracketGame(self, slot, seeds))
+            lay.addStretch(1)
+        return box
+
+    def _final(self, seeds):
+        lg = self.lg
+        name = "Championship Game"
+        slot = next(iter(lg.playoff_results.get(name, [])), None)
+        if slot is None and lg.phase == "playoffs" and not lg.champion and playoff_round_name(lg) == name:
+            pairs = playoff_pairs(lg)
+            slot = (pairs[0][1], pairs[0][0]) if pairs else None
+        box, lay = panel()
+        lay.addWidget(label(name, "h3", T("gold"), ALIGN_CENTER))
+        lay.addStretch(1)
+        lay.addWidget(BracketGame(self, slot, seeds, final=True))
+        lay.addStretch(1)
+        return box
 
 
 # ── History ───────────────────────────────────────────────────────────────────
@@ -1278,10 +1389,10 @@ class HistoryScreen(Screen):
             a = h["averages"] or {}
             mvp = h["awards"].get("MVP") or {}
             br = h["best_record"]
-            rows.append([h["year"], lg.teams[h["champion"]].full_name if h["champion"] else "",
-                         lg.teams[h["runner_up"]].full_name if h.get("runner_up") else "",
-                         f"{br[0]} {br[1]}", f"{mvp.get('name', '')} ({mvp.get('pos', '')}, {mvp.get('team', '')})"
-                         if mvp else "", h["era"],
+            rows.append([h["year"], self._club(h["champion"]), self._club(h.get("runner_up")),
+                         self._club(br[0], f"{br[0]} {br[1]}"),
+                         self._club(mvp.get("team"), f"{mvp.get('name', '')} ({mvp.get('pos', '')})") if mvp else "",
+                         h["era"],
                          cell(f"{a.get('ppg', 0):.1f}", a.get("ppg", 0)),
                          cell(f"{a.get('pass_rate', 0):.1f}", a.get("pass_rate", 0)),
                          cell(f"{a.get('comp_pct', 0):.1f}", a.get("comp_pct", 0)),
@@ -1320,7 +1431,7 @@ class HistoryScreen(Screen):
             for name, i in short.items():
                 a = h["awards"].get(name)
                 if a:
-                    row[i + 1] = f"{a['name']} ({a['team']})"
+                    row[i + 1] = self._club(a["team"], a["name"], tip=f"{a['name']} ({a['team']})")
             arows.append(row)
         self.awards.set_rows(arows)
         self._records()
@@ -1328,7 +1439,7 @@ class HistoryScreen(Screen):
         for yr, p in reversed(lg.hall_of_fame):
             tot = records.career_totals(p)
             aw = Counter(a for _, a in p.awards if a != "Champion")
-            hrows.append([yr, p.name, p.position, len(p.career),
+            hrows.append([yr, cell(p.name, icon=face_icon(p)), p.position, len(p.career),
                           ", ".join(f"{n}× {a}" for a, n in aw.most_common(3)),
                           summary_line(tot, p.position)])
             hkeys.append(p.id)
@@ -1342,6 +1453,13 @@ class HistoryScreen(Screen):
             self.franchise.set_rows([[h["year"], f"{h['w']}-{h['l']}" + (f"-{h['t']}" if h['t'] else ""),
                                       h["pf"], h["pa"], h["result"], h["coach"]]
                                      for h in reversed(team.history)])
+
+    def _club(self, abbr, text=None, tip=None):
+        """A table cell with a club's badge: its name, or any text about it."""
+        t = self.lg.teams.get(abbr)
+        if t is None:
+            return text or ""
+        return cell(text or t.full_name, icon=badge_icon(t), tip=tip)
 
     def _chart(self):
         lg = self.lg
@@ -1397,7 +1515,7 @@ class HistoryScreen(Screen):
             return f"{v:.1f}" if isinstance(v, float) and v != int(v) else f"{v:g}"
         if kind == "season":
             data = records.season_records(lg, 25).get(cat, [])
-            rows = [[i + 1, cell(fmt(v), v, bold=True), n, pos, team, yr]
+            rows = [[i + 1, cell(fmt(v), v, bold=True), n, pos, self._club(team, team), yr]
                     for i, (v, n, pos, team, yr, pid) in enumerate(data)]
             keys = [d[5] for d in data]
         elif kind == "career":
@@ -1407,7 +1525,8 @@ class HistoryScreen(Screen):
             keys = [d[5] for d in data]
         else:
             data = (getattr(lg, "game_records", None) or {}).get(cat, [])
-            rows = [[i + 1, cell(fmt(v), v, bold=True), n, pos or "Team", f"{team} vs {opp}" if pos else team,
+            rows = [[i + 1, cell(fmt(v), v, bold=True), n, pos or "Team",
+                     self._club(team, f"{team} vs {opp}" if pos else team),
                      f"{yr} {wk}"] for i, (v, n, pos, team, opp, yr, wk, pid) in enumerate(data)]
             keys = [d[7] for d in data]
         self.rec_table.set_rows(rows, keys)
@@ -1425,15 +1544,34 @@ class NewsScreen(Screen):
                                    ("Performance", "Performances")], self._set_cat, "mine", state_key="news")
         self.cat = get()
         self.outer.addWidget(chips)
-        self.tabs = QTabWidget()
-        self.feed = QTextBrowser()
-        self.tabs.addTab(self.feed, "News Feed")
+        body = QHBoxLayout()
+        body.setSpacing(GAP)
+        box, lay = panel("News")
+        inner = QWidget()
+        inner.setObjectName("feed")
+        self.feed = QVBoxLayout(inner)
+        self.feed.setContentsMargins(0, 0, 4, 0)
+        self.feed.setSpacing(0)
+        self.scroll = scrolled(inner)
+        lay.addWidget(self.scroll, 1)
+        body.addWidget(box, 3)
+        box, lay = panel("Transactions")
         self.tx = DataTable(["Season", "When", "Transaction"], stretch=2, sortable=False)
-        self.tabs.addTab(self.tx, "Transactions")
-        self.outer.addWidget(self.tabs, 1)
+        lay.addWidget(self.tx, 1)
+        body.addWidget(box, 2)
+        self.outer.addLayout(body, 1)
+        self.shown = self.PAGE
+
+    PAGE = 60                      # stories at a time, so the page opens at once
 
     def _set_cat(self, c):
         self.cat = c
+        self.shown = self.PAGE
+        self.scroll.verticalScrollBar().setValue(0)
+        self.refresh()
+
+    def _more(self):
+        self.shown += self.PAGE
         self.refresh()
 
     def refresh(self):
@@ -1445,8 +1583,18 @@ class NewsScreen(Screen):
             items = [n for n in items if n[2] == self.cat
                      or (self.cat == "Signing" and n[2] in ("Signing", "Release", "Contract"))
                      or (self.cat == "Positions" and n[2] in ("Depth Chart", "Position Change"))]
-        self.feed.setHtml(news_html(items[:250]))
-        self.tx.set_rows([[y, w, t] for y, w, t in reversed(lg.transactions[-600:])])
+        clear_layout(self.feed)
+        for item in items[:self.shown]:
+            self.feed.addWidget(story_row(self.main, item))
+        if len(items) > self.shown:
+            more = QPushButton(f"Show more ({len(items) - self.shown} older)")
+            more.setObjectName("ghost")
+            more.clicked.connect(lambda _c=False: self._more())
+            self.feed.addWidget(more)
+        if not items:
+            self.feed.addWidget(label("Nothing yet.", "muted"))
+        self.feed.addStretch(1)
+        self.tx.set_rows([[y, w, cell(t, tip=t)] for y, w, t in reversed(lg.transactions[-600:])])
         self.set_subtitle(f"{len(items)} stories")
 
 
@@ -1466,8 +1614,17 @@ class GlossaryScreen(Screen):
         self.search.textChanged.connect(lambda _t: self.refresh())
         bar.addWidget(self.search, 1)
         self.outer.addLayout(bar)
+        body = QHBoxLayout()
+        body.setSpacing(GAP)
+        self.topics = DataTable(["Topic", "Entries"], stretch=0, sortable=False)
+        self.topics.header_tips = {"Topic": "Click a topic to read it. Searching looks through all of them.",
+                                   "Entries": "How many things it explains."}
+        self.topics.setFixedWidth(330)
+        self.topics.itemSelectionChanged.connect(self.refresh)
+        body.addWidget(self.topics)
         self.text = QTextBrowser()
-        self.outer.addWidget(self.text, 1)
+        body.addWidget(self.text, 1)
+        self.outer.addLayout(body, 1)
         # Which positions lean on each attribute most
         uses = {}
         for pos, w in POSITION_WEIGHTS.items():
@@ -1498,9 +1655,19 @@ class GlossaryScreen(Screen):
                               [(n, d, "") for n, d in setting_entries(main.lg)]))
 
     def refresh(self):
+        if not self.topics.rowCount():
+            self.topics.blockSignals(True)
+            self.topics.set_rows([["Everything", sum(len(rows) for _, rows in self.sections)]]
+                                 + [[cell(title.split(" (")[0], tip=title), len(rows)] for title, rows in self.sections],
+                                 [""] + [title for title, _ in self.sections])
+            self.topics.selectRow(1)
+            self.topics.blockSignals(False)
         q = self.search.text().strip().lower()
+        topic = "" if q else self.topics.selected_key()
         html = []
         for title, rows in self.sections:
+            if topic and title != topic:
+                continue
             keep = [r for r in rows if not q or q in r[0].lower() or q in r[1].lower() or q in title.lower()]
             if not keep:
                 continue
