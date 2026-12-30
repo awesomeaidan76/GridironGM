@@ -330,8 +330,7 @@ class CompareDialog(BaseDialog):
         scouting = lg.user_team.scouting if lg.user_team else 10
         mine = x.team == lg.user_abbr
         ovr = x.ovr if mine else x.scouted_ovr(scouting)
-        lo, hi = x.scouted_pot_range(scouting)      # nobody knows a ceiling exactly, his own club included
-        return ovr, lo, hi
+        return ovr, x.shown_pot(scouting)
 
     def _fill(self):
         from ratings import POSITION_WEIGHTS
@@ -350,11 +349,10 @@ class CompareDialog(BaseDialog):
                 edge = cell(p.name.split()[-1] if win else o.name.split()[-1],
                             color=T("good") if win else T("bad"))
             rows.append([label, fmt(a), fmt(b), edge])
-        pa, pl, ph = self._view(p)
-        oa, ol, oh = self._view(o)
+        pa, ph = self._view(p)
+        oa, oh = self._view(o)
         line("Overall", pa, oa)
-        line("Potential (top of range)", ph, oh)
-        line("Potential (bottom of range)", pl, ol)
+        line("Potential", ph, oh)
         line("Age", p.age, o.age, "low")
         line("Salary", p.salary, o.salary, "low", lambda v: money(v) if v else "—")
         line("Years left", p.contract_years, o.contract_years, "none")

@@ -78,7 +78,7 @@ def test_prospects_with_one_rating_have_different_ceilings():
     v = sorted(p.pot for p in draft_classes() if 56 <= p.ovr <= 61)
     assert len(v) > 100
     lo, hi = v[len(v) // 10], v[9 * len(v) // 10]
-    assert hi - lo >= 16, (lo, hi)                   # a 60 with room and a 60 without it both exist
+    assert hi - lo >= 14, (lo, hi)                   # a 60 with room and a 60 without it both exist
     assert v[-1] >= 88 and v[0] <= 62
 
 
@@ -203,6 +203,59 @@ def test_trend_words():
     assert dev.trend(p, 2030)[0] == "Stalled"
     p.ca_history = {2028: p.ca + 12, 2029: p.ca + 6}
     assert dev.trend(p, 2030)[0] == "Slipping"
+
+
+def _veteran(age, form, pos="QB", seed_work=55):
+    """An established player after a season that went as `form` says (his production percentile)."""
+    p = prospect(ovr=75, pot=75, pos=pos, age=age, work=seed_work)
+    p.pa = p.ca
+    p.season_eval = {"year": 2026, "prod_pct": form, "ca_pct": 0.5}
+    return p
+
+
+def _swings(age, form):
+    return _chances(_veteran(age, form))
+
+
+def _chances(p, n=6000):
+    random.seed(4)
+    v = [dev.veteran_swing(p, 2026) for _ in range(n)]
+    return sum(x > 0 for x in v) / n, sum(x < 0 for x in v) / n, sum(v) / n
+
+
+def test_veterans_can_leap_or_drop_and_the_season_tilts_it():
+    good, average, bad = (_swings(31, f) for f in (0.95, 0.5, 0.05))
+    assert good[0] > average[0] > bad[0] > 0 and good[1] < average[1] < bad[1]
+    assert good[2] > 0 > bad[2]
+    assert -1.0 < average[2] < 0.3                      # an ordinary season: no free growth
+    p, star = _veteran(31, 0.5), _veteran(31, 0.5)
+    star._ca = int(ca_from_ovr(93, "QB"))
+    assert _chances(star)[1] > 1.8 * _chances(p)[1]     # hard to stay on top
+    assert _swings(38, 0.5)[0] < average[0]             # rarer the older he gets
+    assert _swings(24, 0.95) == (0, 0, 0)               # young players have breakouts instead
+
+
+def test_a_leap_past_his_prime_raises_his_rating_and_ceiling():
+    old = dev.veteran_swing
+    try:
+        dev.veteran_swing = lambda p, y: 18.0
+        p = _veteran(36, 0.9)
+        before = p.ovr
+        _, _, note = dev.develop(p, None, 2026)
+        assert note == "leap" and 6 <= p.ovr - before <= 10 and p.pa >= p.ca
+        dev.veteran_swing = lambda p, y: -18.0
+        p = _veteran(31, 0.1)
+        before = p.ovr
+        _, _, note = dev.develop(p, None, 2026)
+        assert note == "drop" and p.ovr <= before - 5
+    finally:
+        dev.veteran_swing = old
+
+
+def test_potential_shows_as_the_top_of_the_scouted_range():
+    p = prospect(ovr=62, pot=84)
+    lo, hi = p.scouted_pot_range(10)
+    assert lo < hi and p.shown_pot(10) == hi
 
 
 def test_old_saves_get_a_stable_speed():

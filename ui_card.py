@@ -241,7 +241,6 @@ def prospect_view(lg, team, p):
     """(rating estimate, potential cell, how well scouted as a cell) of a prospect, as your scouts see him."""
     est_ca, est_pa, _, err = staff_mod.estimate(lg, team, p)
     known = staff_mod.knowledge(lg, team.abbr, p.id)
-    lo, mid, hi = (ovr_from_ca(max(est_ca, est_pa + e), p.position) if e else ovr_from_ca(est_pa, p.position)
-                   for e in (-err / 2, 0, err / 2))
-    return (ovr_from_ca(est_ca, p.position), cell(f"{lo}–{hi}" if hi > lo else str(lo), mid, color=ovr_color(mid)),
+    top = ovr_from_ca(max(est_ca, est_pa + err / 2), p.position)          # the highest he could reach
+    return (ovr_from_ca(est_ca, p.position), cell(top, top, color=ovr_color(top)),
             cell(f"{known:.0f}%", known, color=T("good") if known >= 70 else T("warn") if known < 30 else None))

@@ -242,8 +242,8 @@ class PlayerPage(DetailPage):
             band.fact("Potential", pot_text(p, scouting), None, column_tip("POT"), under="scouted", into=facts)
         right.addLayout(facts)
         if settings["show_pa_number"] and show:
-            bar = PotentialBar(shown, *p.scouted_pot_range(scouting))
-            bar.setToolTip("Solid: his rating today. Shaded: where your scouts think he could end up. "
+            bar = PotentialBar(shown, p.shown_pot(scouting))
+            bar.setToolTip("Solid: his rating today. Shaded: the highest your scouts think he can reach. "
                            "The marks are a backup (65), an average starter (77), a Pro Bowler (84) and an elite "
                            "player (90).")
             right.addWidget(bar)
@@ -728,9 +728,9 @@ class PlayerPage(DetailPage):
             q.setWordWrap(True)
             mid.add(q)
             if r.get("pot") and settings["show_pa_number"]:
-                a, b = ("–".join(str(v) for v in sorted(set(x))) for x in r["pot"])
+                a, b = (max(x) for x in r["pot"])
                 if a != b:
-                    up = sum(r["pot"][1]) - sum(r["pot"][0])
+                    up = b - a
                     pl = QLabel(f"Scouted potential: {a} → {b}")
                     pl.setStyleSheet(f"color: {T('good') if up > 0 else T('bad') if up < 0 else T('muted')};")
                     mid.add(pl)

@@ -1,4 +1,4 @@
-"""The OVR scale users read: elite ratings unchanged, everyone else raised, never reordering players."""
+"""The OVR scale users read: the elite up a touch, everyone else raised, never reordering players."""
 import os
 import random
 import sys
@@ -11,17 +11,17 @@ from ratings import (OVR_ANCHORS, SHOWN_TOP, ca_from_ovr, grade_from_ca,        
                      grade_from_shown, ovr_from_ca, shown_from_grade)
 
 
-def test_elite_players_keep_their_rating_and_the_rest_read_higher():
+def test_nobody_reads_lower_and_the_elite_at_most_a_point_higher():
     for pos in OVR_ANCHORS:
         for ca in range(1, 201):
             g, v = grade_from_ca(ca, pos), ovr_from_ca(ca, pos)
-            assert v == g if g > SHOWN_TOP else g <= v <= SHOWN_TOP, (pos, ca, g, v)
+            assert g <= v <= g + 1 if g >= SHOWN_TOP else g <= v <= SHOWN_TOP, (pos, ca, g, v)
             assert 1 <= v <= 99
 
 
 def test_the_landmarks():
     show = lambda g: round(shown_from_grade(g))
-    assert (show(90), show(82), show(74), show(64), show(55)) == (90, 84, 77, 71, 65)
+    assert [show(g) for g in (97, 93, 90, 82, 74, 64, 55)] == [97, 94, 90, 84, 77, 71, 65]
 
 
 def test_order_never_changes():

@@ -515,6 +515,10 @@ class Player:
         lo, hi = self.scouted_pa_range(scouting)
         return (ovr_from_ca(lo, self.position), ovr_from_ca(hi, self.position))
 
+    def shown_pot(self, scouting=10):
+        """The one potential the user sees: the highest rating his scouts think he can reach."""
+        return self.scouted_pot_range(scouting)[1]
+
     def a(self, key):
         return self.attrs.get(key, 30)
 

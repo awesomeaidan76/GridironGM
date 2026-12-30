@@ -499,8 +499,8 @@ class DepthChartScreen(Screen):
             if slot in RETURN_SLOTS:
                 pot = cell("", 0)
             else:
-                lo, hi = p.pot_range_at(slot, scouting)
-                pot = cell(f"{lo}" if lo == hi else f"{lo}–{hi}", hi, color=ovr_color((lo + hi) // 2))
+                top = p.pot_range_at(slot, scouting)[1]
+                pot = cell(top, top, color=ovr_color(top))
             rows.append([cell((f"{i + 1} 🔒" if p.id in locks else i + 1) if on_list else "—", i,
                               tip="Locked: auto sort never moves him" if p.id in locks else None),
                          cell(p.name, bold=starter, color=accent() if starter else None,

@@ -93,7 +93,8 @@ RATING_DESC = [
     ("POT (Potential)", "How good he could become if his development goes well. It is a ceiling, not a forecast: "
                         "two 60s can be a 60 with room for 90 and a 60 with room for 65. About one young player in "
                         "ten beats it, roughly four in ten finish close to it, and the rest fall short, some of them "
-                        "badly. It is shown as your scouts' range, wide for a rookie and narrow near his peak. It "
+                        "badly. The number is the highest your scouts think he can reach: generous for a rookie, "
+                        "closer to the truth near his peak and with better scouts. It "
                         "moves: each offseason work ethic, coaching, playing time, health and how he plays push it up "
                         "or down, and room he no longer has the years to use slips away. Quarterbacks and kickers "
                         "grow more slowly for longer. Past his prime a player's potential is simply his rating."),
@@ -110,6 +111,11 @@ RATING_DESC = [
      "morale, scheme fit and a veteran mentor, plus luck. It does not speed up to catch up: a talented player who "
      "sits, gets hurt or is coached badly falls short for good. Some break out, some bust, and a few bloom late in "
      "their prime."),
+    ("Leaps and drops", "An established player is never finished. Each offseason a few veterans come back clearly "
+     "better or worse, at any age: usually 3 to 7 OVR points, now and then 10 or more. A great season, hard work "
+     "and youth make a leap likelier; a poor season, a long injury and poor work habits make a drop likelier. "
+     "The two roughly balance across the league, so ratings do not climb forever. Past his prime a leap gets "
+     "rarer every year, and he goes on aging from his new level."),
     ("Role ratings", "How well a player fits each role at his position (for example Power Back vs Receiving "
                      "Back). They use the same 1-99 scale but weight the attributes that role needs."),
     ("Scheme overall (Sch OVR)", "His rating in a particular club's system. Each offense and defense leans on "
@@ -195,8 +201,8 @@ RATING_DESC = [
                     "time counts his starts or his share of the snaps, whichever is more, so a rotation player "
                     "or a rookie who plays a lot without starting still gets the credit. Your staff's report "
                     "on his profile explains it — better coaches read it more accurately."),
-    ("Raw / Polished", "How predictable a young player's development is. Raw players (about one in six) keep a "
-                       "wide potential range until they are close to their peak: their ceiling moves more from "
+    ("Raw / Polished", "How predictable a young player's development is. Raw players (about one in six) stay "
+                       "hard to read until they are close to their peak: their ceiling moves more from "
                        "year to year and they break out or bust more often. Polished players are easier to "
                        "project — a higher floor and a lower ceiling — and change less. Most players sit in "
                        "between and are not tagged."),
@@ -621,13 +627,13 @@ COLUMN_DESC = {
            "90+ elite. For a club, its rating from its starters this season (74 = the league's average club).",
     "OFF": "Offense rating: a club's starters on offense, quarterback included (74 = the league's average offense).",
     "DEF": "Defense rating: a club's starters on defense (74 = the league's average defense).",
-    "POT": "Potential: how good he could become if his development goes well (your scouts' range for young players).",
+    "POT": "Potential: how good he could become if his development goes well (the highest your scouts think he can reach).",
     "Speed": "Development speed: how quickly he turns potential into ability (Slow, Steady, Quick, Rapid), as your "
              "staff read it. A guess for prospects and other clubs' players; a dash once his growing years are over.",
     "Trend": "Which way his rating has gone over the last year or two (hover a cell for points a year). Stalled "
              "means he still has room but isn't growing into it.",
     "OVR est": "Your scouts' estimate of his overall rating. More scouting narrows the error.",
-    "POT est": "Your scouts' estimate of his potential. More scouting narrows the error.",
+    "POT est": "The highest your scouts think he can reach. The less you have scouted him, the more generous it is.",
     "Overall": "Overall rating. For players 1-99 (77 = average starter); for coaches, staff and scouts, "
                "their all-round ability.",
     "Proj": "Where your scouts project him to be drafted.",
@@ -659,7 +665,7 @@ COLUMN_DESC = {
     "Stamina": "How long he can play at full effort before he needs a rest.",
     "Slot OVR": "His rating at this depth chart slot today: the position's formula on his attributes, adjusted for "
                 "his size and how well he knows the position. At his own position it is his OVR.",
-    "Slot POT": "What he could become at this slot once he has learned it (a scouted range for young players).",
+    "Slot POT": "What he could become at this slot once he has learned it (the highest your scouts think he can reach).",
     "Fit": "Natural at his own position. Elsewhere (and at a position he is converting to), how well he knows "
            "the position (familiarity 0-100) and whether he is light or heavy for it.",
     "Sch OVR": "Scheme overall: his rating in his club's system. Every system leans on some jobs at a position "
@@ -975,8 +981,8 @@ SETTING_DESC = {
     # Development
     "growth_rate": "How fast young players improve toward their potential. 1.0 is realistic.",
     "decline_rate": "How fast veterans lose ability once they are past their prime.",
-    "breakout_rate": "How often players develop far faster than expected (late bloomers).",
-    "bust_rate": "How often promising players stall short of their potential.",
+    "breakout_rate": "How often players develop far faster than expected: young breakouts, late bloomers and veterans who make a leap.",
+    "bust_rate": "How often promising players stall short of their potential and veterans suddenly drop off.",
     "retirement_age_shift": "Players retire this many years later (positive) or earlier (negative).",
     "draft_class_strength": "Overall talent of each new draft class. Each class still varies, and so does each "
                             "position's talent pipeline.",

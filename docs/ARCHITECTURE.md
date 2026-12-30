@@ -105,9 +105,10 @@ anchored to the distribution of its starters (`ratings.OVR_ANCHORS`).
 
 Two scales come from that number. `Player.grade` is what clubs decide by (trade value, cuts, re-signings,
 inactives, target shares): 74 is an average starter, and below 62 it falls 0.62 points per point. `Player.ovr` is
-what the user reads: equal to the grade from 90 (`SHOWN_TOP`) up, a straight line from there to 74 at a grade of 70
-(`SHOWN_KNEE`), then `SHOWN_LOW` (0.47) points per point of ability. Grades of 82, 74, 64 and 55 read 84, 77, 71 and
-65. It was set by comparing whole 53-man rosters, rank by rank, with published NFL player ratings, which run higher in
+what the user reads: equal to the grade at 90 (`SHOWN_TOP`), half a point to a point higher above it
+(`SHOWN_ELITE`), a straight line from 90 down to 74 at a grade of 70 (`SHOWN_KNEE`), then `SHOWN_LOW` (0.47) points
+per point of ability. Grades of 93, 82, 74, 64 and 55 read 94, 84, 77, 71 and 65. It was set by comparing whole 53-man
+rosters, rank by rank, with published NFL player ratings, which run higher in
 the middle and at the bottom. Order never changes. New CPU rules must use `grade`, so the look of the scale can never
 move the sim. Team ratings are not raised (74 is still the average club).
 
@@ -595,7 +596,13 @@ the draft board, and early extensions (`rising`). Roster cuts and signings use `
 `contracts.market_value` adds `UPSIDE_PAY` (25%) of the growth the league expects from the *scouted* range, so an asking
 price never reveals the hidden ceiling, and an ambitious player with a lot of room asks for a 2-3 year deal.
 
-*What the user sees.* POT range, development speed as his staff read it (Slow, Steady, Quick, Rapid), the trend
+*Veterans.* `veteran_swing` gives any player past his growing years a yearly chance of a leap (`VET_LEAP`, x0.80 for
+each year past his prime) or a drop (`VET_DROP`), a lognormal size in CA points (`VET_SIZE`). `season_form`, work rate
+and long injuries decide which is likelier. After changing either, check that the league's mean and its 90+ count hold
+over 12 seasons on several seeds.
+
+*What the user sees.* POT as one number, the top of the scouted range (`Player.shown_pot`), development speed as his
+staff read it (Slow, Steady, Quick, Rapid), the trend
 (`development.trend`), a rating-and-potential bar, a projection chart with a good and a poor outcome
 (`projection_path`), the expected peak, and how each offseason moved the scouted range. The staff report splits each
 change between the factors, with more noise the weaker the coaches are. Young players also get a smaller mid-season

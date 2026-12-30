@@ -62,13 +62,12 @@ def fit_cell(p, team, base=None, show=True):
 
 
 def pot_text(p, scouting=10):
-    lo, hi = p.scouted_pot_range(scouting)
-    return f"{lo}" if lo == hi else f"{lo}–{hi}"
+    return str(p.shown_pot(scouting))
 
 
 def pot_cell(p, scouting=10):
-    lo, hi = p.scouted_pot_range(scouting)
-    return cell(pot_text(p, scouting), sort=hi, color=ovr_color((lo + hi) // 2))
+    v = p.shown_pot(scouting)
+    return cell(v, sort=v, color=ovr_color(v))
 
 
 SPEED_COLORS = {"Rapid": "gold", "Quick": "good", "Steady": None, "Slow": "bad"}
@@ -883,13 +882,13 @@ class MeterBar(QWidget):
 
 
 class PotentialBar(QWidget):
-    """His rating (solid) and the scouts' range for his potential (shaded band) on one 40-99 scale."""
+    """His rating (solid) and the room up to his potential (shaded) on one 40-99 scale."""
 
     LOW, HIGH = 40.0, 99.0
 
-    def __init__(self, ovr, lo, hi, parent=None):
+    def __init__(self, ovr, pot, parent=None):
         super().__init__(parent)
-        self.ovr, self.lo, self.hi = ovr, lo, hi
+        self.ovr, self.pot = ovr, pot
         self.setMinimumHeight(34)
         self.setMinimumWidth(260)
 
@@ -903,12 +902,11 @@ class PotentialBar(QWidget):
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(QBrush(QColor(T("border_soft"))))
         p.drawRoundedRect(QRectF(0, 0, w, 12), 6, 6)
-        if self.hi > self.ovr:
-            band = QColor(ovr_color(int((self.lo + self.hi) // 2)))
+        if self.pot > self.ovr:
+            band = QColor(ovr_color(self.pot))
             band.setAlpha(120)
             p.setBrush(QBrush(band))
-            a = X(self.lo)
-            p.drawRoundedRect(QRectF(a, 0, max(6.0, X(self.hi) - a), 12), 6, 6)
+            p.drawRoundedRect(QRectF(0, 0, max(8.0, X(self.pot)), 12), 6, 6)
         p.setBrush(QBrush(QColor(ovr_color(self.ovr))))
         p.drawRoundedRect(QRectF(0, 0, max(8.0, X(self.ovr)), 12), 6, 6)
         p.setPen(QColor(T("muted")))
