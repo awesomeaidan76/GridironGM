@@ -132,7 +132,7 @@ def on_exec(dlg):
         dlg._speed_changed(8)
         dlg.next_drive()
         dlg.next_quarter()
-        for wdg in (dlg.field, dlg.wp, dlg.mom):
+        for wdg in (dlg.field, dlg.mom):
             wdg.paintEvent(None)
         diags = [d for d in getattr(dlg.res, "diagrams", []) if d]
         DIAG_SEEN.append(len(diags))
