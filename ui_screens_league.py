@@ -1074,8 +1074,9 @@ class TeamsScreen(Screen):
         self.fo_note.setObjectName("sub")
         self.fo_note.setWordWrap(True)
         fl.addWidget(self.fo_note)
-        self.fo_table = DataTable(["Team", "Plan", "Priorities", "General Manager", "GM Style", "GM Traits",
-                                   "GM Record", "Owner", "Power", "Coach Style"], stretch=5)
+        self.fo_table = DataTable(["Team", "Plan", "Coach Seat", "Buy-in", "Coach & GM", "Priorities",
+                                   "General Manager", "GM Style", "GM Traits", "GM Record", "Owner", "Power",
+                                   "Coach Style"], stretch=8)
         self.fo_table.on_activate = self.main.open_team
         fl.addWidget(self.fo_table, 1)
         self.tabs.addTab(fo_w, "Front Offices")
@@ -1100,8 +1101,11 @@ class TeamsScreen(Screen):
 
     def _front_offices(self):
         import front_office as fo
+        import coaching
+        from ui_coaching import mood_color, seat_color
         lg = self.lg
         fo.ensure(lg)
+        coaching.ensure(lg)
         rows, keys = [], []
         for t in lg.team_list():
             g = fo.gm_of(t)
@@ -1109,7 +1113,13 @@ class TeamsScreen(Screen):
             mine = t.abbr == lg.user_abbr
             plan = t.plan or {}
             rows.append([cell(t.full_name, bold=mine, color=accent() if mine else None, icon=badge_icon(t)),
-                         "—" if mine else fo.plan_of(t), ", ".join(plan.get("focus") or []) if not mine else "",
+                         "—" if mine else fo.plan_of(t),
+                         cell(coaching.heat_label(coaching.heat(t)), -coaching.heat(t), color=seat_color(t)),
+                         cell(coaching.buy_label(coaching.buy_in(t)), coaching.buy_in(t),
+                              color=mood_color(coaching.buy_in(t), 38, 62)),
+                         cell(coaching.work_label(coaching.working(t)), coaching.working(t),
+                              color=mood_color(coaching.working(t), 45, 75)),
+                         ", ".join(plan.get("focus") or []) if not mine else "",
                          "You" if g is None else g.name, "" if g is None else g.archetype,
                          "" if g is None else ", ".join(g.trait_words(3)),
                          "" if g is None else cell(g.record_str, g.win_pct),

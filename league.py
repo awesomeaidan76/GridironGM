@@ -150,6 +150,7 @@ class League:
         self.news = []             # [(year, week_label, category, text, team)]
         self.transactions = []     # [(year, week_label, text)]
         self.coach_pool = []
+        self.preseason_order = None   # strength order before the season: owners' expectations (coaching.py)
 
         self.salary_cap = settings["salary_cap"]
         self.pipeline = {}

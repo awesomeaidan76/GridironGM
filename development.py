@@ -275,7 +275,8 @@ def yearly_change(player, team, gp=None, gs=None, last_season=None, detail=False
         elif pct <= 0.30:
             m["culture"] = 0.97
     import locker_room
-    room = locker_room.development(player, team)
+    import coaching
+    room = locker_room.development(player, team) * coaching.development(player, team)
     if abs(room - 1.0) >= 0.002:
         m["culture"] = m.get("culture", 1.0) * room       # a winning club and a good room
 

@@ -51,6 +51,8 @@ def team_appeal(lg, team, p):
     appeal += (team.coach.reputation - 50) / 500.0 + (team.fan_support - 60) / 800.0
     import locker_room
     appeal += locker_room.fa_appeal(team)                # players hear what a room is like
+    import coaching
+    appeal += coaching.fa_appeal(team)                   # ...and whether its players believe in the coach
     return max(0.8, min(1.2, appeal))
 
 
@@ -91,6 +93,8 @@ def sign(lg, team, p, salary, years, quiet=False, bonus=None, guaranteed=None):
     if bonus is None or guaranteed is None:
         bonus, guaranteed = nego.default_structure(p, salary, years)
     p.contract = nego.make(salary, years, lg.year, bonus, guaranteed)
+    import coaching
+    coaching.on_arrival(lg, team, p)
     p.on_rookie_deal = False
     p.ps = False
     p.ir = None
@@ -108,6 +112,8 @@ def sign(lg, team, p, salary, years, quiet=False, bonus=None, guaranteed=None):
 
 def release(lg, team, p, quiet=False):
     import locker_room
+    import coaching
+    coaching.on_departure(lg, team, p, "releasing")
     locker_room.on_departure(lg, team, p, "releasing")
     if p.contract:
         team.dead_cap += nego.dead_money(p.contract, lg.phase in ("regular", "playoffs"))

@@ -352,6 +352,7 @@ class Player:
     mood_carry = 0.0        # fraction of a morale point the room has built up (locker_room._morale_drift)
     wants_out = None        # season he went public asking for a change of scenery
     room_flag = None        # season he last made a fuss about losing his job
+    coach_clash = None      # season he last clashed with his head coach in public (coaching.py)
 
     def __init__(self, name, position, age):
         self.id = next_player_id()

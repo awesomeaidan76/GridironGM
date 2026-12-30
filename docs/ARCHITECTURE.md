@@ -27,7 +27,7 @@ there, so porting is a matter of translating it, not inventing it.
 │   roster_rules.py, staff.py, development.py, awards.py,      │
 │   records.py, eras.py, committee.py, schedule.py,            │
 │   contracts.py, negotiation.py, capplan.py, glossary.py,     │
-│   reputation.py, benching.py, locker_room.py                 │
+│   reputation.py, benching.py, locker_room.py, coaching.py    │
 ├──────────────────────────────────────────────────────────────┤
 │ Match engine                                                 │
 │   engine.py (+ playbook.py, defense.py, specialteams.py,     │
@@ -498,7 +498,72 @@ events: season, week, kind, text, effect, player id), `room_shock` (chemistry po
   dropped each summer.
 - UI: `ui_locker.py` (Team > Locker Room, where the user names captains; a tab on every club page), "In the room" on
   the player profile, news under "Locker Room". Check with `tools/room_probe.py [seasons] [seed] [--experiment]` and
-  `tests/test_locker_room.py`. Coach dynamics should build on `factors` (the head coach line) and `cushion`.
+  `tests/test_locker_room.py`. The "Head coach" line also carries `coaching.room_points` (buy-in), and `quits` lets a
+  room that has lost faith in its coach (buy-in under 30, chemistry under 46) stop playing for him too.
+
+## 2h. Coaches and executives: `coaching.py`
+
+The people around the roster as a system of their own. State on `Team`: `coach_heat` (owner's view, 0 secure - 100 on
+the brink), `buy_in` (players' trust in the coach), `working` (coach and GM; at the user's club the coach's trust in the
+user), `staff_shock` / `office_shock` (recent events, × 0.75 a week), `staff_log` (last 30: season, week label, kind,
+text), `last_coach` (what the owner remembers for the next hire), `interim_base` ((w, l, t) when an interim took over),
+`force_gm_out`. On `Coach`: `club_games`, `interim`, `hired_year`, `hired_by` (GM name or "user"), `fired_year`,
+`last_change`. `League.preseason_order` (strength order before the season). `ensure(lg)` fills everything for old
+saves. Random numbers for clashes and in-season firings are seeded by season and week.
+
+- **Buy-in** (`buy_factors`, `buy_target`): 49 (the league then averages the neutral 55) + results ((last four − 0.5) × 14 + (season − 0.5) × 12 − 2 a straight
+  defeat beyond two, up to 10; last season × 6 in the summer) + motivation ((rating − 11) × 0.9) + credibility
+  ((reputation − 45) × 0.10 + 2.5 a title, up to three) + leaders' mood ((six loudest voices' morale − 60) × 0.30) + a
+  fresh start (7, fading over a new coach's first 12 games) − a stale message (1.2 a season past the fourth at the club
+  with no playoffs in three, up to 6) − 4 when the working relationship is under 40 + `staff_shock`; 5-97. Moves 25% a week; 55% carries through the summer. Labels:
+  Fully behind him 75+, Bought in 62, Listening 48, Doubting 38, Losing faith 30, Lost the room.
+  Events: a clash (fame 45+, morale under 45, temperament under 50; 15% a week × (1 + 0.15 × (discipline − 12)⁺), once a
+  season): −3 morale, −(2 + fame/25); "lost the room" news when it crosses 30; veterans (leadership 70+) publicly back a
+  coach whose seat is 64+ when buy-in is 55+ (35%, once a season, −6 heat).
+  Effects: locker room "Head coach" + (buy-in − 55) × 0.18; development × (1 + (buy-in − 55)/45 × 0.015) (× 0.4 over
+  25); free agents + (buy-in − 55)/900; owner's heat; a club out of the race quits (`locker_room.quits`).
+- **Job security** (`heat_factors`, `heat_value`): 25 + (expected − actual win share) × 165 × min(1, games/8)
+  (expected 0.70 for the strongest roster before the season down to 0.30 for the weakest, + 0.01 per point of owner
+  ambition over 10; last season × 0.6 in the summer) + 3 a straight defeat beyond two + 5 a season beyond two without
+  the playoffs (up to 15) − 8 after a playoff win − 25 for a title in three seasons + 0.6 a point of buy-in under 40 +
+  10 when the club has quit; positive parts × owner impatience (1.45 − 0.045 × patience) and × 0.4 / 0.75 in a coach's
+  first / second season. A CPU coach above 60 loses young players' depth credit, up to 2 points at 90
+  (`youth_pressure`, in `Team.depth_score`). In-season firing (`_midseason_firings`, CPU only, after 5 games and up to
+  14, heat 80+): 0.25 × (heat − 80)/20 × impatience × `coach_hot_seat` a week (× 0.25 for a first-year coach). The best
+  coordinator by overall becomes interim (`_interim`): ratings around his overall, his side's play-calling, teaching as
+  development, his motivation; the system and tendencies stay; his job is filled from the staff pool. The fired coach
+  is credited with his games so far (`leave_in_season`, also used when the user changes coach in season);
+  `credit_season` gives the interim only his own, and results, streaks and security count only games under the man
+  in charge. After the season
+  (`interim_decision`): kept with 0.35 + (his win share − 0.5) × 1.2 + (buy-in − 55)/100, 3-85%.
+  The season-end carousel (`season._coaching_carousel`) keeps its record rules and multiplies by `fire_chance_mult`
+  (0.65 + heat/100, × 1.25 with the room lost, × 0.85 with a 70+ working relationship).
+- **Working relationship** (`work_factors`): 60 + shared beliefs ((0.42 − gap) × 24; gap = |GM youth − coach youth
+  trust| + 0.7 × |GM analytics − coach 4th-down aggression − 0.05| + 0.7 × |GM stars − coach star lean|) + how the two
+  get on (fixed per pair, sd 7) + results ((pct − 0.5) × 16; last season × 8) + 5 if this GM (or the user) hired him +
+  final say (Coach-led +5, Owner-run −3) − 9 for a rebuild handed to a coach of 2+ seasons with heat 55+ − 7 when both
+  jobs are in danger (heat 60+, GM hot seat 0.4+) + `office_shock` (a starter traded or released in season −3, a
+  captain −5, from `trades.execute` and `free_agency.release`; at the user's club × 2 and fading only 5% a week; a 74+ grade player added in season +1.5, from trades and `free_agency.sign`). Moves 20% a
+  week; 60% carries through the summer. `plan_follow`: under 45, a CPU coach gives a plan's young-player credit
+  only working/45 of it (at least 35%). Labels: Close partners 75+, On the same page 60, Professional 45, Strained 32,
+  At war.
+- **After the season** (`season.end_season`): `power_struggles` before the GM carousel (CPU, working under 38, 65%):
+  the owner backs the coach (standing = reputation + 8 a title + 0.4 × (buy-in − 55) − 0.3 × heat, + 15 Coach-led)
+  or the GM (reputation + 1.5 × judgement + 1.5 a season − 30 × hot seat) with noise, or lets both go (40% when both
+  are in danger); the GM's loss sets `force_gm_out` (`front_office._gm_carousel`), the coach's goes to the carousel.
+  `power_shifts` after it: a GM-led club's coach with reputation 72+, 3+ seasons and playoff wins in two of three may be
+  given the final say (12%); a Coach-led coach with heat 70+ may lose it (30%). `after_hire` (from `hire_coach`): the
+  final say leaves with the coach who had it; a coach of reputation 78+ may demand it (30%). `pendulum`: after a coach
+  who lost the room with discipline 10 or less, candidates gain 0.3 × (discipline − 10); after a strict coach (13+) with
+  two clashes, 0.3 × (motivation − 10). A coach joins the pool only after his old club has hired, so nobody is
+  rehired by the club that let him go. `_user_coach_review`: the user's coach with trust under 35, reputation 45+
+  and a season at the club steps down (50%) and the club hires a replacement the user can change.
+- **Growth** (`offseason`, from `start_new_season` after ages): under 50, +1 with chance (game management 0.16,
+  adaptability 0.14 in his first six seasons as a head coach, else 0.05) × (1 − rating/25); 61+, −1 adaptability 20%,
+  motivation 12%, others 5%; fired last season: +1 adaptability 35%. 1-20.
+- UI: `ui_coaching.standing` (club Head Coach tab, Staff > Head Coach), Coach Seat / Buy-in / Coach & GM columns on
+  Teams > Front Offices, news under "Coaching" and "Front Office". Check with `tools/coach_probe.py [seasons] [seed]`
+  and `tests/test_coaching.py`.
 
 ## 3. A game: `engine.GameSim`
 

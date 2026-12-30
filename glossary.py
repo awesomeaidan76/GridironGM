@@ -238,7 +238,40 @@ RATING_DESC = [
      "lines, take time to form; a club that turns over half its starters starts again."),
     ("Chemistry: Results", "The last four games and the season so far. Winning cures most things; a long slide "
      "tests a room."),
-    ("Chemistry: Head coach", "The head coach's motivation rating. His discipline rating counts under Friction."),
+    ("Chemistry: Head coach", "The head coach's motivation rating and how much his players believe in him (his "
+     "buy-in). His discipline rating counts under Friction."),
+    ("Buy-in", "How much the players believe in their head coach, 0-100: Fully behind him (75+), Bought in, "
+     "Listening, Doubting, Losing faith and Lost the room (under 30). Every week it moves part of the way toward what "
+     "he has earned: results and losing streaks, his motivation, his credibility (reputation and titles), the mood "
+     "of the club's six loudest voices, a new coach's fresh start, and a message that has gone stale after five or "
+     "more seasons without the playoffs. An unhappy star with a short fuse can clash with him in public, more often "
+     "under a strict coach. Buy-in is part of the locker room's chemistry, helps young players take to their "
+     "coaching, tells free agents what the club is like and tells the owner whether the coach still has the room. A "
+     "club out of the race whose players have lost faith in their coach stops playing for him."),
+    ("Job security", "The owner's view of his head coach, from Secure to On the brink. He measures this season "
+     "against what the roster should do (where it ranked before the season, a little higher for an ambitious owner), "
+     "and adds losing streaks, seasons without the playoffs and a coach who has lost his players; recent playoff wins "
+     "and titles buy time, and first- and second-year coaches are given some. Impatient owners feel it more. A CPU "
+     "coach coaching for his job leans on veterans over young players, and one on the brink can be fired during the "
+     "season: his best coordinator takes over as interim head coach, keeps the system, and the club decides after "
+     "the season whether to keep him. The NFL fires one or two coaches in a season and makes about seven changes a "
+     "year in all. Your own coach is yours to keep or replace (Staff)."),
+    ("Working relationship", "How well the head coach and the general manager work together, 0-100: Close "
+     "partners (75+), On the same page, Professional, Strained and At war (under 32). It comes from how alike their "
+     "football beliefs are (young players or veterans, the numbers or the gut, stars or depth), how the two men get "
+     "on, results, whether this GM hired him, who has the final say, a rebuild handed to a coach whose job is at "
+     "stake, both men's jobs in danger, and moves that hurt the coach (his starters traded away in the season). A "
+     "coach at odds with his GM plays his own way, so a rebuild's young players get fewer snaps. When it breaks down "
+     "the owner settles a power struggle after the season: he backs the coach, the GM, or lets both go. At your "
+     "club it is your coach's trust in you: results, whether you hired him, his starters traded away or released in the "
+     "season (he remembers those longest) and good players added to his roster. A respected coach whose trust in you "
+     "has gone (under 35) may step down after the season. Players notice a coach at odds with his front office."),
+    ("Final say over the roster", "Who controls personnel (also the Power column). A respected coach who has won for "
+     "years may be handed the final say, a big-name coach may demand it when he is hired, a losing one can have it "
+     "taken away, and when a coach with the final say leaves it goes back to the GM."),
+    ("Coaches grow and age", "Head coaches change too. A young coach in his first seasons learns game management "
+     "and adaptability on the job, coaches past 60 slowly lose some of their adaptability and motivation, and a coach "
+     "who was fired often comes back more adaptable. The coach's page shows what changed last offseason."),
     ("Chemistry: Friction", "Players with a short fuse (low temperament) bring friction, more when they are "
      "unhappy and when their ego is big (ambition and fame). A disciplined head coach and strong leaders soften it. "
      "Against the usual room's level, so a calm room reads as a plus."),
@@ -875,6 +908,9 @@ COLUMN_DESC = {
     "Owner": "What kind of owner runs the club: how much he spends, meddles and expects.",
     "Power": "Who controls the roster: the general manager (GM-led), the head coach (Coach-led) or the "
              "owner himself (Owner-run).",
+    "Coach Seat": "The head coach's job security in his owner's eyes, from Secure to On the brink.",
+    "Buy-in": "How much the players believe in their head coach, from Fully behind him to Lost the room.",
+    "Coach & GM": "How well the head coach and the general manager work together, from Close partners to At war.",
     "Coach Style": "How the head coach uses his roster on game day: who he trusts, how much he rotates and "
                    "whether he leans on veterans or plays the kids.",
     "Goal": "What the owner expected from the season.",

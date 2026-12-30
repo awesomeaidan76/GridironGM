@@ -177,6 +177,12 @@ def main():
         if any(tab == "_room_tab" for tab, _t in page.TABS):
             page.open_tab("_room_tab")
             shoot(win, "team_room")
+        page.open_tab("_coach_tab")
+        shoot(win, "team_coach")
+        win.goto("teams")
+        win.screens["teams"].tabs.setCurrentIndex(1)
+        shoot(win, "teams_offices")
+        win.screens["teams"].tabs.setCurrentIndex(0)
     if wanted("search"):
         win.goto("roster")
         win.search.setText("cha")

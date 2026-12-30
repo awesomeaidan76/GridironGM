@@ -15,6 +15,7 @@ from ratings import OVR_ANCHORS, OVR_SPREAD
 import substitutions as sub
 import benching
 import reputation
+import coaching
 from packages import PACKAGE_SLOTS
 
 # Auto sort's preference for a player's own position (CA points): someone out of
@@ -102,6 +103,17 @@ class Team:
     room_starters = None     # last game's starters (who lost a job)
     room_meeting = None      # season of the last players-only meeting
     rapport_seeded = False   # partnerships started from years together (locker_room.seed_rapport)
+    buy_in = None            # the players' trust in the head coach, 0-100 (coaching.py)
+    working = None           # head coach and GM working relationship (yours: his trust in you), 0-100
+    coach_heat = None        # the owner's view of his head coach's job, 0 secure - 100 on the brink
+    staff_shock = 0.0        # buy-in points from recent events, fading week by week
+    office_shock = 0.0       # working relationship points from recent moves, fading week by week
+    staff_log = None         # [(season, week label, kind, text)] recent coaching and front office events
+    last_coach = None        # what the owner remembers about the last coach to leave (the next hire)
+    interim_base = None      # (w, l, t) when an interim head coach took over this season
+    lost_room_year = None
+    backed_year = None
+    force_gm_out = False     # an owner who sided with his coach in a power struggle lets the GM go
 
     def __init__(self, abbr, city, name, conference, division, colors):
         self.abbr = abbr
@@ -213,7 +225,8 @@ class Team:
         if p.position == packages.base_of(slot):
             v += NATURAL_BONUS
         if self.tactics is None:
-            boost = self.youth_boost
+            # a coach at odds with his GM gives a rebuild's kids fewer snaps; one coaching for his job fewer still
+            boost = self.youth_boost * coaching.plan_follow(self) - coaching.youth_pressure(self)
             yt = getattr(self.coach, "youth_trust", None)
             if yt is not None:
                 boost += (yt - 0.5) * 4.0          # the head coach's trust in young players

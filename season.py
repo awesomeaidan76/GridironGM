@@ -29,6 +29,7 @@ import substitutions as sub
 import benching
 import reputation
 import locker_room
+import coaching
 from coach import hire_from_tree, generate_coach
 from development import develop, retirement_chance
 from engine import simulate_game
@@ -96,6 +97,7 @@ def start_new_season(lg, first=False):
             fit.offseason_decay(p, last)
         for c in [t.coach for t in lg.teams.values()] + lg.coach_pool:
             c.age += 1
+        coaching.offseason(lg)              # coaches learn on the job, or slow down with age
         # CPU staffs move players to new positions before camp
         fo.offseason_conversions(lg)
         # AI rosters must be legal
@@ -159,6 +161,9 @@ def start_new_season(lg, first=False):
     fo.offseason_training(lg)
     fo.weekly_depth_all(lg, news=not first)
     locker_room.season_start(lg)        # captains, a new room, partnerships
+    for team in lg.teams.values():
+        team.interim_base = None
+    coaching.season_start(lg)           # owners' expectations, buy-in and working relationships carry over
     if not first:
         for team in lg.teams.values():
             fit.training_camp(team, lg.year)
@@ -376,6 +381,7 @@ def _post_week(lg, results):
     reputation.weekly(lg, results, potw)          # fame from this week's games
     reputation.weekly_incidents(lg)
     locker_room.weekly(lg, results)               # the room's mood, lost jobs, events
+    coaching.weekly(lg, results)                  # buy-in, coach and GM, job security, in-season firings
     if lg.week + 1 == 9:
         _midseason_development(lg)
     staff_mod.weekly_scouting(lg)
@@ -642,13 +648,15 @@ def end_season(lg):
                              "pf": rec.pf, "pa": rec.pa, "result": result,
                              "coach": team.coach.name, "exit": ex})
         c = team.coach
-        c.career_wins += rec.w
-        c.career_losses += rec.l
-        c.career_ties += rec.t
+        w, l, t = coaching.credit_season(team, rec)     # an interim coach is credited with his own games
+        c.career_wins += w
+        c.career_losses += l
+        c.career_ties += t
         c.seasons += 1
         c.team_seasons += 1
-        c.history.append((year, team.abbr, rec.w, rec.l, rec.t, result))
-        c.reputation = int(max(1, min(100, c.reputation + (rec.pct - 0.5) * 12
+        c.history.append((year, team.abbr, w, l, t, result))
+        pct = (w + 0.5 * t) / (w + l + t) if w + l + t else 0.5
+        c.reputation = int(max(1, min(100, c.reputation + (pct - 0.5) * 12
                                       + (6 if ex >= 2 else 0) + (10 if ex == 9 else 0))))
 
     # Archive player seasons
@@ -663,8 +671,11 @@ def end_season(lg):
         p.last_season_snaps = p.season_stats["off_snaps"] + p.season_stats["def_snaps"]
 
     _update_reputations(lg)
+    struggles = coaching.power_struggles(lg)        # broken coach-GM relationships reach the owner
     fo.season_end(lg)
-    _coaching_carousel(lg)
+    _coaching_carousel(lg, struggles)
+    coaching.power_shifts(lg)                       # the final say over the roster changes hands
+    _user_coach_review(lg)
 
     _season_evaluations(lg)
 
@@ -765,7 +776,7 @@ def _update_reputations(lg):
     reputation.fan_support_season(lg)
 
 
-def _coaching_carousel(lg):
+def _coaching_carousel(lg, struggles=()):
     hot = settings["coach_hot_seat"]
     # Recent success leaders: their trees supply new coaches
     def recent_pct(t):
@@ -779,6 +790,22 @@ def _coaching_carousel(lg):
             continue
         c = team.coach
         rec = lg.standings[team.abbr]
+        if getattr(c, "interim", False):
+            # The interim coach's audition is over
+            if coaching.interim_decision(lg, team):
+                c.interim = False
+                lg.add_news("Coaching", f"{team.full_name} keep interim head coach {c.name} "
+                                        f"({c.record_str} in charge) as their permanent head coach.", team.abbr)
+                continue
+            lg.add_news("Coaching", f"{team.full_name} will not keep interim head coach {c.name}; "
+                                    f"the search for a new coach begins.", team.abbr)
+            c.team_seasons = 0
+            c.interim = False
+            coaching.note_departure(lg, team, c)
+            hire_coach(lg, team, elite)
+            if c.age < 64:                      # only now: a club doesn't rehire the man it just let go
+                lg.coach_pool.append(c)
+            continue
         recent_playoffs = sum(1 for h in team.history[-3:] if h["exit"] >= 0)
         p_fire = 0.0
         if rec.pct < 0.30 and c.team_seasons >= 2:
@@ -787,11 +814,14 @@ def _coaching_carousel(lg):
             p_fire = 0.45
         elif rec.pct < 0.50 and c.team_seasons >= 5 and recent_playoffs == 0:
             p_fire = 0.30
-        p_fire *= hot * fo.owner_coach_patience(team, lg.year)
+        p_fire *= hot * fo.owner_coach_patience(team, lg.year) * coaching.fire_chance_mult(lg, team)
         g = fo.gm_of(team)
         new_gm = g is not None and g.seasons == 0 and c.team_seasons >= 1 and random.random() < 0.30 * hot
         if new_gm:
             p_fire = 1.0                 # the new general manager brings in his own coach
+        lost_struggle = team.abbr in struggles
+        if lost_struggle:
+            p_fire = 1.0
         retiring = c.age >= 68 or (c.age >= 63 and random.random() < 0.3)
         if not retiring and random.random() >= p_fire:
             continue
@@ -799,15 +829,37 @@ def _coaching_carousel(lg):
             lg.add_news("Coaching", f"{team.full_name} head coach {c.name} retires "
                                     f"({c.record_str} career).", team.abbr)
         else:
-            why = f" New GM {g.name} wants his own man." if new_gm else ""
+            why = (f" New GM {g.name} wants his own man." if new_gm and not lost_struggle else
+                   " He lost a power struggle with the front office." if lost_struggle else
+                   " He had lost the locker room." if coaching.buy_in(team) < coaching.LOST_ROOM else "")
             lg.add_news("Coaching", f"{team.full_name} fire head coach {c.name} after a "
                                     f"{rec.wlt()} season.{why}", team.abbr)
             c.team_seasons = 0
-            if c.age < 64:
-                lg.coach_pool.append(c)
-        team.coach = hire_coach(lg, team, elite)
+            c.fired_year = lg.year
+        coaching.note_departure(lg, team, c)
+        hire_coach(lg, team, elite)
+        if not retiring and c.age < 64:
+            lg.coach_pool.append(c)
 
     lg.coach_pool = sorted(lg.coach_pool, key=lambda c: -c.overall)[:20]
+
+
+def _user_coach_review(lg):
+    """Your head coach decides whether he still wants to work for you."""
+    name = coaching.user_coach_leaves(lg)
+    if name is None:
+        return
+    team = lg.user_team
+    c = team.coach
+    c.team_seasons = 0
+    coaching.note_departure(lg, team, c)
+    hire_coach(lg, team)
+    coaching.new_coach(lg, team, hired_by="club")       # not your pick: no credit for hiring him
+    if c.age < 64:
+        lg.coach_pool.append(c)
+    lg.add_news("Coaching", f"Head coach {name} has stepped down, saying he and the front office no longer see "
+                            f"the game the same way. The club has hired {team.coach.name} to replace him; "
+                            f"you can change that under Staff.", team.abbr)
 
 
 def innovator_coach(lg):
@@ -852,6 +904,7 @@ def hire_coach(lg, team, elite=None):
     pool, a first-timer - and the GM picks the one who best fits his plan and
     philosophy (a rebuild wants a teacher who plays young players, a contender
     a proven game-day coach, an analytics GM an aggressive 4th-down caller).
+    Puts the new man in charge and returns him.
     """
     if elite is None:
         elite = sorted(lg.teams.values(), key=lambda t: -lg.standings[t.abbr].pct)[:8]
@@ -884,16 +937,21 @@ def hire_coach(lg, team, elite=None):
 
     def score(entry):
         coach, _, prior, _, _ = entry
-        return fo.coach_fit(lg, team, coach) + prior * 10 + random.gauss(0, 1.6)
+        return (fo.coach_fit(lg, team, coach) + prior * 10 + coaching.pendulum(team, coach)
+                + random.gauss(0, 1.6))
     new, how, _, kind, extra = max(slate, key=score)
     if kind == "pool":
         lg.coach_pool.remove(new)
     elif kind == "promo":
         staff_mod.take_coordinator(lg, *extra)
     new.team_seasons = 0
+    new.interim = False
     fo.coach_youth_trust(new)
     lg.add_news("Coaching", f"{team.full_name} hire {new.name} as head coach — {how}. "
                             f"Scheme: {new.off_scheme} / {new.def_scheme}. {fo.coach_style(new)}.", team.abbr)
+    team.coach = new
+    coaching.after_hire(lg, team)
+    coaching.new_coach(lg, team)
     return new
 
 

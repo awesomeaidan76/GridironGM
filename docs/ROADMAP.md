@@ -116,6 +116,8 @@ The owner set the order of this work in October 2026.
   ZenGM). A JSON export already exists and is the basis for this.
 - 💡 Mock drafts, a deeper combine, scout disagreement and confidence levels in scouting reports.
 - 💡 Injury recovery shown as a range, and load-management choices (Madden 26's Wear & Tear).
+- ✅ **Coach and executive dynamics**: job security, in-season firings with interim coaches, players' buy-in, coach-GM
+  working relationships and power struggles, your coach's trust in you, coaches who learn and age (`coaching.py`).
 - 💡 Emergent storylines: rivalries from close games and playoff rematches, revenge games, coaching
   trees, a weekly recap show.
 - 💡 Roles beyond GM: play as head coach or coordinator; apply for jobs; coordinators leaving for
