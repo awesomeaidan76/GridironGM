@@ -149,10 +149,10 @@ def ai_resign(lg, team):
             p.contract = None
             p.fa_origin = (team.abbr, lg.year)
             lg.free_agents.append(p)
-            if p in walked and p.ovr >= 80:
+            if p in walked and p.grade >= 80:
                 lg.add_news("Free Agency", f"{p.position} {p.name} ({p.age}) turns down the {team.name} "
                                            f"and will test free agency.", team.abbr)
-            elif p.ovr >= 82 and g is not None and mode in fo.SELLERS:
+            elif p.grade >= 82 and g is not None and mode in fo.SELLERS:
                 lg.add_news("Front Office", f"The {fo.describe(team)} {team.name} let {p.position} "
                                             f"{p.name} ({p.age}) walk in free agency.", team.abbr)
     return kept
@@ -168,7 +168,7 @@ def ai_extensions(lg, team):
         p.morale = min(100, p.morale + 6)
         done.append(p)
         lg.add_transaction(f"{team.abbr} extended {p.position} {p.name} ({years} yr, {fmt_money(apy)}/yr)")
-        if p.ovr >= 82 or p.position == "QB":
+        if p.grade >= 82 or p.position == "QB":
             lg.add_news("Contract", f"{team.full_name} lock up {p.position} {p.name} ({p.age}) with a "
                                     f"{years}-year extension ({fmt_money(apy)}/yr) before he reaches the market.",
                         team.abbr)
@@ -217,13 +217,13 @@ def ai_free_agency_wave(lg, max_signings=3):
                 bar = min(bar, 70)
             cands = [p for p in lg.free_agents if p.position == pos and p.ca > bar + 3]
             if mode in ("Rebuild", "Tank", "Youth Movement", "Cap Reset"):
-                cands = [p for p in cands if p.age <= 28 or p.ovr < 72]
+                cands = [p for p in cands if p.age <= 28 or p.grade < 72]
             if pos == "QB" and "Develop the young QB" in fo.focus_of(team):
-                cands = [p for p in cands if p.age < 27 or p.ovr < 70]     # nobody to block the kid
+                cands = [p for p in cands if p.age < 27 or p.grade < 70]     # nobody to block the kid
             if g is not None and g.t("analytics") >= 0.7 and wave <= 1:
                 # protect compensatory picks: skip mid-priced veterans who left another club
                 cands = [p for p in cands if not (p.fa_origin and p.fa_origin[0] != team.abbr
-                                                  and 72 <= p.ovr < 82 and random.random() < 0.6)]
+                                                  and 72 <= p.grade < 82 and random.random() < 0.6)]
             if not cands:
                 continue
             space = team.cap_space(lg.salary_cap) - min_salary(lg.salary_cap) * 4 - fo.cap_reserve(lg, team)
@@ -303,7 +303,7 @@ def ir_moves(lg, team, allow_cuts=True, gone=()):
         ok, _ = rr.can_activate_ir(lg, team, p)
         if not ok and not p.is_injured and active_count(team) >= settings["roster_size"]:
             # Make room for a healthy starter-quality player
-            if p.ovr >= 70 and allow_cuts:
+            if p.grade >= 70 and allow_cuts:
                 ai_cutdown(lg, team, settings["roster_size"] - 1)
                 ok, _ = rr.can_activate_ir(lg, team, p)
         if ok:

@@ -39,7 +39,7 @@ Everything here is plain tables and small functions so it ports cleanly.
 import math
 
 from ratings import (POSITIONS, POSITION_WEIGHTS, MENTAL_ATTRS, PHYSICAL_ATTRS, compute_ca,
-                     ovr_from_ca)
+                     grade_from_ca, ovr_from_ca, shown_from_grade)
 import packages
 from packages import PACKAGE_SLOTS, base_of
 
@@ -725,20 +725,21 @@ def staff_report(p, team, year, slots=None, n=5):
     cand = [s for s in POSITIONS if s != p.position and s not in ("K", "P")] if slots is None else \
         [s for s in slots if s != p.position]
     rows = []
-    own = ovr_from_ca(p.ca, p.position) if p.converted_from is None else \
-        ovr_from_ca(learned_ca(p, p.position, conditioned=True), p.position)
+    own = grade_from_ca(p.ca, p.position) if p.converted_from is None else \
+        grade_from_ca(learned_ca(p, p.position, conditioned=True), p.position)
     for s in cand:
         acc = staff_mod.dev_rating(team, s) if team is not None else 6.0
         err = max(0.5, (20.0 - acc) / 20.0 * 5.0)
         r = _random.Random(f"{p.id}:{s}:{year}")
         e = r.gauss(0, err)
-        now = ovr_from_ca(slot_ca(p, s), s)
-        full = ovr_from_ca(learned_ca(p, s, conditioned=True), s)
-        pot = ovr_from_ca(slot_pot_ca(p, s), s)
+        now = grade_from_ca(slot_ca(p, s), s)
+        full = grade_from_ca(learned_ca(p, s, conditioned=True), s)
+        pot = grade_from_ca(slot_pot_ca(p, s), s)
         fam = familiarity(p, s)
         weeks = weeks_to_learn(p, s, team)
-        rows.append({"slot": s, "now": int(round(now + e)), "learned": int(round(full + e)),
-                     "pot": int(round(pot + e)), "familiarity": fam, "label": familiarity_label(fam),
+        rows.append({"slot": s, "now": int(round(shown_from_grade(now + e))),
+                     "learned": int(round(shown_from_grade(full + e))),
+                     "pot": int(round(shown_from_grade(pot + e))), "familiarity": fam, "label": familiarity_label(fam),
                      "weeks": weeks, "size": size_note(p, s), "accuracy": acc,
                      "weight": target_weight(p, s),
                      "verdict": _verdict(own, full + e, weeks)})

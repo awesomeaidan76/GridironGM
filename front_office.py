@@ -433,26 +433,26 @@ QB_BRIDGE = (22, 70)      # a stopgap: one of the top twenty-two, or rated this 
 
 
 def _qb_status(team, lg=None):
-    qbs = sorted(team.players_at("QB", include_inactive=True), key=lambda p: -p.ovr)
+    qbs = sorted(team.players_at("QB", include_inactive=True), key=lambda p: -p.grade)
     if not qbs:
         return "searching", None
     q = qbs[0]
-    rank = 1 + sum(1 for t in lg.teams.values() if t is not team and _qb1_ovr(t) > q.ovr) if lg else 16
+    rank = 1 + sum(1 for t in lg.teams.values() if t is not team and _qb1_ovr(t) > q.grade) if lg else 16
     young = [p for p in qbs if p.age <= 24 and p.pot >= 78]
-    franchise = q.ovr >= QB_FRANCHISE or (rank <= QB_TOP[0] and q.ovr >= QB_TOP[1])
+    franchise = q.grade >= QB_FRANCHISE or (rank <= QB_TOP[0] and q.grade >= QB_TOP[1])
     if franchise and q.age >= 35:
         return "ageing star", q
     if franchise:
         return "franchise", q
     if young:
         return "developing", young[0]
-    if rank <= QB_BRIDGE[0] or q.ovr >= QB_BRIDGE[1]:
+    if rank <= QB_BRIDGE[0] or q.grade >= QB_BRIDGE[1]:
         return "bridge", q
     return "searching", q
 
 
 def _qb1_ovr(team):
-    return max((p.ovr for p in team.players_at("QB", include_inactive=True)), default=0)
+    return max((p.grade for p in team.players_at("QB", include_inactive=True)), default=0)
 
 
 def assess(lg, team, midseason=False):
@@ -469,10 +469,10 @@ def assess(lg, team, midseason=False):
         g = h["w"] + h["l"] + h["t"]
         w = (h["w"] + 0.5 * h["t"]) / g if g else 0.5
     c = 0.62 * s + 0.38 * w if not midseason else 0.45 * s + 0.55 * w
-    top = sorted(team.roster, key=lambda p: -p.ovr)[:22]
+    top = sorted(team.roster, key=lambda p: -p.grade)[:22]
     core_age = sum(p.age for p in top) / len(top) if top else 27.0
-    young = sum(1 for p in team.roster if p.age <= 25 and p.ovr >= 74)
-    stars = sum(1 for p in top if p.ovr >= 85)
+    young = sum(1 for p in team.roster if p.age <= 25 and p.grade >= 74)
+    stars = sum(1 for p in top if p.grade >= 85)
     qb_status, qb = _qb_status(team, lg)
     cap = lg.salary_cap
     committed = sum(p.salary for p in team.roster if p.contract and p.contract.get("years", 0) >= 1)
@@ -1013,28 +1013,28 @@ def player_mult(lg, team, p):
         m *= (plan["vet"] * (1.0 - (g.t("youth") - 0.5) * 0.30)) ** k
     from ratings import POSITION_VALUE
     m *= (position_value(lg, team, p.position) / POSITION_VALUE[p.position]) ** 0.6
-    if p.ovr >= 85:
+    if p.grade >= 85:
         m *= 1.0 + (g.t("stars") - 0.5) * 0.40
-    elif p.ovr < 72:
+    elif p.grade < 72:
         m *= 1.0 - (g.t("stars") - 0.5) * 0.30
     if p.team == team.abbr:
         m *= 1.0 + (g.t("loyalty") - 0.5) * 0.40
         if team.power == "Owner-run" and p.reputation >= 65:
             m *= 1.30                      # the owner won't let a fan favourite go cheaply
     focus = focus_of(team)
-    if p.position == "QB" and "Find a franchise QB" in focus and p.ovr >= 76:
+    if p.position == "QB" and "Find a franchise QB" in focus and p.grade >= 76:
         m *= 1.30
     if p.position == "QB" and "Groom the QB's successor" in focus and p.age <= 25 and p.team != team.abbr:
         m *= 1.15
     if p.position == "QB" and "Develop the young QB" in focus and p.age >= 27 and p.team != team.abbr:
         m *= 0.80
-    if ("Window is closing" in focus or "On the hot seat" in focus) and p.age >= 27 and p.ovr >= 78:
+    if ("Window is closing" in focus or "On the hot seat" in focus) and p.age >= 27 and p.grade >= 78:
         m *= 1.08
     if "Get younger" in focus:
         m *= 1.08 if p.age <= 25 else 0.90 if p.age >= 29 else 1.0
-    if "Land a star" in focus and p.ovr >= 85 and p.team != team.abbr:
+    if "Land a star" in focus and p.grade >= 85 and p.team != team.abbr:
         m *= 1.12
-    if p.team != team.abbr and p.ovr >= 70 and p.position != "QB" and p.position in priority_positions(team):
+    if p.team != team.abbr and p.grade >= 70 and p.position != "QB" and p.position in priority_positions(team):
         m *= 1.06                          # on top of the raised need (trades.trade_value)
     if p.is_injured:
         m *= 1.0 + (g.t("risk") - 0.5) * 0.4
@@ -1115,7 +1115,7 @@ CAP_USE = {"All-In": 1.00, "Last Dance": 1.00, "Contend": 0.97, "Playoff Push": 
            "Stay the Course": 0.93, "Retool": 0.90, "Youth Movement": 0.87, "Rebuild": 0.85,
            "Tank": 0.80, "Cap Reset": 0.80}
 RESIGN_AGE = 3            # years past his position's usual prime a club will still re-sign a player
-RESIGN_FLOOR = 48         # below this OVR a club lets him go and signs a cheaper body
+RESIGN_FLOOR = 48         # below this grade a club lets him go and signs a cheaper body
 CORE_OVR = 84             # a core player a club will stretch its budget for
 EXTEND_AGE = 27           # extensions go to players this age or younger...
 EXTEND_OVR = 80           # ...rated this high (quarterbacks EXTEND_QB)
@@ -1162,13 +1162,13 @@ def resign_wanted(lg, team, p, rank):
     mode = plan_of(team)
     loyal = g.t("loyalty") if g else 0.5
     max_age = prime_end + RESIGN_AGE + (1 if loyal >= 0.75 else 0)
-    if mode in ("Rebuild", "Tank") and p.ovr < CORE_OVR:
+    if mode in ("Rebuild", "Tank") and p.grade < CORE_OVR:
         max_age = min(max_age, prime_end)
-    if p.age > max_age and not (p.ovr >= 82 and p.age <= prime_end + 5 and mode not in SELLERS):
+    if p.age > max_age and not (p.grade >= 82 and p.age <= prime_end + 5 and mode not in SELLERS):
         return False
-    if rank >= max(1, ROSTER_TEMPLATE[p.position] - 1) or p.ovr < RESIGN_FLOOR:
+    if rank >= max(1, ROSTER_TEMPLATE[p.position] - 1) or p.grade < RESIGN_FLOOR:
         return False
-    if mode == "Cap Reset" and p.ovr < 80:
+    if mode == "Cap Reset" and p.grade < 80:
         return False
     return True
 
@@ -1210,7 +1210,7 @@ def resign_choices(lg, team, rng=random):
         # A star, or a cheap starter, is worth stretching the budget for (up to the hard cap)
         starter = sorted(team.players_at(p.position, include_inactive=True),
                          key=lambda x: -x.ca).index(p) < STARTERS.get(p.position, 1)
-        core = p.ovr >= CORE_OVR or (p.position == "QB" and p.ovr >= 78) or \
+        core = p.grade >= CORE_OVR or (p.position == "QB" and p.grade >= 78) or \
             (starter and ask <= lg.salary_cap * 0.04)
         room = hard if core else soft
         if ask > room:
@@ -1226,9 +1226,9 @@ def resign_choices(lg, team, rng=random):
 
 def rising(lg, team, p):
     """Already a starter and on course to be a core player: cheaper to pay now than after he gets there."""
-    from ratings import ovr_from_ca
+    from ratings import grade_from_ca
     bar = EXTEND_QB if p.position == "QB" else EXTEND_OVR
-    return p.ovr >= bar - 5 and ovr_from_ca(seen_peak(lg, team, p), p.position) >= bar + 4
+    return p.grade >= bar - 5 and grade_from_ca(seen_peak(lg, team, p), p.position) >= bar + 4
 
 
 def extension_targets(lg, team, rng=random):
@@ -1242,7 +1242,7 @@ def extension_targets(lg, team, rng=random):
     soft, _ = cap_plan(lg, team)
     cands = [p for p in team.roster if p.contract and p.contract["years"] == 1 and not p.holdout
              and p.contract.get("signed") != lg.year
-             and p.age <= EXTEND_AGE and (p.ovr >= (EXTEND_QB if p.position == "QB" else EXTEND_OVR)
+             and p.age <= EXTEND_AGE and (p.grade >= (EXTEND_QB if p.position == "QB" else EXTEND_OVR)
                                           or rising(lg, team, p))]
     if plan_of(team) in ("Rebuild", "Youth Movement"):
         cands = [p for p in cands if p.age <= 25]
@@ -1569,7 +1569,7 @@ def scratch_value(team, p, depth_index, stakes=0.0, pk_next=frozenset()):
     import position_fit as fit
     import substitutions as sub
     pos = p.position
-    v = float(p.ovr)
+    v = float(p.grade)
     i = depth_index.get(p.id, 99)
     if i < fit.GAME_DEPTH.get(pos, 1):
         v += 12.0                                   # he is in the game-day rotation at his spot
@@ -1670,7 +1670,7 @@ def choose_inactives(lg, team, picks=None, eqb="auto", stakes=0.0):
             reasons[p.id] = f"Healthy scratch: {_place(i + 1)} {p.position} on the depth chart"
     # Last resort (a very thin roster): the least valuable of the rest
     while len(dressed) > rr.gameday_limit(counts.get("OL", 0)):
-        p = min(dressed, key=lambda q: (q.id in roles, q.ovr))
+        p = min(dressed, key=lambda q: (q.id in roles, q.grade))
         dressed.remove(p)
         counts = rr.dressed_counts(dressed)
         out.append(p.id)
@@ -1710,7 +1710,7 @@ def gameday_inactives(lg, team, stakes=0.0):
                      f"down to {got['limit']}.")
         lg.add_news("Depth Chart", text, team.abbr)
     elif not user and not same:
-        stars = [byid[i] for i in got["ids"] if i in byid and byid[i].ovr >= 80
+        stars = [byid[i] for i in got["ids"] if i in byid and byid[i].grade >= 80
                  and got["reasons"].get(i, "").startswith("Healthy scratch")]
         for p in stars:
             lg.add_news("Depth Chart", f"The {team.name} made {p.position} {p.name} a healthy scratch.",
@@ -1792,11 +1792,11 @@ def injury_cover(lg, team):
             continue                             # a backup: nothing changes
         ready = [q for q in team.depth(slot) if q.position == slot]
         nxt = ready[n - 1] if len(ready) >= n else None
-        bar = nxt.ovr_at(slot) if nxt is not None else 40
+        bar = nxt.grade_at(slot) if nxt is not None else 40
         kid = nxt is not None and nxt.age <= 24 and seen_pa(lg, team, nxt) - nxt.ca >= 12
         cands = [q for q in lg.free_agents if q.position == slot and not q.is_injured]
-        best = max(cands, key=lambda q: q.ovr) if cands else None
-        gain = (best.ovr - bar) if best is not None else 0
+        best = max(cands, key=lambda q: q.grade) if cands else None
+        gain = (best.grade - bar) if best is not None else 0
         m = cover_margin(team, inj, kid)
         star = p.ca >= 140
         if best is not None and gain >= m:
@@ -1808,13 +1808,14 @@ def injury_cover(lg, team):
             fa.sign(lg, team, best, salary, 1, quiet=True)
             lg.add_transaction(f"{team.abbr} signed {best.position} {best.name} (injury replacement "
                                f"for {p.name})")
-            if star or best.ovr >= 70:
+            if star or best.grade >= 70:
+                over = f"{nxt.name} ({nxt.ovr_at(slot)})" if nxt is not None else "a backup"
                 lg.add_news("Transactions", f"With {p.name} out, the {team.name} signed {best.position} "
                                             f"{best.name} ({best.ovr} OVR) rather than start "
-                                            f"{nxt.name if nxt else 'a backup'} ({bar}).", team.abbr)
+                                            f"{over}.", team.abbr)
         elif star and nxt is not None:
             why = (f"young {nxt.name} gets his chance" if kid else
-                   f"the staff trust {nxt.name} ({bar} OVR) to fill in")
+                   f"the staff trust {nxt.name} ({nxt.ovr_at(slot)} OVR) to fill in")
             lg.add_news("Depth Chart", f"With {p.name} ({slot}) out, the {team.name} are not adding "
                                        f"anyone: {why}.", team.abbr)
 
@@ -1848,7 +1849,7 @@ def two_way_margin(team, p):
 
 def _two_way(team, taken, old_role):
     from position_fit import STARTERS, start_familiarity
-    from ratings import ovr_from_ca
+    from ratings import grade_from_ca
     starters = team.starter_ids()
     keep = {v[0]: s for s, v in old_role.items()}
     best = None
@@ -1857,7 +1858,7 @@ def _two_way(team, taken, old_role):
             continue
         if p.position in ("QB", "K", "P", "OT", "IOL", "DT") or p.attrs.get("stamina", 60) < TWO_WAY_STAMINA:
             continue
-        if p.ovr < TWO_WAY_OVR and p.reputation < TWO_WAY_REP:
+        if p.grade < TWO_WAY_OVR and p.reputation < TWO_WAY_REP:
             continue
         for slot in TWO_WAY_SLOTS:
             if slot == p.position or start_familiarity(p.position, slot) >= TWO_WAY_RELATED:
@@ -1865,7 +1866,7 @@ def _two_way(team, taken, old_role):
             n = STARTERS[slot]
             order = [q for q in team.depth(slot) if q.id != p.id]
             v = p.rating_at(slot)
-            if ovr_from_ca(v, slot) < TWO_WAY_SLOT_OVR or len(order) < n:
+            if grade_from_ca(v, slot) < TWO_WAY_SLOT_OVR or len(order) < n:
                 continue
             if v < min(q.rating_at(slot) for q in order[:n]) - TWO_WAY_NEAR:
                 continue
@@ -2039,7 +2040,7 @@ def _learn_from_drafts(lg):
         for (y, pid, rnd, pk, pos) in g.picks:
             if y == target:
                 p = by_id.get(pid)
-                picks.append((g, rnd, pos, p.ovr if p is not None and not p.retired else 45))
+                picks.append((g, rnd, pos, p.grade if p is not None and not p.retired else 45))
     if not picks:
         return
     by_round = {}

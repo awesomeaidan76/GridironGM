@@ -52,6 +52,12 @@ C++ classes). Widgets read from it and call its commands.
 `74 + 8.7 * (ca - mean_pos) / sd_pos`, softened above 86. Each position is
 anchored to the distribution of its starters (`ratings.OVR_ANCHORS`).
 
+Two scales come from that number. `Player.grade` is what clubs decide by (trade value, cuts, re-signings,
+inactives, target shares); below 62 it falls 0.62 points per point. `Player.ovr` is what the user reads: equal
+to the grade from 70 (`OVR_LIFT`) up, and 0.50 points per point of ability below it (`LIFT_SLOPE`), so depth
+players read higher without changing order. A grade of 64 reads 67, 55 reads 60, 48 reads 55. New CPU rules must
+use `grade`, so the look of the scale can never move the sim. Team ratings are not raised.
+
 **Team ratings.** `Team.unit_ratings()` averages the starters' slot ratings into units (QB, RB, WR, TE,
 OL, DL, LB, DB, ST) and OFF, DEF and OVR. The 1-99 team rating is the club's standing in its own league:
 `League.unit_scale()` (cached like `strength_order`) holds each unit's league mean and a spread that blends
@@ -276,7 +282,7 @@ attributes judged by what one club's system asks for:
   for comparison. His edge is the difference of the two weight vectors applied to his attributes measured
   from the typical level at his position (`REF_ATTRS`, from fresh leagues, so a system never marks a whole
   position down), in CA, times `STRENGTH` (7.0), converted to OVR points and softly limited (`tanh`, about
-  +6 / -10); `scheme_ovr(p, team) = OVR + edge`. A good receiving back reads about 4 lower in Power Run and
+  +6 / -10); `scheme_ovr(p, team) = OVR + edge` (below 70 the edge is added to the grade, then shown on the OVR scale). A good receiving back reads about 4 lower in Power Run and
   6 higher in Air Raid; about one player in ten is 4+ below his OVR in his own club's system.
 - Positions a system names no roles at, and K/P, read their OVR. The edge is cached per scheme in
   `Player._fit_cache` (cleared by `recalc`), so it is cheap to call every week.
@@ -401,7 +407,7 @@ attributes judged by what one club's system asks for:
    and the beaten blocker is charged. Run blocking pairs blockers and defenders at the point of attack (and on
    the backside); the average margin is the blocking edge `bd`.
 7. **Quarterback decisions.** Each receiver's read weight (`_receivers`) is his slot prior (WR1-4, TE1-2,
-   back) × `e^(RECV_DRAW × (OVR at his slot − 74))` (`RECV_DRAW` 0.02, so a tight end and a receiver of the
+   back) × `e^(RECV_DRAW × (grade at his slot − 74))` (`RECV_DRAW` 0.02, so a tight end and a receiver of the
    same standing draw alike) × up to `REP_TOUCH` (8%) for reputation × the game plan's target weights ×
    `busy` (within a game, a receiver past six targets draws extra attention, `busy` = 1 / (1 + 0.12 × targets over six); nothing looks at his season
    totals). The concept, not only the pecking order, picks the first read: the read weight is shaken by a

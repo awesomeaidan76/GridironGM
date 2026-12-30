@@ -686,7 +686,7 @@ class PotentialBar(QWidget):
         p.setBrush(QBrush(QColor(ovr_color(self.ovr))))
         p.drawRoundedRect(QRectF(0, 0, max(8.0, X(self.ovr)), 12), 6, 6)
         p.setPen(QColor(T("muted")))
-        for v in (55, 74, 82, 90):                 # backup, average starter, Pro Bowl, elite
+        for v in (60, 74, 82, 90):                 # backup, average starter, Pro Bowl, elite
             p.drawLine(QPointF(X(v), 13), QPointF(X(v), 17))
             p.drawText(QRectF(X(v) - 15, 18, 30, 14), int(ALIGN_CENTER.value), str(v))
         p.end()

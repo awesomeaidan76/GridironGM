@@ -32,7 +32,7 @@ import packages
 import gameday
 import substitutions as sub
 from coach import sit_tendency, SCHEME_EXECUTION
-from ratings import ovr_from_ca, OVR_MID
+from ratings import grade_from_ca, OVR_MID
 
 QUARTER = 900
 
@@ -2910,8 +2910,8 @@ class GameSim:
 
         def draw(p, pos):
             # the better the receiver, the more the offence is built to get him the ball
-            ovr = ovr_from_ca(p.rating_at(pos), pos)
-            return math.exp(RECV_DRAW * (ovr - OVR_MID)) * (1.0 + sub.REP_TOUCH * sub.rep_edge(p.reputation))
+            grade = grade_from_ca(p.rating_at(pos), pos)
+            return math.exp(RECV_DRAW * (grade - OVR_MID)) * (1.0 + sub.REP_TOUCH * sub.rep_edge(p.reputation))
         for i, w in enumerate(wrs):
             pr = prior_wr[i] * draw(w, "WR") * busy(w) * tw.get(w.id, 1.0)
             if ptype == "screen":

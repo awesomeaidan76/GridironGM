@@ -64,8 +64,8 @@ def ca_color(ca):
 
 
 def ovr_color(v):
-    """Colour for a 1-99 rating (75 = average starter)."""
-    for floor, attr_equiv in ((90, 95), (82, 82), (74, 68), (66, 52), (0, 30)):
+    """Colour for a 1-99 rating (74 = average starter)."""
+    for floor, attr_equiv in ((90, 95), (82, 82), (74, 68), (68, 52), (0, 30)):
         if v >= floor:
             return attr_color(attr_equiv)
     return attr_color(0)
