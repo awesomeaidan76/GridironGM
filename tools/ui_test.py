@@ -35,6 +35,12 @@ ui_main.apply_palette(app)
 
 import save_manager  # noqa: E402
 import ui_dialogs  # noqa: E402
+import ui_menu  # noqa: E402
+import tempfile  # noqa: E402
+_saves = tempfile.mkdtemp(prefix="gridiron_ui_test_")            # never touch the player's own saves
+save_manager.SAVE_DIR = _saves
+save_manager.AUTO_DIR = os.path.join(_saves, "autosaves")
+save_manager.EXPORT_DIR = os.path.join(_saves, "exports")
 from ui_main import MainWindow  # noqa: E402
 
 STEPS = []
@@ -212,11 +218,15 @@ def exercise_inbox(win, tag):
 def main():
     random.seed(3)
     # Start + new game dialogs
-    sd = ui_dialogs.StartDialog()
-    sd._pick("new")
-    assert sd.choice == "new"
-    step("start dialog")
-    ng = ui_dialogs.NewGameDialog()
+    mm = ui_menu.MainMenu()
+    assert not mm.careers and mm.data is None
+    dlg = ui_dialogs.SettingsDialog(mm)
+    dlg._save()
+    mm._start_with("NOL")
+    assert (mm.choice, mm.club) == ("new", "NOL")
+    step("main menu, no saves yet")
+    ng = ui_menu.NewGameDialog(club="NOL")
+    assert ng.selected == "NOL"
     ng.generate()
     ng.table.setCurrentCell(5, 0)
     abbr = ng.table.selected_key()
@@ -864,7 +874,34 @@ def main():
     step("table and filter memory")
     for key in ui_main.SCREENS:
         win2.goto(key)
+    # The main menu shows that save, opens it on the page asked for, and forgets it once deleted
+    mm = ui_menu.MainMenu()
+    assert mm.data["club"]["abbr"] == lg.user_abbr and mm.data["headlines"], mm.data
+    os.remove(path + ".json")                                        # a save from before the menu showed news
+    mm = ui_menu.MainMenu()
+    if mm.data is None:
+        mm._read()
+    assert mm.data["club"]["name"] == lg.user_team.full_name and os.path.exists(path + ".json")
+    for h in (640, 800, 1000):
+        mm.resize(1200, h)
+        mm._build()
+    mm.apply_theme()
+    mm._open("news")
+    assert (mm.choice, mm.path, mm.screen) == ("continue", path, "news")
+    ld = ui_menu.LoadDialog()
+    assert ld.table.rowCount() == 1 and ld.load_btn.isEnabled()
+    ld._load_key(ld.table.key_at(0))
+    assert ld.path == path
+    import main as main_mod
+    real, main_mod.choose_league = main_mod.choose_league, lambda: (save_manager.load(path), "stats")
+    win2.main_menu()                                                 # Game -> Main Menu, then another career
+    assert MainWindow._open[-1] is not win2 and MainWindow._open[-1].current == "stats"
+    main_mod.choose_league = lambda: (None, None)
+    MainWindow._open[-1].main_menu()                                 # ... or quit from there
+    main_mod.choose_league = real
+    step("main menu, load and back")
     save_manager.delete(path)
+    assert not os.path.exists(path + ".json")
     if os.path.exists(ui_state.STATE_FILE):
         os.remove(ui_state.STATE_FILE)
     step("save/load")

@@ -1,12 +1,12 @@
 """
-ui_dialogs.py — player profile, team view, contract offers, settings,
-new game and load game dialogs.
+ui_dialogs.py — player profile, team view, contract offers, settings
+and job offers. The main menu, New Career and Load Game are in ui_menu.py.
 """
 from collections import Counter
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QFormLayout,
-                             QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton,
+                             QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton,
                              QScrollArea, QSlider, QSpinBox, QTabWidget, QVBoxLayout, QWidget)
 
 import development as dev
@@ -14,7 +14,6 @@ import injuries as inj_mod
 import free_agency as fa
 import front_office as fo
 import position_fit as fit
-import save_manager
 from contracts import market_value, asking_salary, contract_length, POSITION_MAX_SHARE
 from player import ARCHETYPES
 from ratings import (ATTRIBUTES, ATTRIBUTE_GROUPS, POSITION_DISPLAY_GROUPS, POSITIONS,
@@ -27,7 +26,7 @@ from ui_theme import GAP, PAGE, ROW, T, accent, attr_color, ca_color, club_tint,
 from ui_widgets import (AttrBar, Card, Chip, DataTable, LineChart, PotentialBar, StatTile, TeamBadge,
                         SPEED_COLORS, ovr_cell, fit_cell, pot_cell, speed_cell, trend_cell, cell,
                         clear_layout, confirm, divider, h_label, info, money, pot_text, personality,
-                        speed_word, team_cell, trait_word, ALIGN_CENTER)
+                        speed_word, trait_word, ALIGN_CENTER)
 import ui_stats
 
 
@@ -1185,7 +1184,11 @@ class SettingsDialog(BaseDialog):
         self.controls = {}
         self.tips = {}
         self.root.addWidget(h_label("Settings", "h1"))
-        note = QLabel("Match Engine, League, Development and AI settings belong to this league and are "
+        note = QLabel("Match Engine, League, Development and AI settings here apply to careers you start from now "
+                      "on. Each career keeps its own: change those from inside it. The realistic baseline is 1.0 "
+                      "everywhere; use Reset to go back to it."
+                      if main.lg is None else
+                      "Match Engine, League, Development and AI settings belong to this league and are "
                       "saved with it (your other leagues keep their own). They apply from the next game "
                       "or offseason. New leagues start from the values you last saved. The realistic "
                       "baseline is 1.0 everywhere; use Reset to go back to it.")
@@ -1312,229 +1315,7 @@ class SettingsDialog(BaseDialog):
         self.accept()
 
 
-# ── New game ──────────────────────────────────────────────────────────────────
-
-class NewGameDialog(QDialog):
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self.setWindowTitle("Gridiron GM — New Career")
-        self.resize(1100, 720)
-        self.league = None
-        self.selected = None
-        root = QVBoxLayout(self)
-        root.setContentsMargins(*PAGE)
-        root.setSpacing(ROW)
-        title = QLabel("Gridiron GM")
-        title.setObjectName("h1")
-        title.setStyleSheet(f"color: {accent()}; font-size: {settings['font_size'] + 16}px;")
-        root.addWidget(title)
-        sub = QLabel("Build a dynasty. Every snap simulated, every era earned.")
-        sub.setObjectName("sub")
-        root.addWidget(sub)
-
-        form = QHBoxLayout()
-        form.setSpacing(ROW)
-        form.addWidget(QLabel("League name:"))
-        self.name_edit = QLineEdit("Gridiron Football League")
-        form.addWidget(self.name_edit, 2)
-        regen = QPushButton("Generate New League")
-        regen.clicked.connect(self.generate)
-        form.addWidget(regen)
-        root.addLayout(form)
-        era_note = QLabel("Every league begins from a different, era-neutral landscape. From there "
-                          "the style of play evolves on its own: draft classes, coaching trees, "
-                          "innovators, defensive counters and the competition committee's rule "
-                          "changes decide what each era looks like.")
-        era_note.setObjectName("muted")
-        era_note.setWordWrap(True)
-        root.addWidget(era_note)
-
-        body = QHBoxLayout()
-        body.setSpacing(GAP)
-        self.table = DataTable(["Team", "Conf", "Div", "OVR", "OFF", "DEF", "Coach Scheme",
-                                "Cap Space"], stretch=0)
-        self.table.itemSelectionChanged.connect(self._selected)
-        self.table.on_activate = lambda abbr: self._choose(abbr)
-        body.addWidget(self.table, 3)
-        self.preview = Card("Select a franchise")
-        self.preview.setMinimumWidth(330)
-        self.preview_text = QLabel("Pick a team from the list to see its outlook.")
-        self.preview_text.setWordWrap(True)
-        self.preview_text.setTextFormat(Qt.TextFormat.RichText)
-        self.preview.add(self.preview_text)
-        self.preview.body.addStretch(1)
-        body.addWidget(self.preview, 2)
-        root.addLayout(body, 1)
-
-        row = QHBoxLayout()
-        row.addStretch(1)
-        cancel = QPushButton("Back")
-        cancel.clicked.connect(self.reject)
-        row.addWidget(cancel)
-        self.start_btn = QPushButton("Start Career  ▸")
-        self.start_btn.setObjectName("primary")
-        self.start_btn.setEnabled(False)
-        self.start_btn.clicked.connect(self._start)
-        row.addWidget(self.start_btn)
-        root.addLayout(row)
-        self.generate()
-
-    def generate(self, *_):
-        from worldgen import new_league
-        self.league = new_league(self.name_edit.text().strip() or "Gridiron Football League")
-        lg = self.league
-        rows, keys = [], []
-        sc = lg.unit_scale()
-        for t in lg.team_list():
-            u = t.unit_ratings()
-            rows.append([t.full_name, t.conference, t.division, team_cell(u["OVR"], "OVR", sc),
-                         team_cell(u["OFF"], "OFF", sc), team_cell(u["DEF"], "DEF", sc),
-                         t.coach.off_scheme, cell(money(t.cap_space(lg.salary_cap)),
-                                                  t.cap_space(lg.salary_cap))])
-            keys.append(t.abbr)
-        self.table.set_rows(rows, keys)
-        self.selected = None
-        self.start_btn.setEnabled(False)
-
-    def _selected(self):
-        abbr = self.table.selected_key()
-        if abbr:
-            self._show(abbr)
-
-    def _show(self, abbr):
-        lg = self.league
-        t = lg.teams[abbr]
-        self.selected = abbr
-        self.start_btn.setEnabled(True)
-        ranks = sorted(lg.teams.values(), key=lambda x: -x.unit_ratings()["OVR"])
-        rank = ranks.index(t) + 1
-        if rank <= 6:
-            outlook = "Title contender — the owner expects a deep playoff run."
-        elif rank <= 14:
-            outlook = "Playoff hopeful — a wild card is the minimum target."
-        elif rank <= 24:
-            outlook = "Middle of the pack — build towards contention."
-        else:
-            outlook = "Rebuilding — develop youth and stockpile talent."
-        stars = sorted(t.roster, key=lambda p: -p.ovr)[:5]
-        star_txt = "<br>".join(f"{p.position} {p.name} — {p.ovr} OVR (age {p.age})" for p in stars)
-        c = t.coach
-        self.preview.title_label.setText(t.full_name)
-        self.preview_text.setText(
-            f"<b>League rank:</b> #{rank} of 32<br><b>Outlook:</b> {outlook}<br><br>"
-            f"<b>Offense</b> {lg.team_rating(t, 'OFF')} · <b>Defense</b> {lg.team_rating(t, 'DEF')} · "
-            f"<b>Special teams</b> {lg.team_rating(t, 'ST')}<br><br>"
-            f"<b>Head coach:</b> {c.name}<br>{c.off_scheme} offense · {c.def_scheme} defense<br><br>"
-            f"<b>Best players</b><br>{star_txt}<br><br>"
-            f"<b>Cap space:</b> {money(t.cap_space(lg.salary_cap))}")
-
-    def _choose(self, abbr):
-        self._show(abbr)
-        self._start()
-
-    def _start(self):
-        if not self.selected:
-            return
-        lg = self.league
-        lg.name = self.name_edit.text().strip() or lg.name
-        lg.user_abbr = self.selected
-        from season import default_tactics
-        lg.user_team.tactics = default_tactics()
-        lg.add_news("League", f"You have taken charge of the {lg.user_team.full_name}. "
-                              f"Good luck, Coach.", lg.user_abbr)
-        self.accept()
-
-
-# ── Load game ─────────────────────────────────────────────────────────────────
-
-class LoadDialog(QDialog):
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self.setWindowTitle("Load Game")
-        self.resize(820, 520)
-        self.path = None
-        root = QVBoxLayout(self)
-        root.setContentsMargins(*PAGE)
-        root.addWidget(h_label("Load Game", "h1"))
-        self.table = DataTable(["Save", "Team", "Season", "Phase", "Record", "Saved", "Type"],
-                               stretch=0)
-        self.table.on_activate = self._load_key
-        root.addWidget(self.table, 1)
-        row = QHBoxLayout()
-        self.del_btn = QPushButton("Delete")
-        self.del_btn.setObjectName("danger")
-        self.del_btn.clicked.connect(self._delete)
-        row.addWidget(self.del_btn)
-        row.addStretch(1)
-        cancel = QPushButton("Cancel")
-        cancel.clicked.connect(self.reject)
-        row.addWidget(cancel)
-        load = QPushButton("Load")
-        load.setObjectName("primary")
-        load.clicked.connect(lambda: self._load_key(self.table.selected_key()))
-        row.addWidget(load)
-        root.addLayout(row)
-        self.refresh()
-
-    def refresh(self):
-        rows, keys = [], []
-        for s in save_manager.list_saves():
-            m = save_manager.read_meta(s["path"])
-            rows.append([s["file"].replace(".gsav", ""), m.get("team", "?"), m.get("year", ""),
-                         m.get("phase", ""), m.get("record", ""),
-                         cell(m.get("saved", ""), s["modified"]), "Auto" if s["auto"] else "Manual"])
-            keys.append(s["path"])
-        self.table.set_rows(rows, keys)
-
-    def _load_key(self, path):
-        if path:
-            self.path = path
-            self.accept()
-
-    def _delete(self):
-        path = self.table.selected_key()
-        if path and confirm(self, "Delete save", "Delete this save file permanently?"):
-            save_manager.delete(path)
-            self.refresh()
-
-
-class StartDialog(QDialog):
-    """First screen: new career, load, or quit."""
-
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self.setWindowTitle("Gridiron GM")
-        self.resize(520, 420)
-        self.choice = None
-        root = QVBoxLayout(self)
-        root.setContentsMargins(36, 36, 36, 30)
-        root.setSpacing(14)
-        title = QLabel("Gridiron GM")
-        title.setAlignment(ALIGN_CENTER)
-        title.setStyleSheet(f"color: {accent()}; font-size: {settings['font_size'] + 22}px; "
-                            f"font-weight: 800;")
-        root.addWidget(title)
-        sub = QLabel("American football management simulation")
-        sub.setAlignment(ALIGN_CENTER)
-        sub.setObjectName("sub")
-        root.addWidget(sub)
-        root.addSpacing(18)
-        for label, key, primary in (("New Career", "new", True), ("Load Game", "load", False),
-                                    ("Continue Last Save", "continue", False), ("Quit", "quit", False)):
-            b = QPushButton(label)
-            if primary:
-                b.setObjectName("primary")
-            b.setMinimumHeight(40)
-            if key == "continue" and not save_manager.list_saves():
-                b.setEnabled(False)
-            b.clicked.connect(lambda _c=False, k=key: self._pick(k))
-            root.addWidget(b)
-        root.addStretch(1)
-
-    def _pick(self, key):
-        self.choice = key
-        self.accept()
-
+# ── Fired ─────────────────────────────────────────────────────────────────────
 
 class JobOffersDialog(QDialog):
     """You've been fired: pick a new job (or walk away)."""
