@@ -208,6 +208,10 @@ def stylesheet():
     QFrame#fact {{ background: {p['bg2']}; border: none; border-radius: 3px; }}
     QDialog#menu, QWidget#lines {{ background: {p['border_soft']}; }}
     QLabel#strong {{ font-weight: 700; }}
+    QLabel#matchscore {{ font-family: {disp}; font-size: {f + 22}px; font-weight: 800; }}
+    QLabel#matchresult {{ font-family: {disp}; font-size: {f + 10}px; font-weight: 800; }}
+    QWidget#feed {{ background: {p['card']}; }}
+    QFrame#feedrow {{ background: {p['card']}; border: none; border-bottom: 1px solid {p['border_soft']}; }}
     QWidget#fieldbar {{ background: {p['bg1']}; }}
     QPushButton#spot, QPushButton#spoton, QPushButton#spothurt {{ background: {p['card']}; border-radius: 6px;
         padding: 0; border: 2px solid {p['card']}; }}
