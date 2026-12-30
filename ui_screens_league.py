@@ -22,7 +22,7 @@ from settings import settings
 from stats import fantasy_like_value, summary_line, total_tackles
 from ui_screens_club import Screen, news_html, NEWS_COLORS
 from ui_theme import T, accent, ca_color, ovr_color, result_color
-from ui_widgets import (Card, DataTable, LineChart, StatTile, TeamBadge, ovr_cell, pot_cell, team_cell, cell,
+from ui_widgets import (Card, DataTable, LineChart, StatTile, TeamBadge, ovr_cell, fit_cell, pot_cell, team_cell, cell,
                         clear_layout, filter_chips, h_label, money, pot_text, personality,
                         )
 
@@ -877,8 +877,8 @@ class PlayersScreen(Screen):
         self.min_ca.valueChanged.connect(lambda _v: self.refresh())
         bar.addWidget(self.min_ca)
         self.outer.addLayout(bar)
-        self.table = DataTable(["Name", "Pos", "Team", "Age", "OVR", "POT", "Best Role",
-                                "Personality", "Salary", "Yrs", "Rep"], stretch=0)
+        self.table = DataTable(["Name", "Pos", "Team", "Age", "OVR", "Sch OVR", "Your Sch", "POT",
+                                "Best Role", "Personality", "Salary", "Yrs", "Rep"], stretch=0)
         self.table.on_activate = self.main.open_player
         self.outer.addWidget(self.table, 1)
         self._teams_loaded = False
@@ -915,6 +915,8 @@ class PlayersScreen(Screen):
                 continue
             rows.append([p.name, cell(p.position, POSITIONS.index(p.position)), p.team or "FA", p.age,
                          ovr_cell(ovr, settings["show_ca_number"]),
+                         fit_cell(p, lg.teams.get(p.team) if p.team else None, ovr, settings["show_ca_number"]),
+                         fit_cell(p, lg.user_team, ovr, settings["show_ca_number"]),
                          pot_cell(p, scouting),
                          cell("{} {}".format(*p.best_role), p.best_role[1]),
                          personality(p), cell(money(p.salary) if p.contract else "—", p.salary),

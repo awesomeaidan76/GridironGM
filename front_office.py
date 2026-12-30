@@ -36,6 +36,7 @@ import random
 import zlib
 
 import names
+import scheme_ovr
 from settings import settings
 
 # ── GM personality ────────────────────────────────────────────────────────────
@@ -957,6 +958,25 @@ def lineup_loss(lg, team, incoming, outgoing, talent):
     return loss * w
 
 
+# Scheme fit (scheme_ovr.py): how much a club's valuations follow its coach's system. Every
+# staff sees fit; where the coach runs football operations it carries twice the weight.
+FIT_WEIGHT = 0.5
+FIT_TRADE = 0.025          # trade value per scheme OVR point, at full weight
+
+
+def scheme_weight(team):
+    return FIT_WEIGHT * (2.0 if getattr(team, "power", None) == "Coach-led" else 1.0)
+
+
+def fit_ca(team, p):
+    """His scheme fit for this club in CA points, weighted by how much the club cares about fit."""
+    from ratings import OVR_ANCHORS, OVR_SPREAD
+    d = scheme_ovr.delta(p, team)
+    if not d:
+        return 0.0
+    return d * OVR_ANCHORS[p.position][1] / OVR_SPREAD * scheme_weight(team)
+
+
 def player_mult(lg, team, p):
     """Multiplier on a player's trade value for this club (1.0 = neutral)."""
     g = gm_of(team)
@@ -996,9 +1016,8 @@ def player_mult(lg, team, p):
         m *= 1.06                          # on top of the raised need (trades.trade_value)
     if p.is_injured:
         m *= 1.0 + (g.t("risk") - 0.5) * 0.4
+    m *= max(0.80, 1.0 + FIT_TRADE * scheme_weight(team) * scheme_ovr.delta(p, team))
     if team.power == "Coach-led":
-        from development import scheme_fit
-        m *= 1.0 + 0.08 * scheme_fit(p, team)
         rec = lg.standings.get(team.abbr)
         if team.coach.team_seasons >= 2 and rec is not None and rec.games >= 4 and rec.pct < 0.5:
             m *= 1.10 if p.age >= 28 else 0.94    # a coach on the hot seat wants proven players
@@ -1266,6 +1285,7 @@ def board_value(lg, team, p, needs, est_ca, est_pa):
     v -= (p.age - 21) * (1.2 + (g.t("youth") if g else 0.5) * 1.6)
     bpa = g.t("bpa") if g else 0.5
     v += needs.get(p.position, 0) * 9 * (1.6 - 1.2 * bpa)
+    v += fit_ca(team, p) * (1 - w_pa)     # how his game suits the system (his ceiling is still open)
     focus = focus_of(team)
     if p.position == "QB" and "Find a franchise QB" in focus:
         v += 6

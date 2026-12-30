@@ -23,7 +23,7 @@ from coach import COACH_RATINGS, COACH_RATING_LABELS
 from stats import merge, summary_line
 from ui_theme import T, accent, attr_color, ca_color, morale_color, ovr_color
 from ui_widgets import (AttrBar, Card, Chip, DataTable, LineChart, StatTile, TeamBadge,
-                        ovr_cell, cell, clear_layout, confirm, divider, h_label, info, money,
+                        ovr_cell, fit_cell, cell, clear_layout, confirm, divider, h_label, info, money,
                         pot_text, personality, team_cell, trait_word, ALIGN_CENTER)
 import ui_stats
 
@@ -153,6 +153,21 @@ class PlayerDialog(BaseDialog):
         rl.setAlignment(Qt.AlignmentFlag.AlignRight)
         rl.setToolTip(dict(RATING_DESC)["Role ratings"])
         right.addWidget(rl)
+        import scheme_ovr
+        from ratings import ovr_tier
+        fits = []
+        if team is not None and scheme_ovr.scheme_for(team, p.position):
+            fits.append((team, f"{team.abbr} {scheme_ovr.scheme_for(team, p.position)}"))
+        if user is not None and user is not team and scheme_ovr.scheme_for(user, p.position):
+            fits.append((user, f"your {scheme_ovr.scheme_for(user, p.position)}"))
+        for t, label in fits:
+            v = scheme_ovr.scheme_ovr(p, t, shown)
+            d = v - shown
+            fl = QLabel(f"In {label}: <b>{v if show else ovr_tier(v)}</b>" + (f" ({d:+d})" if d and show else ""))
+            fl.setObjectName("sub")
+            fl.setAlignment(Qt.AlignmentFlag.AlignRight)
+            fl.setToolTip(scheme_ovr.explain(p, t) + " " + column_tip("Sch OVR"))
+            right.addWidget(fl)
         if settings["show_pa_number"]:
             pa = QLabel(f"Potential (scouted): {pot_text(p, scouting)}")
             pa.setObjectName("sub")
@@ -1026,12 +1041,14 @@ class TeamDialog(BaseDialog):
 
         tabs = QTabWidget()
         # Roster
-        roster = DataTable(["Name", "Pos", "Age", "OVR", "POT", "Arch", "Salary", "Yrs", "Status"], stretch=0)
+        roster = DataTable(["Name", "Pos", "Age", "OVR", "Sch OVR", "POT", "Arch", "Salary", "Yrs", "Status"],
+                           stretch=0)
         rows, keys = [], []
         for p in sorted(team.roster, key=lambda x: (POSITIONS.index(x.position), -x.ca)):
+            seen = (p.scouted_ovr(lg.user_team.scouting if lg.user_team else 10)
+                    if team.abbr != lg.user_abbr else p.ovr)
             rows.append([p.name, cell(p.position, POSITIONS.index(p.position)), p.age,
-                         ovr_cell(p.scouted_ovr(lg.user_team.scouting if lg.user_team else 10)
-                                  if team.abbr != lg.user_abbr else p.ovr),
+                         ovr_cell(seen), fit_cell(p, team, seen),
                          ovr_cell(p.pot if team.abbr == lg.user_abbr else
                                   p.scouted_pot_range(lg.user_team.scouting if lg.user_team else 10)[1]),
                          p.archetype or "", cell(money(p.salary), p.salary),
