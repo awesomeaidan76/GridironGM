@@ -313,7 +313,7 @@ and `dpkg|` snaps.
    (`sit_lean`). Offense: `offense_plan` predicts the coverage mix (`coverage_prior` samples the defense's own
    call chooser; film counts move it), weights every pass concept by its expected coverage-beater edge
    (`concept_edges`, `defense.COV_EDGE`), and sets pass/deep/screen shifts, receiver target weights from WR vs
-   CB matchups and the run side from the line. Its strength `g` = difficulty `plan` x OC calling/20 x
+   CB matchups and the run side from the line. Its strength `g` = `plan` (1.0) x OC calling/20 x
    (0.5 + adaptability/20). Offenses that know the defense reads tendencies break their own (`self_read`).
    The weights merge with the user's Featured/Removed plays into `side.prefs`, rebuilt at every drive start
    from this game's `oc|`/`dc|` EPA (`gameday.learned`: concepts, runs and coverages that work get called more;
@@ -322,12 +322,13 @@ and `dpkg|` snaps.
    offence leans toward it, and the defense refreshes its tendency read with today's snaps. An injury to a
    starter re-plans both sides (`_replan`); a sharp offense goes no-huddle against a tired front
    (`_tired_front`). The two-point decision uses the real matchup chance.
-   **Difficulty** (`settings["cpu_intelligence"]`, 0-2, 1.0 = Pro, realistic): `gameday.effects(iq)` gives
-   `sharp` (moves decision ratings - calling for reads and adjustments, game management for the clock, 4th
-   down and two-point calls - toward 20), `film`, `read` (scouting error), `plan` and `learn`, plus
-   `caution` (how much the staff trusts the win-probability math). It applies to CPU sides only; the user's
-   staff always uses `effects(1.0)`. It never touches ratings or the flat calling bonuses.
-   `tools/duel.py` plays identical pairings with the dial swapped to measure what it is worth.
+   **No difficulty setting**: every staff, CPU or user, decides at one fixed level, so how well it reads
+   film, plans, adjusts and manages the game comes only from its own coaches' ratings. `gameday.effects(iq)`
+   still describes staff sharpness (`sharp` moves decision ratings toward 20, `film`, `read` scouting error,
+   `plan`, `learn`, plus `caution`), but the game always uses `gameday.NEUTRAL` (`effects(1.0)`, all neutral).
+   Only research tools pass another `iq` to `simulate_game`: `tools/duel.py` plays identical pairings with
+   one side sharper to measure what decision quality is worth. Old saves' `cpu_intelligence` is dropped
+   (`settings.RETIRED_KEYS`).
 6. **Line play** (`trenches.py`). Pass protection assigns every rusher a blocker (tackles on edges,
    guards on interior rushers, spare linemen slide toward the most dangerous rusher, TEs/backs chip or pick up
    blitzers); each matchup is a one-on-one won on the two players' attributes, with more time for the rush on
@@ -526,8 +527,7 @@ Every CPU club has three decision makers, all plain data plus small functions:
   plus contract surplus. An average starter at EDGE is worth about a third-round pick, an 85 about the first
   overall pick.
 - Scouting fog (`seen_pa`): current ratings are public, potential is not. A CPU club knows its own players;
-  for others it reads the scouts' range through its own scouting department (sharpened by the difficulty
-  dial) with a lean of its own, fixed for the season.
+  for others it reads the scouts' range through its own scouting department with a lean of its own, fixed for the season.
 - `player_mult` covers age by plan and trait, position value, stars or depth, loyalty to his own players, QB search, injury risk, coach-led scheme fit and a hot-seat veteran bias, plus a judgement error that stays fixed for the season.
 - Position value blends a traditional table with an analytics table and leans with the league's pass rate. Analytics GMs read the last three seasons; old-school GMs read the last fifteen.
 - `pick_mult` uses the plan and patience. `demand` uses hardness.
@@ -584,11 +584,10 @@ Every CPU club has three decision makers, all plain data plus small functions:
 - Owner sales (2% a year).
 - The GM carousel: firing by owner patience and ambition. Replacements come from the pool, a successful front office's lieutenant, or a new archetype weighted by recent champions, the owner's taste, scarcity, and contrast with the man who failed.
 
-Settings: `gm_hot_seat` and `ai_personality_strength`, alongside the existing AI sliders. `cpu_intelligence`
-(difficulty) sharpens CPU game-day staffs (section 3, item 5) and front offices (`fx`): GM judgement
-(`judgement`, so the per-player error shrinks), the scouting department reading potential (`seen_pa`), the
-noise in choosing a plan, training choices, and `smarts` (how fully `package_in` and `lineup_loss` apply).
-It never touches ratings. `tools/fo_probe.py` checks it: lopsided offers (2-3 depth players for a star or a
+Settings: `gm_hot_seat` and `ai_personality_strength`, alongside the existing AI sliders. There is no difficulty setting:
+front offices use `front_office.fx()` = `gameday.NEUTRAL`, so GM judgement (`judgement`), the scouting
+department reading potential (`seen_pa`), plan noise, training choices and `smarts` (how fully `package_in`
+and `lineup_loss` apply) come from each club's own people. `tools/fo_probe.py` checks the front offices: lopsided offers (2-3 depth players for a star or a
 starting QB) and fair swaps against every CPU club, and with `--season` a season's trades, young stars lost
 in re-signing, extensions and payrolls.
 

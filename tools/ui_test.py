@@ -221,15 +221,14 @@ def main():
     ng.table.setCurrentCell(5, 0)
     abbr = ng.table.selected_key()
     ng._show(abbr)
-    ng.difficulty.setCurrentIndex(ng.difficulty.findData(1.5))      # All-Pro
+    assert not hasattr(ng, "difficulty")                             # no difficulty choice: one fixed game
     ng._start()
     lg = ng.league
     assert lg.user_abbr == abbr, (lg.user_abbr, abbr)
-    assert lg.custom_settings["cpu_intelligence"] == 1.5, lg.custom_settings
     step("new game dialog")
 
     win = MainWindow(lg)
-    assert settings_mod.settings["cpu_intelligence"] == 1.5     # the league's own difficulty is active
+    assert "cpu_intelligence" not in settings_mod.SPEC and "cpu_intelligence" not in lg.custom_settings
     step("main window")
     for key in ("roster", "stats", "players"):
         win.goto(key)
@@ -847,17 +846,18 @@ def main():
         for p in t.roster:
             p.injury = None
     step("dynamic kickoff")
-    # Difficulty: CPU staffs scout from film and game-plan; the user's staff stays at the Pro level
+    # Game plans: both staffs scout from film and game-plan, at the one fixed level
     import gameday
     h, a = list(lg2.teams.values())[:2]
-    g = simulate_game(h, a, keep_pbp=True, user_abbr=h.abbr, iq=2.0,
+    g = simulate_game(h, a, keep_pbp=True, user_abbr=h.abbr,
                       scouting={t.abbr: lg2.team_results(t.abbr) for t in (h, a)})
     assert set(g.off_notes) == {h.abbr, a.abbr} and "read" in g.gameplans[a.abbr]
-    assert gameday.level_name(2.0) == "Hall of Fame" and gameday.effects(1.0)["sharp"] == 0.0
+    import front_office
+    assert gameday.NEUTRAL["sharp"] == 0.0 and front_office.fx() is gameday.NEUTRAL
     for t in (h, a):
         for p in t.roster:
             p.injury = None
-    step("difficulty and game plans")
+    step("game plans")
     # Front office: a star costs far more than a handful of depth players; priorities are explained
     import front_office as fo
     import trades

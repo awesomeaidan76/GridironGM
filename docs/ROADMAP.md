@@ -68,12 +68,12 @@ The owner set the order of this work in October 2026.
   return, coffin-corner punts, quick kicks, the fair catch kick and the safety free kick.
 - ✅ **CPU AI, game day**: film study (situational tendencies, coverage and pressure mix), weekly offensive
   and defensive game plans (coverage-beater concepts, matchups, run side, tendency reads and breaks),
-  series and halftime adjustments, injury re-plans, tempo against a tired front, and the per-league
-  difficulty setting (Rookie / Pro / All-Pro / Hall of Fame) that sharpens CPU staffs' decisions only.
+  series and halftime adjustments, injury re-plans, tempo against a tired front (one fixed level for
+  every league: no difficulty setting, so a staff is only as sharp as its coaches).
 - ✅ **CPU AI, front office**: trade values on the draft-pick scale (stars worth far more than starters),
   packages judged by what they add to the roster, scouting fog on potential, re-signing by priority within
   a cap plan, early extensions for the young core, priorities and the GM hot seat that change behaviour,
-  CPU training focus and upside-based playing time; the difficulty dial reaches all of it.
+  CPU training focus and upside-based playing time.
 - ✅ **CPU AI, substitutions**: rotation identity per coach (styles, leverage-aware rotation, protectiveness),
   blowout subs in the final minute only, workload that carries over between games, knocks, questionable
   players playing through injuries, IR shutdowns for clubs out of the race, snap-based development credit.

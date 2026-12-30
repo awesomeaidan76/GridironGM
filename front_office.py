@@ -834,28 +834,26 @@ def position_value(lg, team, pos):
     return v
 
 
-# ── The difficulty dial and what a front office can see ──────────────────────
-# The league's `cpu_intelligence` setting (gameday.LEVELS: Rookie 0.5, Pro 1.0 = realistic,
-# Hall of Fame 2.0) sharpens or dulls every CPU front office the way it does their game-day
-# staffs: a GM decides as if his judgement were closer to 20 (or lower), his scouts read
-# potential as if the department were better, and his deals respect roster economics more
-# (or less). It never changes a player's ratings. The user's club has no GM, so none of
-# this applies to it.
+# ── What a front office can see ──────────────────────────────────────────────
+# There is no difficulty setting: every CPU front office judges, scouts and deals exactly as
+# well as its own GM and scouting department are rated. fx() is the neutral staff-sharpness
+# table (gameday.effects at its fixed level), kept as one hook so the formulas below read the
+# same way the game-day ones do.
 
 def fx():
-    """The difficulty dial as plain numbers (see gameday.effects)."""
+    """Staff sharpness as plain numbers (gameday.effects at the game's fixed level)."""
     import gameday
-    return gameday.effects(settings.get("cpu_intelligence", gameday.DEFAULT_IQ))
+    return gameday.NEUTRAL
 
 
 def judgement(g):
-    """A GM's judgement as he uses it, sharpened or dulled by the difficulty dial."""
+    """A GM's judgement as he uses it (his own rating; fx() is neutral)."""
     import gameday
     return gameday.sharpen(g.judgement, fx())
 
 
 def smarts():
-    """How fully a front office applies roster economics in a deal (1.0 at Pro)."""
+    """How fully a front office applies roster economics in a deal (1.0, the fixed level)."""
     return fx()["plan"]
 
 
@@ -1218,7 +1216,7 @@ def extension_targets(lg, team, rng=random):
 # Before camp every CPU staff sets a training focus for each player, as the user can for his
 # own: a young player works on the most important part of his game where he is weakest; a
 # veteran past his prime works on his body to slow the loss of speed. A good teaching staff
-# (and a sharper difficulty) gets the call right more often; a poor one guesses. Playing time
+# gets the call right more often; a poor one guesses. Playing time
 # for young players goes to the ones with real upside (team.depth_score).
 
 def training_choice(lg, team, p, rng=random):

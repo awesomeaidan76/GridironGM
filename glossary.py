@@ -278,8 +278,8 @@ GAMEDAY_DESC = [
      "don't like being moved off their spot, and anyone likes a move that makes him a starter. Calm players "
      "take it in their stride. A player who spends real time away from his position each week also feels it "
      "a little: adaptable players don't mind, ambitious stars do."),
-    ("Film study", "Before each game both staffs watch the opponent's recent games (four at the Pro difficulty "
-     "level). They count how often it passes on each down and distance, which coverages it plays and how "
+    ("Film study", "Before each game both staffs watch the opponent's recent games (the last four)."
+     " They count how often it passes on each down and distance, which coverages it plays and how "
      "often it blitzes, and what offenses have done against it. Early in the season, with little film, they "
      "go on what they know of the coach's system. Better coordinators read the film more accurately."),
     ("Game plan", "Before each game the defensive coordinator scouts the opponent and adjusts: more pressure "
@@ -308,14 +308,12 @@ GAMEDAY_DESC = [
      "corner who has just come in."),
     ("Tempo against a tired front", "A sharp offensive staff that sees the defensive line tiring goes no-huddle "
      "more often, so the defense can't substitute fresh linemen."),
-    ("Difficulty (CPU intelligence)", "A league setting chosen when you start a career and changed any time in "
-     "Settings > AI: Rookie (0.5), Pro (1.0, realistic), All-Pro (1.5) or Hall of Fame (2.0). It changes how "
-     "well CPU staffs decide, never how good their players are. Higher levels study more film and read it "
-     "more accurately, lean harder into their game plans, adjust faster during games, manage the clock "
-     "better and trust the numbers more on 4th down and two-point tries. Their front offices judge players "
-     "and potential more accurately and weigh what a trade does to their roster more fully, so lopsided "
-     "trades are harder to find. Your own staff always works at the Pro level, so its quality comes from "
-     "the coaches you hire."),
+    ("No difficulty setting", "There is no difficulty to choose. Every league plays the same way: CPU "
+     "clubs and yours work under the same rules, and nobody's players or staff get a "
+     "hidden boost. How well a club scouts, game-plans, adjusts during games, manages the clock and decides "
+     "4th downs comes only from the coaches it employs, and how well it judges players and trades comes only "
+     "from its GM and scouting department. The challenge is the people you are up against, and the people "
+     "you hire."),
 ]
 
 PLAYBOOK_DESC = [
@@ -437,8 +435,7 @@ COACHING_DESC = [
      "(and for one or two points after a touchdown), then lean on their own temperament: aggressive coaches go "
      "for it on closer calls, cautious ones kick unless the numbers are clear. If going for it keeps working "
      "around the league, coaches get bolder over the years. Before a two-point try the staff weighs its "
-     "offense against that defense rather than a league-average chance. On higher difficulty levels CPU "
-     "staffs trust the numbers more."),
+     "offense against that defense rather than a league-average chance."),
     ("Two-minute and four-minute offense", "Trailing late, offenses hurry, get out of bounds, use timeouts "
      "when the clock is running and spike the ball when they have none left. Leading late, they run, stay in "
      "bounds and take the play clock down. Poor game managers lose seconds and waste timeouts."),
@@ -514,11 +511,6 @@ def front_office_desc():
                 "players work on the most important part of their game where they are weakest, veterans past "
                 "their prime on their body to keep their speed. Good teaching staffs get it right more often. "
                 "Young players with real upside get the extra playing time on a rebuilding club."))
-    out.append(("Difficulty and the front office", "The Difficulty setting (CPU intelligence) also sharpens or "
-                "dulls every CPU front office: a GM judges players as if his judgement were better or worse, "
-                "his scouts read potential as if the department were better or worse, his plan misreads his "
-                "roster less, and he weighs what a deal does to his roster more or less fully. Ratings never "
-                "change."))
     for k, v in fo.OWNER_TYPES.items():
         out.append((f"Owner: {k}", v))
     for k, v in fo.POWER_TYPES.items():
@@ -762,10 +754,6 @@ SETTING_DESC = {
     "gm_hot_seat": "How quickly owners fire CPU general managers.",
     "ai_personality_strength": "How different CPU front offices are. 0 makes them all alike.",
     "holdout_rate": "How often underpaid stars hold out (normally 0-3 a season).",
-    "cpu_intelligence": "Difficulty. How well CPU staffs scout, game-plan, adjust during games and make 4th-down "
-                        "and clock decisions, and how well CPU front offices judge players, plan and trade: "
-                        "0.5 Rookie, 1.0 Pro (realistic), 1.5 All-Pro, 2.0 Hall of Fame. "
-                        "Player ratings are never changed; your own staff always works at the Pro level.",
     "watch_games": "Open the live viewer for your games when you press Continue.",
     "sim_stop_injury": "Multi-week sims stop when one of your starters is hurt for 3+ weeks.",
     "sim_stop_offer": "Multi-week sims stop when a club makes you a trade offer.",
