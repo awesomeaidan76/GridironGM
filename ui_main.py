@@ -24,7 +24,8 @@ from ui_menu import LoadDialog, icon
 from ui_profile import PlayerPage, TeamPage
 from ui_depth import DepthChartScreen
 from ui_screens_club import (CapPlannerScreen, FinancesScreen, InboxScreen,
-                             RosterScreen, StaffScreen, TacticsScreen, GamePlanScreen)
+                             RosterScreen, StaffScreen)
+from ui_tactics import GamePlanScreen, TacticsScreen
 from ui_screens_league import (GameCenterScreen, HistoryScreen, NewsScreen, PlayersScreen,
                                PlayoffsScreen, ScheduleScreen, StandingsScreen, StatsScreen,
                                TeamsScreen, GlossaryScreen)

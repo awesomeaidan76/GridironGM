@@ -12,7 +12,8 @@ there, so porting is a matter of translating it, not inventing it.
 │ UI (PyQt6 today, Unreal UMG later)                           │
 │   ui_main.py, ui_shell.py, ui_home.py, ui_screens_*.py,      │
 │   ui_profile.py, ui_dialogs.py, ui_live.py, ui_menu.py,      │
-│   ui_depth.py, ui_art.py, ui_widgets.py,                     │
+│   ui_depth.py, ui_tactics.py, ui_card.py, ui_art.py,         │
+│   ui_widgets.py,                                             │
 │   ui_theme.py, ui_stats.py                                   │
 ├──────────────────────────────────────────────────────────────┤
 │ Game flow (no UI code at all)                                │
@@ -61,6 +62,10 @@ open them from anywhere. Tasks that end in a decision (contract offers, position
 **Home and the player page.** `ui_home.py` is the first page: next match (or what the phase asks of you), division,
 last result, leaders, decisions, injuries and news. It only reads the league. The player page opens on an Overview
 tab: skills, ratings history with the staff's projection, this season, career and a profile column.
+
+**The player card.** `ui_card.py` is the summary beside the Players, Free Agency and Draft tables: it follows the
+table's selection and carries that screen's buttons. A prospect's card shows only what your scouts believe, never his
+real skills. On draft day nobody is selected until you click, so a refilled board can't put the wrong man on the button.
 
 **The match view.** `ui_live.py` replays the recorded snaps: the play on the field, both sides' calls, the drive, the
 feed and running team totals. The engine keeps only final totals, so `live_stats.py` (no UI) adds them up from the

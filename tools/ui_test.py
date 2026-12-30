@@ -559,6 +559,8 @@ def main():
     for r in range(3):
         drs.table.selectRow(r)
         drs._focus()
+    for view in ("combine", "board"):
+        drs._set_view(view)
     step("scouting focus")
     fin = win.screens["finances"]
     win.goto("finances")
@@ -728,6 +730,17 @@ def main():
     pl.pos.setCurrentIndex(3)
     pl.team.setCurrentIndex(1)
     pl.min_ca.setValue(60)
+    from ui_screens_league import PLAYER_VIEWS
+    for view in PLAYER_VIEWS:
+        pl._set_view(view)
+        assert pl.table.rowCount() and pl.table.columnCount() == len(PLAYER_VIEWS[view]), view
+    pl.table.selectRow(1)
+    man = pl.card.p
+    assert man is not None and man.id == pl.table.selected_key(), "the card follows the table"
+    pl.refresh()
+    assert pl.card.p is man, "the same man stays selected when the table is refilled"
+    for _ in range(2):
+        pl.card.short_btn.click()
     step("players")
     win.goto("schedule")
     sch = win.screens["schedule"]
@@ -913,7 +926,9 @@ def main():
     win.goto("draft")
     dr = win.screens["draft"]
     dr._sim()
+    assert dr.card.p is None, "nobody is up for drafting until he is clicked"
     dr.table.selectRow(0)
+    assert dr.pick_btn.text() == f"Draft {dr.card.p.name}"
     dr._pick()
     dr._sim()
     dr._auto()
