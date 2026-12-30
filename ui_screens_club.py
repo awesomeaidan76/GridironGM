@@ -20,8 +20,9 @@ from ratings import (POSITIONS, key_attributes, attr_abbr)
 from settings import settings
 from stats import summary_line
 from ui_art import Face, face_icon
+from ui_card import PlayerCard
 from ui_menu import ShortLabel, label, panel
-from ui_theme import GAP, PAGE, ROW, T, accent, attr_color, morale_color
+from ui_theme import GAP, PAGE, ROW, T, accent, scale_color, morale_color
 from ui_widgets import (ALIGN_RIGHT, AttrBar, Card, DataTable, StatTile, TeamBadge, attr_cell, ovr_cell, fit_cell,
                         pot_cell, speed_cell, trend_cell, cell, clear_layout, confirm, divider, filter_chips,
                         form_cell, info, money)
@@ -268,9 +269,16 @@ class RosterScreen(Screen):
         tops.addWidget(views)
         self.outer.addLayout(tops)
         self.table = DataTable([])
-        self.table.horizontalHeader().setStretchLastSection(True)
+        self.table.spread = True
         self.table.on_activate = self.main.open_player
-        self.outer.addWidget(self.table, 1)
+        body = QHBoxLayout()
+        body.setSpacing(GAP)
+        body.addWidget(self.table, 1)
+        self.card = PlayerCard(main)
+        self.card.pick_first = False            # the buttons below act on the man you clicked, never on a default
+        self.card.follow(self.table)
+        body.addWidget(self.card)
+        self.outer.addLayout(body, 1)
         row = QHBoxLayout()
         self.summary = QLabel("")
         self.summary.setObjectName("sub")
@@ -292,6 +300,12 @@ class RosterScreen(Screen):
         rel.clicked.connect(self._release)
         row.addWidget(rel)
         self.outer.addLayout(row)
+
+    WIDE = 1500                                 # the card needs this much room beside the columns
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.card.setVisible(self.width() >= self.WIDE)
 
     def _set_filter(self, f):
         self.filter = f
@@ -411,7 +425,9 @@ class RosterScreen(Screen):
             rows.append([made[c]() for c in ROSTER_VIEWS[self.view]]
                         + ([attr_cell(p.attrs[a]) for a in attrs] + [cell(status, color=col)] if self.view == "skills" else []))
             keys.append(p.id)
-        self.table.set_rows(rows, keys)
+        self.card.fill(rows, keys)
+        if self.card.p is None and keys:                     # nobody clicked yet: the first man, only to look at
+            self.card.show_player(lg.find_player(self.table.key_at(0)))
         n = len(team.roster)
         active = fa.active_count(team)
         self.set_subtitle(f"{n} players ({active} active, limit "
@@ -564,7 +580,7 @@ class StaffScreen(Screen):
         self.owner_box = QVBoxLayout()
         self.owner_box.setSpacing(4)
         lay.addLayout(self.owner_box)
-        self.conf_bar = AttrBar("Confidence in you", 50)
+        self.conf_bar = AttrBar("Confidence in you", 50, rating=False)
         lay.addWidget(self.conf_bar)
         lay.addStretch(1)
         ol.addWidget(box, 2)
@@ -613,9 +629,9 @@ class StaffScreen(Screen):
             row = QHBoxLayout()
             row.addWidget(label(name, "strong"))
             row.addStretch(1)
-            row.addWidget(label(shown, "strong", attr_color(value)))
+            row.addWidget(label(shown, "strong", scale_color(value)))
             self.club_box.addLayout(row)
-            self.club_box.addWidget(_bar(value / 100, attr_color(value)))
+            self.club_box.addWidget(_bar(value / 100, scale_color(value)))
             note = label(why, "muted")
             note.setWordWrap(True)
             self.club_box.addWidget(note)
@@ -669,7 +685,7 @@ class StaffScreen(Screen):
         kind.setWordWrap(True)
         self.owner_box.addWidget(kind)
         for name, value in (("Ambition", o.ambition), ("Spending", o.spending), ("Meddling", o.meddling)):
-            self.owner_box.addWidget(AttrBar(name, value * 5, tip=f"{value}/20"))
+            self.owner_box.addWidget(AttrBar(name, value * 5, tip=f"{value}/20", rating=False))
         self.owner_box.addWidget(divider())
         for name, value in ((f"Goal for {exp.get('year', self.lg.year)}", exp.get("label", "—")),
                             ("That is around", f"{exp.get('wins', '?')} wins"),
@@ -700,7 +716,7 @@ class StaffScreen(Screen):
         lay.addLayout(head)
         for r in COACH_RATINGS:
             row = QHBoxLayout()
-            row.addWidget(AttrBar(COACH_SHORT.get(r, COACH_RATING_LABELS[r]), c.ratings[r] * 5, tip=f"{c.ratings[r]}/20"), 1)
+            row.addWidget(AttrBar(COACH_SHORT.get(r, COACH_RATING_LABELS[r]), c.ratings[r] * 5, tip=f"{c.ratings[r]}/20", rating=False), 1)
             if rival is not None:
                 gap = (c.ratings[r] - rival.ratings[r]) * 5
                 mark = label(f"{gap:+d}" if gap else "=", "strong",

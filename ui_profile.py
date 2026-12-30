@@ -30,7 +30,7 @@ from ui_dialogs import CompareDialog, OfferDialog, PositionChangeDialog
 from ui_art import Face, badge_icon
 from ui_menu import ShortLabel, label as text_label, panel
 from ui_shell import Band
-from ui_theme import GAP, PAGE, T, accent, morale_color, ovr_color, team_color
+from ui_theme import GAP, PAGE, T, accent, morale_color, overall_color, team_color
 from ui_widgets import (SPEED_COLORS, AttrBar, Card, Chip, DataTable, LineChart, PotentialBar, RadarChart, StatTile,
                         TeamBadge, cell, clear_layout, confirm, fit_cell, h_label, money, ovr_cell, personality,
                         pot_cell, pot_text, speed_cell, speed_word, trait_word, trend_cell)
@@ -225,7 +225,7 @@ class PlayerPage(DetailPage):
         facts.addStretch(1)
         show = settings["show_ca_number"]
         shown = p.scouted_ovr(scouting) if not p.team or p.team != lg.user_abbr else p.ovr
-        band.fact(f"Overall · {p.position}", shown if show else p.tier, ovr_color(shown),
+        band.fact(f"Overall · {p.position}", shown if show else p.tier, overall_color(shown),
                   column_tip("OVR") if p.team == lg.user_abbr else column_tip("OVR est"),
                   under=p.tier if show else "", into=facts)
         clubs = [(team, f"In {team.abbr} {scheme_ovr.scheme_for(team, p.position)}")] if team else []
@@ -236,11 +236,11 @@ class PlayerPage(DetailPage):
                 continue
             v = scheme_ovr.scheme_ovr(p, t, shown)
             d = v - shown
-            band.fact(name, v if show else ovr_tier(v), ovr_color(v),
+            band.fact(name, v if show else ovr_tier(v), overall_color(v),
                       scheme_ovr.explain(p, t) + " " + column_tip("Sch OVR"),
                       under=(f"{d:+d} fit" if d else "no change") if show else "", into=facts)
         if settings["show_pa_number"]:
-            band.fact("Potential", pot_text(p, scouting), None, column_tip("POT"), under="scouted", into=facts)
+            band.fact("Potential", pot_text(p, scouting), overall_color(p.shown_pot(scouting)), column_tip("POT"), under="scouted", into=facts)
         right.addLayout(facts)
         if settings["show_pa_number"] and show:
             bar = PotentialBar(shown, p.shown_pot(scouting))
@@ -1048,7 +1048,7 @@ class TeamPage(DetailPage):
         body.setSpacing(24)
         rate = QVBoxLayout()
         for r in COACH_RATINGS:
-            rate.addWidget(AttrBar(COACH_RATING_LABELS[r], c.ratings[r] * 5))
+            rate.addWidget(AttrBar(COACH_RATING_LABELS[r], c.ratings[r] * 5, rating=False))
         left = QWidget()
         left.setLayout(rate)
         rate.setContentsMargins(0, 0, 0, 0)

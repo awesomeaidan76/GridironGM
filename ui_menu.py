@@ -9,15 +9,15 @@ from types import SimpleNamespace
 
 from PyQt6.QtCore import QRectF, QSize, Qt, QTimer
 from PyQt6.QtGui import QBrush, QColor, QFont, QIcon, QLinearGradient, QPainter, QPen, QPixmap
-from PyQt6.QtWidgets import (QApplication, QDialog, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
-                             QPushButton, QSizePolicy, QVBoxLayout, QWidget)
+from PyQt6.QtWidgets import (QApplication, QDialog, QFileDialog, QFrame, QGridLayout, QHBoxLayout, QLabel,
+                             QLineEdit, QPushButton, QSizePolicy, QVBoxLayout, QWidget)
 
 import save_manager
 import shortcut
 import ui_art
 from league import TEAM_DATA
 from settings import settings
-from ui_theme import GAP, ICON_DIR, PAGE, ROW, T, accent, club_tint, display_name, team_color
+from ui_theme import GAP, ICON_DIR, PAGE, RAINBOW, ROW, T, accent, badge_css, club_tint, display_name, team_color
 from ui_widgets import (ALIGN_CENTER, Card, DataTable, StatTile, TeamBadge, cell, clear_layout, confirm,
                         divider, h_label, info, money, ovr_cell, team_cell)
 
@@ -61,7 +61,7 @@ def label(text, name="", color=None, align=None):
     if name:
         lab.setObjectName(name)
     if color:
-        lab.setStyleSheet(f"color: {color};")
+        lab.setStyleSheet(badge_css(color) if color == RAINBOW else f"color: {color};")
     if align is not None:
         lab.setAlignment(align)
     return lab
@@ -214,6 +214,16 @@ def badge(d, abbr, size):
     return TeamBadge(SimpleNamespace(abbr=abbr, colors=colors), size)
 
 
+def portrait(d, who, abbr, size):
+    """The drawn face of a man in a save's summary, in his club's colors."""
+    club = d["teams"].get(abbr)
+    look = {"id": "", "jersey": "", "height": 0, "weight": 0, **who}
+    if who.get("coach"):
+        del look["id"]
+    return ui_art.Face(SimpleNamespace(**look), SimpleNamespace(abbr=abbr, **club) if club else None, size,
+                       coach=bool(who.get("coach")))
+
+
 def color_of(name):
     return accent() if name == "accent" else T(name)
 
@@ -226,7 +236,10 @@ def headline_rows(d, count):
         lay = QHBoxLayout(row)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(11)
-        if h["team"] in d["teams"]:
+        who, club = h.get("who"), h["team"] in d["teams"]
+        if who:
+            lay.addWidget(portrait(d, who, h["team"], 38))
+        elif club:
             lay.addWidget(badge(d, h["team"], 34))
         else:
             pic = QLabel()
@@ -243,23 +256,27 @@ def headline_rows(d, count):
             text.addWidget(ShortLabel(h["detail"], "muted"))
         text.addStretch(1)
         lay.addLayout(text, 1)
+        if who and club:
+            lay.addWidget(badge(d, h["team"], 24))
         out.append(row)
     return out
 
 
-def person_rows(d, rows, show_team=True, badge_size=24):
+def person_rows(d, rows, show_team=True):
     out = []
     for r in rows:
         w = QWidget()
         lay = QHBoxLayout(w)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(9)
-        if show_team:
-            lay.addWidget(badge(d, r["team"], badge_size))
+        if r.get("who"):
+            lay.addWidget(portrait(d, r["who"], r["team"], 32))
         text = QVBoxLayout()
         text.setSpacing(0)
         text.addStretch(1)
-        text.addWidget(ShortLabel(r["name"], "strong"))
+        name = r["name"] + (f"  <span style='color:{T('muted')}; font-weight:400'>{r['team']}</span>"
+                            if show_team else "")
+        text.addWidget(label(name, "strong"))
         text.addWidget(label(r["label"], "muted"))
         text.addStretch(1)
         lay.addLayout(text, 1)
@@ -370,6 +387,8 @@ class MainMenu(QDialog):
         load = self._row("Load game", "folder", lambda: self._pick("load"), note=str(n) if n else "")
         load.setEnabled(bool(n))
         lay.addWidget(load)
+        if not self.careers and not save_manager.older_game():     # else the button is on the page
+            lay.addWidget(self._row("Bring my careers over", "swap", self._bring_over))
         lay.addWidget(self._row("Settings", "sliders", self.open_settings))
         lay.addWidget(self._row("Customize", "brush", self.open_customize))
         if shortcut.available() and not shortcut.exists():
@@ -445,6 +464,9 @@ class MainMenu(QDialog):
         if star:
             box, col = panel(star["title"])
             row = QHBoxLayout()
+            row.setSpacing(10)
+            if star.get("who"):
+                row.addWidget(portrait(d, star["who"], d["club"]["abbr"], 46 if size else 28))
             row.addWidget(ShortLabel(star["name"], "h3"), 1)
             row.addWidget(label(star["pos"], "muted"))
             col.addLayout(row)
@@ -616,6 +638,15 @@ class MainMenu(QDialog):
                      "with the results. Choose a club to see its new league, or press New career.", "sub")
         text.setWordWrap(True)
         col.addWidget(text)
+        older = save_manager.older_game()
+        if older:
+            row = QHBoxLayout()
+            b = QPushButton("Bring my careers over")
+            b.setObjectName("primary")
+            b.clicked.connect(lambda _c=False: self._bring_over(older))
+            row.addWidget(b)
+            row.addWidget(label("There are careers in the game folder this app was made in.", "sub"), 1)
+            col.addLayout(row)
         lay.addWidget(head)
         grid = QGridLayout()
         grid.setSpacing(LINE)
@@ -663,6 +694,24 @@ class MainMenu(QDialog):
     def _start_with(self, abbr):
         self.club = abbr
         self._pick("new")
+
+    def _bring_over(self, folder=None):
+        """Copy the careers of another copy of the game (the Play.bat version, an earlier app) into this one."""
+        folder = folder or QFileDialog.getExistingDirectory(self, "Choose your other Gridiron GM folder")
+        if not folder:
+            return
+        try:
+            n = save_manager.bring_over(folder)
+        except OSError as problem:
+            info(self, "Bring my careers over", f"Some files could not be copied:\n{problem}\n\n"
+                                                "The other folder was not changed.")
+        else:
+            if n is None:
+                info(self, "Bring my careers over", "There are no careers in that folder. Choose the folder that has "
+                                                    "Play.bat, or an earlier app folder.")
+                return
+        self.careers, self.saves, self.shown = save_manager.careers(), len(save_manager.list_saves()), 0
+        self._build()
 
     def _shortcut(self):
         problem = shortcut.create()

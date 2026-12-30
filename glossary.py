@@ -731,7 +731,7 @@ COLUMN_DESC = {
            "90+ elite. For a club, its rating from its starters this season (74 = the league's average club).",
     "OFF": "Offense rating: a club's starters on offense, quarterback included (74 = the league's average offense).",
     "DEF": "Defense rating: a club's starters on defense (74 = the league's average defense).",
-    "POT": "Potential: how good he could become if his development goes well (the highest your scouts think he can reach).",
+    "POT": "Potential: how good he could become if his development goes well (the highest your scouts think he can reach). A 99 gets a rainbow badge.",
     "Speed": "Development speed: how quickly he turns potential into ability (Slow, Steady, Quick, Rapid), as your "
              "staff read it. A guess for prospects and other clubs' players; a dash once his growing years are over.",
     "Trend": "Which way his rating has gone over the last year or two (hover a cell for points a year). Stalled "
@@ -1029,7 +1029,7 @@ def column_tip(label, group=None):
 
 SETTING_DESC = {
     # Display
-    "color_vision": "Color blind swaps the green, amber and red of ratings, results and warnings for blue, yellow "
+    "color_vision": "Color blind swaps the blue-to-red colors of ratings and the green, amber and red of results and warnings for blue, yellow "
                     "and orange, which stay different for people who can't tell red from green.",
     "theme": "Dark (easier on the eyes, the default) or light colors for the whole game.",
     "accent": "The highlight color used for buttons, the menu and your club's rows.",
@@ -1042,7 +1042,8 @@ SETTING_DESC = {
     "show_archetype": "Show each player's archetype (Power Back, Slot Receiver...) in tables.",
     "show_hidden_stats": "Reveal hidden traits such as work rate and big-game temperament. Normally the staff "
                          "only hint at them, as a real club would.",
-    "color_attributes": "Colour attribute values from poor (red) to elite (green).",
+    "color_attributes": "Color skill values like every rating: 93 and up blue, 87-92 aqua, 79-86 green, "
+                        "66-78 lime, 65 and below red.",
     "highlight_player_team": "Highlight your club's rows in league tables.",
     # Match Engine (1.0 = the realistic baseline)
     "home_field_advantage": "Whether playing at home helps at all. Off makes every venue neutral.",

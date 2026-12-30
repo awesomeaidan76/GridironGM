@@ -19,7 +19,7 @@ from settings import settings
 from ui_art import Face, face_icon
 from ui_menu import ShortLabel, label as text_label, panel
 from ui_screens_club import Screen
-from ui_theme import GAP, PAGE, T, accent, attr_color, ovr_color
+from ui_theme import GAP, PAGE, T, accent, attr_color, fill_css, ovr_color, overall_color
 from ui_widgets import ALIGN_CENTER, ALIGN_RIGHT, Card, DataTable, DragTable, cell, clear_layout, h_label, info, ovr_cell
 
 # ── Depth chart ───────────────────────────────────────────────────────────────
@@ -64,7 +64,7 @@ class Spot(QPushButton):
             chip.setObjectName("spotovr")
             chip.setAlignment(ALIGN_CENTER)
             chip.setFixedWidth(28)
-            chip.setStyleSheet(f"background: {ovr_color(rating)};")
+            chip.setStyleSheet(fill_css(overall_color(rating)))
             top.addWidget(chip)
             self.setToolTip(f"{p.name} ({p.position}, {p.ovr} OVR) at {slot_name(slot).lower()}: {rating}"
                             + (f"\n{tag}" if tag else "") + "\nClick for this slot's list, double-click for his profile.")
@@ -500,7 +500,7 @@ class DepthChartScreen(Screen):
                 pot = cell("", 0)
             else:
                 top = p.pot_range_at(slot, scouting)[1]
-                pot = cell(top, top, color=ovr_color(top))
+                pot = cell(top, top, color=overall_color(top))
             rows.append([cell((f"{i + 1} 🔒" if p.id in locks else i + 1) if on_list else "—", i,
                               tip="Locked: auto sort never moves him" if p.id in locks else None),
                          cell(p.name, bold=starter, color=accent() if starter else None,

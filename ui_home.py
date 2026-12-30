@@ -16,7 +16,7 @@ from ui_art import Face, badge_icon
 from ui_menu import ShortLabel, headline_rows, label, panel
 from ui_screens_club import Screen, decision_card
 from ui_shell import next_game
-from ui_theme import T, accent, ovr_color, result_color
+from ui_theme import T, accent, overall_color, result_color
 from ui_widgets import ALIGN_CENTER, ALIGN_RIGHT, DataTable, TeamBadge, cell, clear_layout, money
 
 TEAM_STATS = [("total_yds", "Total yards"), (("total_yds", "plays"), "Yards per play"),
@@ -271,7 +271,7 @@ class HomeScreen(Screen):
                 best = sorted((p for p in team.roster if p.id in seen), key=lambda p: -seen[p.id])
                 for p in best[:6 if self.roomy else 5]:
                     lay.addWidget(self._person_row(p.id, p.name, f"{p.position} · age {p.age}", str(seen[p.id]),
-                                                   ovr_color(seen[p.id])))
+                                                   overall_color(seen[p.id])))
             lay.addStretch(1)
             return box
         g = self.played[-1]
