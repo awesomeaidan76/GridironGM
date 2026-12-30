@@ -39,6 +39,24 @@ def ovr_cell(v, show=True):
     return cell(v, sort=v, color=ovr_color(v), bold=True)
 
 
+def fit_cell(p, team, base=None, show=True):
+    """
+    Scheme OVR cell: his rating in a team's system (scheme_ovr.py), with how far it is from
+    his OVR. base: the OVR shown beside it (the scouts' estimate for another club's player).
+    """
+    import scheme_ovr
+    b = p.ovr if base is None else base
+    v = scheme_ovr.scheme_ovr(p, team, b)
+    d = v - b
+    tip = scheme_ovr.explain(p, team) if team is not None else "A free agent: no system yet."
+    if not show:
+        from ratings import ovr_tier
+        return cell(ovr_tier(v), sort=v, tip=tip)
+    text = f"{v} ({d:+d})" if d else f"{v}"
+    col = T("good") if d >= 2 else T("bad") if d <= -2 else ovr_color(v)
+    return cell(text, sort=v, color=col, bold=True, tip=tip)
+
+
 def pot_text(p, scouting=10):
     lo, hi = p.scouted_pot_range(scouting)
     return f"{lo}" if lo == hi else f"{lo}–{hi}"

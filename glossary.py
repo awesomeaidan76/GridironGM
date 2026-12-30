@@ -99,6 +99,17 @@ RATING_DESC = [
                         "it is a scouted range. Past his prime a player's potential is simply his current rating."),
     ("Role ratings", "How well a player fits each role at his position (for example Power Back vs Receiving "
                      "Back). They use the same 1-99 scale but weight the attributes that role needs."),
+    ("Scheme overall (Sch OVR)", "His rating in a particular club's system. Each offense and defense leans on "
+     "some roles at a position more than others: a Power Run offense wants Power Backs, Workhorses and Maulers "
+     "and gets less from Receiving Backs, an Air Raid wants Receiving Backs, Slot receivers and pass protectors, "
+     "a Tampa 2 wants Zone Corners and Coverage linebackers. The scheme overall weights his attributes toward "
+     "the roles the system wants, so a versatile receiving back who is a 90 in general can be an 83 in a power-run "
+     "offense and a 94 in an Air Raid. A good fit adds at most about 6 points, a poor fit costs at most about 10, "
+     "and positions a system has no special demands at (and kickers) read their usual OVR. It is the staff's "
+     "opinion of fit from his real attributes: on the field he plays those attributes, and the play calls a "
+     "system makes are what reward the fit. CPU coaches lean on it when they order the depth chart, and front "
+     "offices when they value trades, free agents and draft prospects (most of all where the coach runs football "
+     "operations). It changes whenever he moves clubs or his club hires a coach with a different system."),
     ("Playing out of position", "Anyone can be put at any slot on the depth chart. His rating there (Slot OVR) "
      "is that position's formula applied to his own attributes, so a receiver at running back is judged on vision, "
      "balance and breaking tackles, which receivers rarely have. Then his size and how well he knows the "
@@ -630,6 +641,13 @@ COLUMN_DESC = {
     "Slot POT": "What he could become at this slot once he has learned it (a scouted range for young players).",
     "Fit": "Natural at his own position. Elsewhere (and at a position he is converting to), how well he knows "
            "the position (familiarity 0-100) and whether he is light or heavy for it.",
+    "Sch OVR": "Scheme overall: his rating in his club's system. Every system leans on some jobs at a position "
+               "more than others (a power-run offense wants backs who break tackles, an Air Raid wants backs who "
+               "catch), so the same player rates higher where his game fits and lower where it doesn't, often "
+               "by up to 6 points either way and rarely by more than 10. It moves when he changes clubs or his "
+               "club changes coach. It is the staff's view: on the field he plays his real attributes, but CPU "
+               "coaches lean on it for the depth chart and front offices for trades, signings and the draft.",
+    "Your Sch": "His scheme overall in your club's system: what he would rate for you (see Sch OVR).",
     "Lock": "Locked players keep their place when the depth chart is auto sorted.",
     "Busts": "Blown assignments: missed blocks, blown coverages and wrong routes by a player learning a position.",
     # Games and standings

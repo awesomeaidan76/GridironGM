@@ -227,9 +227,10 @@ def ai_free_agency_wave(lg, max_signings=3):
                 continue
             space = team.cap_space(lg.salary_cap) - min_salary(lg.salary_cap) * 4 - fo.cap_reserve(lg, team)
             if g is not None and g.t("cap_disc") >= 0.75 and g.t("stars") < 0.45:
-                cands.sort(key=lambda p: -(player_value(p) - asking(lg, p) / lg.salary_cap * 400))
+                cands.sort(key=lambda p: -(player_value(p) + fo.fit_ca(team, p)
+                                           - asking(lg, p) / lg.salary_cap * 400))
             else:
-                cands.sort(key=lambda p: -(player_value(p)))
+                cands.sort(key=lambda p: -(player_value(p) + fo.fit_ca(team, p)))
             for p in cands[:6]:
                 ask = asking(lg, p)
                 appeal = team_appeal(lg, team, p)

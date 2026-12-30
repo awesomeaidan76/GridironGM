@@ -15,7 +15,7 @@ from ratings import POSITIONS
 from settings import settings
 from ui_screens_club import Screen, POS_GROUP_FILTERS, pos_matches
 from ui_theme import T, accent, ca_color, ovr_color
-from ui_widgets import (Card, DataTable, MeterBar, StatTile, ovr_cell, pot_cell, cell, confirm, filter_chips,
+from ui_widgets import (Card, DataTable, MeterBar, StatTile, ovr_cell, fit_cell, pot_cell, cell, confirm, filter_chips,
                         h_label, info, money, pot_text, personality, USER_ROLE)
 
 
@@ -32,7 +32,7 @@ class DraftScreen(Screen):
         body = QHBoxLayout()
         body.setSpacing(12)
         self.table = DataTable(["Rank", "Name", "Pos", "Age", "College", "Region", "Proj", "Scouted",
-                                "OVR est", "POT est", "40yd", "Bench", "Vert", "Archetype",
+                                "OVR est", "Your Sch", "POT est", "40yd", "Bench", "Vert", "Archetype",
                                 "Personality"], stretch=1)
         self.table.on_activate = self.main.open_player
         body.addWidget(self.table, 3)
@@ -108,6 +108,7 @@ class DraftScreen(Screen):
                          cell(f"{known:.0f}%", known, color=T("good") if known >= 70 else
                               T("warn") if known < 30 else None),
                          ovr_cell(ovr_from_ca(est_ca, p.position)),
+                         fit_cell(p, user, ovr_from_ca(est_ca, p.position)),
                          cell(f"{ovr_from_ca(est_pa - err / 2, p.position)}–"
                               f"{ovr_from_ca(est_pa + err / 2, p.position)}",
                               ovr_from_ca(est_pa, p.position),
@@ -208,7 +209,7 @@ class FreeAgencyScreen(Screen):
         chips, get = filter_chips(POS_GROUP_FILTERS[:-1], self._set_filter, state_key="fa")
         self.filter = get()
         self.outer.addWidget(chips)
-        self.table = DataTable(["Name", "Pos", "Age", "OVR", "POT", "Asking", "Market", "Interest",
+        self.table = DataTable(["Name", "Pos", "Age", "OVR", "Your Sch", "POT", "Asking", "Market", "Interest",
                                 "Personality", "Archetype"], stretch=0)
         self.table.on_activate = self.main.open_player
         self.outer.addWidget(self.table, 1)
@@ -248,6 +249,7 @@ class FreeAgencyScreen(Screen):
             ask = fa.asking(lg, p)
             rows.append([p.name, cell(p.position, POSITIONS.index(p.position)), p.age,
                          ovr_cell(p.ovr, settings["show_ca_number"]),
+                         fit_cell(p, team, show=settings["show_ca_number"]),
                          pot_cell(p, scouting),
                          cell(money(ask), ask),
                          cell(money(market_value(p, cap)), market_value(p, cap)),
@@ -303,7 +305,7 @@ class TradeScreen(Screen):
         body = QHBoxLayout()
         body.setSpacing(12)
         left = Card("Your Roster")
-        self.mine = DataTable(["Name", "Pos", "Age", "OVR", "Salary", "Yrs"], stretch=0)
+        self.mine = DataTable(["Name", "Pos", "Age", "OVR", "Your Sch", "Salary", "Yrs"], stretch=0)
         left.add(self.mine)
         add_mine = QPushButton("Add to Offer  →")
         add_mine.clicked.connect(lambda: self._add(self.mine, self.give))
@@ -338,7 +340,7 @@ class TradeScreen(Screen):
         body.addWidget(mid, 2)
 
         right = Card("Their Roster")
-        self.theirs = DataTable(["Name", "Pos", "Age", "OVR", "Salary", "Yrs"], stretch=0)
+        self.theirs = DataTable(["Name", "Pos", "Age", "OVR", "Your Sch", "Salary", "Yrs"], stretch=0)
         right.add(self.theirs)
         add_theirs = QPushButton("←  Ask For")
         add_theirs.clicked.connect(lambda: self._add(self.theirs, self.get))
@@ -608,12 +610,12 @@ def fill_asset_table(main, table, team, block=()):
         tag = " (PS)" if p.ps else " (IR)" if p.ir else ""
         tag += "  ◆" if p.id in block else ""
         rows.append([p.name + tag, cell(p.position, POSITIONS.index(p.position)), p.age, ovr_cell(p.ovr),
-                     cell(money(p.salary), p.salary), p.contract_years])
+                     fit_cell(p, lg.user_team), cell(money(p.salary), p.salary), p.contract_years])
         keys.append(p.id)
     for y, r, o in rr.tradable_picks(lg, team.abbr):
         on = "  ◆" if ["pick", y, r, o] in [list(b) for b in block if isinstance(b, (list, tuple))] else ""
         rows.append([cell(rr.pick_label(lg, y, r, o, team.abbr) + " pick" + on, color=T("gold")),
-                     cell("PICK", 99), "", cell("", 0), cell("", 0), cell("", 0)])
+                     cell("PICK", 99), "", cell("", 0), cell("", 0), cell("", 0), cell("", 0)])
         keys.append(f"pick:{y}:{r}:{o}")
     table.set_rows(rows, keys)
     table.on_activate = lambda k: None if isinstance(k, str) else main.open_player(k)
@@ -646,7 +648,7 @@ class TradingBlockScreen(Screen):
         col = QVBoxLayout()
         col.setSpacing(12)
         left = Card("Your Players and Picks")
-        self.mine = DataTable(["Name", "Pos", "Age", "OVR", "Salary", "Yrs"], stretch=0)
+        self.mine = DataTable(["Name", "Pos", "Age", "OVR", "Your Sch", "Salary", "Yrs"], stretch=0)
         left.add(self.mine)
         add = QPushButton("Put on the Block")
         add.clicked.connect(self._add)

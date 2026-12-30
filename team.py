@@ -10,12 +10,15 @@ from coach import Coach, motion_tendency
 from position_fit import STARTERS, RETURN_SLOTS
 import injuries as inj_mod
 import packages
+import scheme_ovr
+from ratings import OVR_ANCHORS, OVR_SPREAD
 import substitutions as sub
 from packages import PACKAGE_SLOTS
 
 # Auto sort's preference for a player's own position (CA points): someone out of
 # position only goes ahead of a natural player when he is clearly better there
 NATURAL_BONUS = 8.0
+SCHEME_DEPTH = 0.5      # share of a player's scheme OVR edge a CPU coach counts when ordering the depth chart
 PASS_LEAN_SPREAD = 0.15   # pass-rate points per unit of the coach's pass lean (-1 run heavy .. +1 pass heavy)
 
 # When a position runs dry (injuries), who can fill in
@@ -203,6 +206,9 @@ class Team:
             if boost and p.age <= 24:
                 # the reps go to the kids with real upside, not to any young player
                 v += boost * min(1.5, max(0.25, (p.pa - p.ca) / 15.0))
+            if slot == p.position:
+                # the coach's eye for how a player's game suits his system (scheme_ovr.py)
+                v += SCHEME_DEPTH * scheme_ovr.delta(p, self) * OVR_ANCHORS[p.position][1] / OVR_SPREAD
             # a name player gets the nod in a close call
             v += sub.REP_DEPTH * sub.rep_edge(p.reputation)
             if p.recovery:

@@ -27,7 +27,7 @@ from stats import summary_line, total_tackles
 from position_fit import DEPTH_SLOTS, RETURN_SLOTS, STARTERS
 from team import TACTIC_SLIDERS
 from ui_theme import T, accent, attr_color, ca_color, morale_color, ovr_color, result_color
-from ui_widgets import (AttrBar, Card, Chip, DataTable, DragTable, StatTile, TeamBadge, attr_cell, ovr_cell, pot_cell,
+from ui_widgets import (AttrBar, Card, Chip, DataTable, DragTable, StatTile, TeamBadge, attr_cell, ovr_cell, fit_cell, pot_cell,
                         cell, clear_layout, confirm, divider, filter_chips, form_cell, h_label, info, money,
                         pot_text, personality, screen_header, USER_ROLE)
 
@@ -609,7 +609,7 @@ class RosterScreen(Screen):
         if self.filter in FILTER_POSITIONS and len(FILTER_POSITIONS[self.filter]) == 1:
             single = next(iter(FILTER_POSITIONS[self.filter]))
         keys_attr = key_attributes(single, 6) if single else []
-        cols = ["Name", "#", "Pos", "Age", "OVR", "POT", "Best Role", "Morale", "Form", "Salary",
+        cols = ["Name", "#", "Pos", "Age", "OVR", "Sch OVR", "POT", "Best Role", "Morale", "Form", "Salary",
                 "Yrs", "Status"]
         cols += [attr_abbr(a) for a in keys_attr]
         cols += ["Season"]
@@ -641,7 +641,7 @@ class RosterScreen(Screen):
             role, rv = p.best_role
             row = [cell(p.name, bold=p.ovr >= 85), p.jersey,
                    cell(p.position, POSITIONS.index(p.position)), p.age, ovr_cell(p.ovr, show_ca),
-                   pot_cell(p, scouting),
+                   fit_cell(p, team, show=show_ca), pot_cell(p, scouting),
                    cell(f"{role} {rv}", rv),
                    cell(p.morale, p.morale, color=morale_color(p.morale)), form_cell(p),
                    cell(money(p.salary), p.salary), p.contract_years, cell(status, color=col)]

@@ -263,6 +263,33 @@ into Big Nickel), Nickel on 3rd and 7+ against two receivers (55%), otherwise Ba
 3-4 Base. A no-huddle snap keeps the last package. Team stats count `pers|`
 and `dpkg|` snaps.
 
+## 2d. Scheme overalls: `scheme_ovr.py`
+
+A player's OVR rates him against the usual mix of jobs at his position. His scheme OVR is the same
+attributes judged by what one club's system asks for:
+
+- `development.SCHEME_FIT` lists, per offensive and defensive system, the roles (archetypes) it gets the most
+  out of (`+`) and the ones it wastes (`-`). Every system in `coach.OFFENSIVE_SCHEMES` and `DEFENSIVE_SCHEMES` has an entry.
+- `scheme_ovr.demand` turns that into a weight per role at a position: the role's usual frequency
+  (`player.ARCHETYPES`) times `WANT` (3.0) for wanted roles and `WASTE` (0.2) for wasted ones.
+- `weights` mixes the role weight vectors (`ratings._role_weights`) by that demand, and by the usual frequencies
+  for comparison. His edge is the difference of the two weight vectors applied to his attributes measured
+  from the typical level at his position (`REF_ATTRS`, from fresh leagues, so a system never marks a whole
+  position down), in CA, times `STRENGTH` (7.0), converted to OVR points and softly limited (`tanh`, about
+  +6 / -10); `scheme_ovr(p, team) = OVR + edge`. A good receiving back reads about 4 lower in Power Run and
+  6 higher in Air Raid; about one player in ten is 4+ below his OVR in his own club's system.
+- Positions a system names no roles at, and K/P, read their OVR. The edge is cached per scheme in
+  `Player._fit_cache` (cleared by `recalc`), so it is cheap to call every week.
+- The edge comes from his real attributes and changes nothing in the match engine by itself (the engine
+  plays the attributes; the play calls a system makes are what reward a fit). It feeds:
+  CPU depth charts (`Team.depth_score`, `SCHEME_DEPTH` 0.5 of the edge at his own position, CPU clubs only),
+  trade value (`front_office.player_mult`), free-agent shortlists (`free_agency.ai_free_agency_wave`) and the
+  draft board (`front_office.board_value`), all through `front_office.fit_ca` / `scheme_weight`
+  (`FIT_WEIGHT` 0.5, doubled at coach-led clubs).
+- UI: "Sch OVR" (his club's system) and "Your Sch" (the user's system) columns, and lines in the player profile.
+- Later systems (performance-based benching, reputation) should read `scheme_ovr.scheme_ovr` / `delta` as
+  "how good the staff expect him to be here".
+
 ## 3. A game: `engine.GameSim`
 
 1. **Setup.**
@@ -595,7 +622,7 @@ Every CPU club has three decision makers, all plain data plus small functions:
   overall pick.
 - Scouting fog (`seen_pa`): current ratings are public, potential is not. A CPU club knows its own players;
   for others it reads the scouts' range through its own scouting department with a lean of its own, fixed for the season.
-- `player_mult` covers age by plan and trait, position value, stars or depth, loyalty to his own players, QB search, injury risk, coach-led scheme fit and a hot-seat veteran bias, plus a judgement error that stays fixed for the season.
+- `player_mult` covers age by plan and trait, position value, stars or depth, loyalty to his own players, QB search, injury risk, scheme fit (`FIT_TRADE × scheme_weight × scheme OVR edge`, twice the weight at coach-led clubs) and a hot-seat veteran bias, plus a judgement error that stays fixed for the season.
 - Position value blends a traditional table with an analytics table and leans with the league's pass rate. Analytics GMs read the last three seasons; old-school GMs read the last fifteen.
 - `pick_mult` uses the plan and patience. `demand` uses hardness.
 
