@@ -16,6 +16,7 @@ stay UI-free (see `docs/ARCHITECTURE.md`).
 - Main menu summaries of saves (every phase, old and damaged files, no effect on the league):
   `python -m pytest tests/test_menu_summary.py` (~10 s). Icons are drawn by `python tools/make_icons.py`.
 - Drawn faces (same person, same face; no effect on the sim's random numbers): `python -m pytest tests/test_faces.py`.
+- Depth chart formations (eleven different men, injured men out, package lists): `python -m pytest tests/test_formation.py`.
 - Search ranking (players, clubs, screens, glossary): `python -m pytest tests/test_search.py`.
 - Glossary coverage (every table header, setting and slider reading explained): `python -m pytest tests/test_glossary.py`.
 - Sim calibration vs NFL averages: `python tools/calibrate.py [games] [seed]`.

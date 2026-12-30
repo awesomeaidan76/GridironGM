@@ -22,7 +22,8 @@ from ui_home import HomeScreen
 from ui_live import LiveGameDialog, has_live_data
 from ui_menu import LoadDialog, icon
 from ui_profile import PlayerPage, TeamPage
-from ui_screens_club import (CapPlannerScreen, DepthChartScreen, FinancesScreen, InboxScreen,
+from ui_depth import DepthChartScreen
+from ui_screens_club import (CapPlannerScreen, FinancesScreen, InboxScreen,
                              RosterScreen, StaffScreen, TacticsScreen, GamePlanScreen)
 from ui_screens_league import (GameCenterScreen, HistoryScreen, NewsScreen, PlayersScreen,
                                PlayoffsScreen, ScheduleScreen, StandingsScreen, StatsScreen,
