@@ -534,7 +534,10 @@ def front_office_desc():
 
 COLUMN_DESC = {
     # Players and contracts
-    "OVR": "Overall: how good he is right now at his position, 1-99. 74 is an average starter, 82+ Pro Bowl, 90+ elite.",
+    "OVR": "Overall: how good he is right now at his position, 1-99. 74 is an average starter, 82+ Pro Bowl, "
+           "90+ elite. For a club, its rating from its starters this season (74 = the league's average club).",
+    "OFF": "Offense rating: a club's starters on offense, quarterback included (74 = the league's average offense).",
+    "DEF": "Defense rating: a club's starters on defense (74 = the league's average defense).",
     "POT": "Potential: the best he is likely to become (a scouted range for young players).",
     "OVR est": "Your scouts' estimate of his overall rating. More scouting narrows the error.",
     "POT est": "Your scouts' estimate of his potential. More scouting narrows the error.",
@@ -598,7 +601,8 @@ COLUMN_DESC = {
              "(about 20% is average, 30%+ elite).",
     # Snaps
     "Snaps": "Plays he was on the field for.",
-    "Snap %": "Share of his side's snaps he played.",
+    "Snap %": "Share of his side of the ball's snaps he played, measured against the team's busiest "
+              "player on that side (usually an offensive lineman or a safety, who play every snap).",
     "Off Snaps": "Offensive snaps played.", "Def Snaps": "Defensive snaps played.",
     # Passing
     "Cmp": "Completions.", "Att": "Attempts.", "Pass Att": "Pass attempts.",
@@ -692,13 +696,121 @@ COLUMN_DESC = {
     "RB pipe": "Talent pipeline: how strong the incoming generation of running backs is in this league.",
     "WR pipe": "Talent pipeline: how strong the incoming generation of receivers is in this league.",
     "DB pipe": "Talent pipeline: how strong the incoming generation of defensive backs is in this league.",
+    "Priorities": "The positions the front office most wants to add this year.",
+    "GM Traits": "Quirks in how the general manager works, such as loving draft picks or chasing veterans.",
+    "GM Record": "The general manager's regular-season record since he took the job.",
+    "Owner": "What kind of owner runs the club: how much he spends, meddles and expects.",
+    "Power": "Who controls the roster: the general manager (GM-led), the head coach (Coach-led) or the "
+             "owner himself (Owner-run).",
+    "Coach Style": "How the head coach uses his roster on game day: who he trusts, how much he rotates and "
+                   "whether he leans on veterans or plays the kids.",
+    "Goal": "What the owner expected from the season.",
+    "Met": "Whether the club met the owner's goal.",
+    "Tactics": "How well this coach game-plans and calls the game.",
+    "Offense": "The head coach's offensive system (for a coach, his skill running an offense).",
+    "Defense": "The head coach's defensive front and coverage system (for a coach, his skill running a defense).",
+    "Scheme": "The coach's offensive and defensive systems.",
+    "Coach Scheme": "The head coach's offensive and defensive systems.",
+    "Head Coach": "The club's head coach.",
+    "General Manager": "The club's general manager, who makes the roster moves on a CPU club.",
+    "Titles": "Championships won.",
+    "Era": "What the league's play looked like that season, named from how it played (pass-happy, "
+           "run-heavy, defensive and so on). Eras come from what happens in the league, never from a setting.",
+    "Top scheme": "The offensive system the most head coaches ran that season.",
+    "MVP": "Most Valuable Player.", "OPOY": "Offensive Player of the Year.",
+    "DPOY": "Defensive Player of the Year.", "OROY": "Offensive Rookie of the Year.",
+    "DROY": "Defensive Rookie of the Year.", "Comeback": "Comeback Player of the Year.",
+    "Champion": "The club that won the championship game.", "Runner-up": "The club that lost the championship game.",
+    "Best Record": "The club with the best regular-season record.",
+    "Inducted": "The year he entered the Hall of Fame.",
+    "Seasons": "Seasons played.",
+    "Awards": "Major awards won.",
+    "Rank": "Your scouts' ranking of the prospect on your draft board.",
+    "Rd": "Draft round.", "Pick": "Overall draft pick.",
+    "Region": "The scouting region his college is in. Scouts assigned there see him more often.",
+    "Pos": "Position: QB quarterback, RB running back, FB fullback, WR wide receiver, TE tight end, OT offensive "
+           "tackle, IOL interior offensive line (guard or center), DT defensive tackle, EDGE edge rusher, "
+           "LB linebacker, CB cornerback, S safety, K kicker, P punter.",
+    "#": "Jersey number.",
+    "Status": "His roster status: injured, on injured reserve, on the practice squad, holding out or "
+              "questionable for the next game.",
+    "Cut now": "What releasing him today would save against this season's cap, and the dead money left behind.",
+    "Line": "His stat line in the game.",
+    "Opp": "Opponent.", "Wk": "Week.",
+    "Qtr": "Quarter.", "Clock": "Game clock: time left in the quarter.",
+    "Situation": "Down, distance and where the ball was when the play started.",
+    "Start": "Where the drive started.",
+    "Coach likes": "Whether your head coach favours, likes or avoids this call when he runs the game.",
+    "Your call": "Your instruction for this call: Featured (called more often), Normal, or Removed (never called).",
+    "Call": "A play call or concept from your playbook.",
+    "They offer": "What the other club is offering in the trade.",
+    "Season / Yrs": "The season the record was set, or the span of seasons for a career record.",
+    "Team / Status": "His club when he set the record, or whether he is still active.",
 }
 
+# Position abbreviations, for headers of position-by-position tables
+for _abbr, _name in (("QB", "Quarterback"), ("RB", "Running back"), ("FB", "Fullback"), ("WR", "Wide receiver"),
+                     ("TE", "Tight end"), ("OT", "Offensive tackle"), ("IOL", "Interior offensive line: guard "
+                     "or center"), ("DT", "Defensive tackle"), ("EDGE", "Edge rusher: defensive end or outside "
+                     "linebacker who rushes the passer"), ("LB", "Linebacker"), ("CB", "Cornerback"),
+                     ("S", "Safety"), ("K", "Kicker"), ("P", "Punter"), ("KR", "Kick returner"),
+                     ("PR", "Punt returner")):
+    COLUMN_DESC.setdefault(_abbr, _name + ".")
 
-def column_tip(label):
-    """Hover text for a table column header, or '' if there is none."""
+# What a column means inside one stat group (player stat tables), where the bare label is ambiguous.
+# Labels shared by several groups ("Yds", "TD", "Avg"...) read as that group's stat.
+GROUP_COLUMN_DESC = {
+    "Passing": {"Att": "Pass attempts.", "Yds": "Passing yards.", "TD": "Passing touchdowns.",
+                "Lng": "Longest completion.", "Pct": "Completion percentage."},
+    "Rushing": {"Att": "Rushing attempts.", "Yds": "Rushing yards.", "Avg": "Yards per carry.",
+                "TD": "Rushing touchdowns.", "Lng": "Longest run.", "20+": "Runs of 20 yards or more."},
+    "AdvRush": {"Att": "Rushing attempts.", "Yds": "Rushing yards.", "Avg": "Yards per carry.",
+                "20+": "Runs of 20 yards or more."},
+    "Receiving": {"Yds": "Receiving yards.", "Avg": "Yards per reception.", "TD": "Receiving touchdowns.",
+                  "Lng": "Longest reception."},
+    "Defense": {"TD": "Defensive touchdowns (interception and fumble returns).", "Sck": "Sacks."},
+    "Coverage": {"Tgt": "Targets allowed: throws at the receiver he was covering.",
+                 "Cmp": "Completions allowed.", "Cmp%": "Completion percentage allowed.",
+                 "Yds": "Yards allowed in coverage.", "Y/Tgt": "Yards allowed per target.",
+                 "TD": "Touchdowns allowed in coverage.",
+                 "Rating": "Passer rating on throws at the receiver he covered (lower is better)."},
+    "Kicking": {"Pct": "Field goal percentage.", "Lng": "Longest field goal made."},
+    "Punting": {"Yds": "Punting yards.", "Avg": "Gross yards per punt.", "Lng": "Longest punt."},
+    "Grades": {"Rating": "What his game grade means: Elite 90+, High quality 80+, Above average 70+, "
+                         "Average 60+, Below average 50+, Poor under 50.",
+               "Snaps": "Offensive plus defensive snaps graded."},
+    "Blocking": {"Pressure %": "Share of his pass-blocking reps that he lost for a pressure (lower is better)."},
+}
+
+# Short prefix for a stat group when its columns sit side by side (career tables)
+GROUP_PREFIX = {"Passing": "Pass", "Rushing": "Rush", "AdvRush": "Rush", "Receiving": "Rec", "Defense": "Def",
+                "Coverage": "Cov", "Kicking": "FG", "Punting": "Punt"}
+
+
+def group_label(group, col):
+    """A stat group's column label when several groups share one table: "Rec Yds", "Cov TD"..."""
+    if group in GROUP_PREFIX and col in GROUP_COLUMN_DESC.get(group, {}) and \
+            col in ("Att", "Yds", "TD", "Lng", "Avg", "Pct", "Rating", "Cmp", "Cmp%", "Tgt", "Y/Tgt"):
+        return f"{GROUP_PREFIX[group]} {col}"
+    return col
+
+
+def group_tips(group, prefixed=False):
+    """{label: hover text} for a stat group's ambiguous columns, labelled bare or as group_label gives them."""
+    return {(group_label(group, col) if prefixed else col): tip
+            for col, tip in GROUP_COLUMN_DESC.get(group, {}).items()}
+
+
+def column_tip(label, group=None):
+    """Hover text for a table column header, or '' if there is none. With a stat group,
+    that group's meaning of an ambiguous label wins ("Yds" in Coverage is yards allowed)."""
+    if group and label in GROUP_COLUMN_DESC.get(group, {}):
+        return GROUP_COLUMN_DESC[group][label]
     if label in COLUMN_DESC:
         return COLUMN_DESC[label]
+    for g, pre in GROUP_PREFIX.items():
+        if label.startswith(pre + " ") and label[len(pre) + 1:] in GROUP_COLUMN_DESC.get(g, {}):
+            return GROUP_COLUMN_DESC[g][label[len(pre) + 1:]]
     from ratings import ATTRIBUTES
     hits = [(name, ATTRIBUTE_DESC.get(k, "")) for k, (name, abbr, _g) in ATTRIBUTES.items() if abbr == label]
     return "  /  ".join(f"{name}: {desc}" for name, desc in hits)
@@ -707,64 +819,90 @@ def column_tip(label):
 # ── Settings (shown when hovering over a setting) ─────────────────────────────
 
 SETTING_DESC = {
-    "theme": "Dark or light colours.",
-    "accent": "The highlight colour used for buttons and headings.",
-    "font_size": "Base text size in points.",
-    "table_density": "Row height in tables.",
-    "show_ca_number": "Show ratings as numbers, or as tier names (Elite, Pro Bowl, Starter...).",
-    "show_pa_number": "Show your scouts' potential estimates.",
-    "show_archetype": "Show each player's archetype in tables.",
-    "show_hidden_stats": "Reveal hidden traits such as work rate and big-game temperament (normally only hinted at).",
+    # Display
+    "theme": "Dark or light colours for the whole game.",
+    "accent": "The highlight colour used for buttons, headings and your club's rows.",
+    "font_size": "Base text size in points. Tables and headings scale with it.",
+    "table_density": "Row height in tables: compact fits more players on screen, comfortable is easier to read.",
+    "show_ca_number": "Show overall ratings as numbers (1-99), or as tier names (Elite, Pro Bowl, Starter, "
+                      "Rotation, Backup, Fringe).",
+    "show_pa_number": "Show your scouts' potential estimates. Off hides them so you judge players on what "
+                      "they do now.",
+    "show_archetype": "Show each player's archetype (Power Back, Slot Receiver...) in tables.",
+    "show_hidden_stats": "Reveal hidden traits such as work rate and big-game temperament. Normally the staff "
+                         "only hint at them, as a real club would.",
     "color_attributes": "Colour attribute values from poor (red) to elite (green).",
     "highlight_player_team": "Highlight your club's rows in league tables.",
-    "home_field_advantage": "Whether playing at home helps at all.",
-    "home_field_strength": "How much home field helps. 1.0 is about the NFL's real edge.",
-    "game_randomness": "How much the better team's edge is diluted by luck on game day.",
-    "turnover_rate": "Scales interceptions and fumbles.",
-    "sack_rate": "Scales how often pressure ends in a sack.",
-    "big_play_rate": "Scales the chance of long runs and deep completions.",
-    "penalty_rate": "Scales how often flags are thrown.",
-    "fg_accuracy": "Scales every kicker's range and accuracy.",
-    "pat_distance": "Where the extra point is kicked from (33 yards in the NFL since 2015).",
-    "fourth_down_aggression": "How willing coaches are to go for it on fourth down. Coaches still drift with results.",
-    "weather": "Wind, rain, snow, heat and cold affect passing, kicking, fumbles and fatigue.",
-    "momentum": "How much big plays swing the next few plays.",
-    "streakiness": "How much players run hot and cold between games.",
-    "injury_rate": "Scales how often players get hurt.",
-    "injury_severity": "Scales how long injuries last.",
-    "pass_tendency": "Shifts every coach's pass/run balance. Above 1 means more passing.",
-    "pace": "Scales the number of plays per game.",
-    "completion_rate": "Scales completion percentage.",
-    "run_efficiency": "Scales yards per carry.",
-    "fatigue_rate": "How quickly players tire during a game.",
-    "fatigue_effect": "How much tiredness hurts performance.",
-    "playoff_teams": "Playoff teams from each conference.",
-    "overtime_rules": "Modern: both teams get a possession, then the next score wins (10-minute period in the regular season). Sudden death: the first score wins. Full period: the whole overtime period is played.",
-    "salary_cap": "The league's salary cap this season.",
-    "cap_growth": "How much the salary cap rises each season.",
+    # Match Engine (1.0 = the realistic baseline)
+    "home_field_advantage": "Whether playing at home helps at all. Off makes every venue neutral.",
+    "home_field_strength": "How much home field helps: crowd noise, travel and familiarity. 1.0 is about the "
+                           "NFL's real edge, worth about a point and a half; 0 removes it, 2 doubles it.",
+    "game_randomness": "How much luck dilutes the better team's edge on game day (the favourite is the stronger "
+                       "club once home field is counted). 1.0 is realistic; higher "
+                       "means more upsets, lower lets the stronger roster win more often.",
+    "turnover_rate": "Scales how often passes are intercepted and the ball is fumbled. 1.0 is realistic.",
+    "sack_rate": "Scales how often pressure ends in a sack rather than a hurried throw or a scramble.",
+    "big_play_rate": "Scales the chance of long runs and deep completions. Higher means more explosive plays "
+                     "and more yards per attempt.",
+    "penalty_rate": "Scales how often officials throw flags, for both teams.",
+    "fg_accuracy": "Scales every kicker's range and accuracy. The kicker's own ratings, distance and weather "
+                   "still decide each kick.",
+    "pat_distance": "Where the extra point is kicked from: 33 yards in the NFL since 2015 (20 yards before). "
+                    "Shorter makes extra points near automatic and two-point tries rarer.",
+    "fourth_down_aggression": "How willing coaches are to go for it on fourth down, on top of each coach's own "
+                              "nature. 1.0 is today's NFL; coaches still drift with results.",
+    "weather": "Wind, rain, snow, heat and cold, from each stadium's climate and the time of year. They affect "
+               "passing, kicking, fumbles and fatigue; domes are unaffected. Off plays every game in calm "
+               "conditions.",
+    "momentum": "How much big plays and scores swing the next few plays: a sideline that is fired up or rattled. "
+                "0 turns momentum off.",
+    "streakiness": "How long players' hot and cold spells last from game to game (their form). 0 makes "
+                   "each game's form independent of the last; higher lets good and bad runs stretch out.",
+    "injury_rate": "Scales how often players get hurt during games.",
+    "injury_severity": "Scales how long injuries keep players out.",
+    "pass_tendency": "Shifts every coach's pass/run balance. Above 1 means more passing, below 1 more running. "
+                     "Coaches still follow their own systems and the game situation.",
+    "pace": "Scales the number of plays per game (tempo and clock use).",
+    "completion_rate": "Scales completion percentage on every throw.",
+    "run_efficiency": "Scales yards per carry on every run.",
+    "fatigue_rate": "How quickly players tire during a game. Higher makes rotation and depth matter more.",
+    "fatigue_effect": "How much tiredness hurts a player's performance.",
+    # League
+    "playoff_teams": "Playoff teams from each conference (7 in today's NFL, where only the top seed gets a bye).",
+    "overtime_rules": "Modern: both teams get a possession, then the next score wins (10-minute period in the "
+                      "regular season). Sudden death: the first score wins. Full period: the whole overtime "
+                      "period is played.",
+    "salary_cap": "The league's salary cap this season. It grows each year by the cap growth rate.",
+    "cap_growth": "How much the salary cap rises each season, which also lifts what players ask for.",
     "hard_cap": "Clubs can't go over the cap to sign or trade for players.",
-    "roster_size": "Active roster limit in the regular season.",
+    "roster_size": "Active roster limit in the regular season (53 in the NFL).",
     "trade_deadline_week": "No trades after this week of the regular season.",
-    "practice_squad_size": "Players each club can keep on the practice squad.",
-    "growth_rate": "How fast young players improve.",
-    "decline_rate": "How fast veterans decline.",
-    "breakout_rate": "How often players develop far faster than expected.",
-    "bust_rate": "How often promising players stall.",
+    "practice_squad_size": "Players each club can keep on the practice squad (16 in the NFL).",
+    # Development
+    "growth_rate": "How fast young players improve toward their potential. 1.0 is realistic.",
+    "decline_rate": "How fast veterans lose ability once they are past their prime.",
+    "breakout_rate": "How often players develop far faster than expected (late bloomers).",
+    "bust_rate": "How often promising players stall short of their potential.",
     "retirement_age_shift": "Players retire this many years later (positive) or earlier (negative).",
-    "draft_class_strength": "Overall talent of each draft class.",
-    "ai_trade_willingness": "How readily CPU clubs trade with each other and with you. Lower makes them demand more.",
+    "draft_class_strength": "Overall talent of each new draft class. Each class still varies, and so does each "
+                            "position's talent pipeline.",
+    # AI
+    "ai_trade_willingness": "How readily CPU clubs trade with each other and with you. Lower makes them demand "
+                            "more before they say yes.",
     "ai_fa_aggression": "How hard CPU clubs spend in free agency.",
-    "coach_hot_seat": "How quickly owners fire head coaches.",
+    "coach_hot_seat": "How quickly owners fire head coaches after poor seasons.",
     "gm_hot_seat": "How quickly owners fire CPU general managers.",
-    "ai_personality_strength": "How different CPU front offices are. 0 makes them all alike.",
-    "holdout_rate": "How often underpaid stars hold out (normally 0-3 a season).",
+    "ai_personality_strength": "How different CPU front offices are from each other. 0 makes every GM and owner "
+                               "think alike; higher makes their styles more extreme.",
+    "holdout_rate": "How often underpaid stars hold out for a new deal (normally 0-3 a season).",
+    # Game
     "watch_games": "Open the live viewer for your games when you press Continue.",
     "sim_stop_injury": "Multi-week sims stop when one of your starters is hurt for 3+ weeks.",
     "sim_stop_offer": "Multi-week sims stop when a club makes you a trade offer.",
-    "watch_speed": "Speed of the live game viewer.",
-    "auto_roster_moves": "Your staff handle injured reserve and the practice squad.",
+    "watch_speed": "Speed of the live game viewer, 1 slow to 10 fast.",
+    "auto_roster_moves": "Your staff handle injured reserve and the practice squad for you.",
     "autosave": "Save automatically after each week.",
-    "autosave_slots": "How many autosaves to keep.",
+    "autosave_slots": "How many autosaves to keep before the oldest is replaced.",
     "confirm_actions": "Ask before releasing or trading players.",
 }
 
@@ -781,7 +919,10 @@ SETTING_READINGS = {
     "big_play_rate": ("ypa", "yards per pass attempt", "{:.2f}", "about 7.0"),
     "pat_distance": ("xp_pct", "% of extra points made", "{:.1f}", "about 95"),
     "home_field_strength": ("home_win", "% of games won by the home team", "{:.1f}", "about 55"),
+    "home_field_advantage": ("home_win", "% of games won by the home team", "{:.1f}", "about 55"),
+    "game_randomness": ("fav_win", "% of games won by the favourite", "{:.1f}", "about 66"),
     "injury_rate": ("injuries", "injuries per team-game", "{:.2f}", None),
+    "injury_severity": ("injury_weeks", "weeks out per injury on average", "{:.1f}", None),
     "fourth_down_aggression": ("fourth_att", "4th-down attempts per team-game", "{:.2f}", "about 1.6"),
 }
 
@@ -800,6 +941,13 @@ def league_readings(lg):
             avg["xp_pct"] = 100.0 * xpm / xpa
         avg["home_win"] = 100.0 * sum(1 for g in games if g.home_score > g.away_score) / len(games)
         avg["injuries"] = sum(len(g.injuries) for g in games) / n
+        hurt = [inj[4] for g in games for inj in g.injuries if len(inj) > 4]
+        if hurt:
+            avg["injury_weeks"] = sum(hurt) / len(hurt)
+        fav = [g for g in games if getattr(g, "pre_edge", None)]
+        if fav:
+            avg["fav_win"] = 100.0 * sum(1 for g in fav if g.winner == (g.home if g.pre_edge > 0 else g.away)) \
+                / len(fav)
         avg["fourth_att"] = sum(g.team_stats[a]["fourth_att"] for g in games for a in (g.home, g.away)) / n
         return avg, "this season"
     if lg.history and lg.history[-1].get("averages"):
@@ -810,9 +958,50 @@ def league_readings(lg):
 def setting_reading(key, avgs, when):
     """One line showing how a slider's effect looks in this league, or ''."""
     spec = SETTING_READINGS.get(key)
-    if not spec or spec[0] not in avgs:
+    if not spec:
         return ""
     stat, label, fmt, nfl = spec
     sep = "" if label.startswith("%") else " "
+    if stat not in avgs:
+        # Nothing played yet: the NFL figure alone
+        return f"NFL: {nfl}{sep}{label}" if nfl else ""
     out = f"{when.capitalize()}: {fmt.format(avgs[stat])}{sep}{label}"
-    return out + (f" (NFL {nfl})" if nfl else "")
+    return out + (f" (NFL {nfl}{'%' if sep == '' else ''})" if nfl else "")
+
+
+# ── Glossary screen listings ──────────────────────────────────────────────────
+
+GROUP_NAMES = {"AdvPass": "Advanced passing", "AdvRush": "Advanced rushing", "AdvRec": "Advanced receiving",
+               "RunDef": "Run defense", "PassRush": "Pass rush", "QBDecisions": "Quarterback decisions"}
+
+
+def column_entries():
+    """(name, text) for every column the glossary explains: labels that share a text are listed together
+    ("Archetype / Arch"), then the stat-group meanings of ambiguous labels ("Coverage: Yds")."""
+    by_text = {}
+    for label, text in COLUMN_DESC.items():
+        by_text.setdefault(text, []).append(label)
+    out = [(" / ".join(labels), text) for text, labels in by_text.items()]
+    for group, cols in GROUP_COLUMN_DESC.items():
+        if group == "AdvRush":                     # the same columns as Rushing
+            continue
+        name = GROUP_NAMES.get(group, group)
+        for col, text in cols.items():
+            label = group_label(group, col)
+            out.append((f"{name}: {col}" + (f" ({label} in career tables)" if label != col else ""), text))
+    return out
+
+
+def setting_entries(lg=None):
+    """(name, text) for every setting: its tab and label, what it does, and for the match-engine
+    settings what it produces in this league next to the NFL figure."""
+    from settings import SPEC
+    avgs, when = league_readings(lg) if lg is not None else ({}, "")
+    out = []
+    for key, (default, group, label, kind, extra) in SPEC.items():
+        text = SETTING_DESC.get(key, "")
+        reading = setting_reading(key, avgs, when)
+        if reading:
+            text += " " + reading + "."
+        out.append((f"{group} · {label}", text))
+    return out

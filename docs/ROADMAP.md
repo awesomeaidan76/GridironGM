@@ -37,9 +37,15 @@ Franchise, NBA 2K MyLeague/MyGM, Draft Day Sports, Pro Strategy Football and Mot
   would save, and "what if I extend him?" previews priced from his agent's ask (OOTP, FOF8).
   Logic in `capplan.py`.
 - ✅ **Glossary hover tooltips.** Every column header the glossary knows explains itself on hover
-  (stats, ratings and attribute abbreviations), every setting explains itself, and each match-engine
-  slider shows what it currently produces in this league next to the NFL figure (BBGM reviews).
-  The Glossary screen lists the columns and settings too.
+  (stats, ratings, attribute and position abbreviations, front-office, award and history columns),
+  and a header that means something different in one table says so there (Coverage "Yds" is yards
+  allowed, a defense's "Sacks" are sacks made, the box score's "T" is the final score). Every setting
+  has a plain-English explanation, and each measurable match-engine slider shows what it currently
+  produces in this league next to the NFL figure, including upsets (favourites' win rate) and injury
+  length; before any games it shows the NFL figure alone (BBGM reviews). The player profile's
+  ratings and tiles use the same wording. The Glossary screen lists every column (aliases together,
+  stat-group meanings separately) and every setting with its tab and current reading.
+  Checked by `tests/test_glossary.py`, which fails if a new table header has no explanation.
 
 ## Depth charts and positions
 The owner set the order of this work in October 2026.
