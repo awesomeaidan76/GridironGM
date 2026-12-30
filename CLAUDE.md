@@ -13,6 +13,8 @@ stay UI-free (see `docs/ARCHITECTURE.md`).
   before and after pictures for every interface change, and look at them.
 - Look checks (contrast in both themes, bundled fonts and icons, settings upgrade): `python -m pytest tests/test_theme.py`.
   Colors and spacing come from `ui_theme.py` only.
+- Main menu summaries of saves (every phase, old and damaged files, no effect on the league):
+  `python -m pytest tests/test_menu_summary.py` (~10 s). Icons are drawn by `python tools/make_icons.py`.
 - Glossary coverage (every table header, setting and slider reading explained): `python -m pytest tests/test_glossary.py`.
 - Sim calibration vs NFL averages: `python tools/calibrate.py [games] [seed]`.
 - Player-level distributions (carry/target shares, 1,000-yard seasons, leaders):

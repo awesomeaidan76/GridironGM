@@ -11,6 +11,7 @@ import os
 import pickle
 from datetime import datetime
 
+import menu_summary
 import player as player_mod
 
 SAVE_VERSION = 2
@@ -54,7 +55,47 @@ def save(lg, name, folder=None):
     with gzip.open(tmp, "wb", compresslevel=5) as f:
         pickle.dump(payload, f, protocol=pickle.HIGHEST_PROTOCOL)
     os.replace(tmp, path)
+    _write_summary(lg, path, payload["meta"])
     return path
+
+
+def _write_summary(lg, path, meta):
+    """The main menu's copy of what is in the save. It is only for show, so a problem here never
+    stops a save."""
+    try:
+        return menu_summary.write(lg, path, meta)
+    except Exception:
+        return None
+
+
+def summary(path, build=False):
+    """What the menu shows about a save: from the small file next to it, or (build=True) by reading
+    the save itself, for saves made before those files existed. None if it can't be read."""
+    data = menu_summary.read(path)
+    if data is None and build:
+        try:
+            with gzip.open(path, "rb") as f:
+                payload = pickle.load(f)
+        except Exception:
+            return None
+        data = _write_summary(payload["league"], path, payload.get("meta", {}))
+    return data
+
+
+def careers(limit=3):
+    """[(save, summary or None)]: the newest save of each career, newest career first."""
+    out, seen = [], set()
+    for s in list_saves():
+        data = summary(s["path"])
+        if data is None and s["auto"] and out:
+            continue                     # an old autosave of a career we can't name yet
+        key = (data["league"], data["club"]["abbr"]) if data else s["path"]
+        if key not in seen:
+            seen.add(key)
+            out.append((s, data))
+            if len(out) == limit:
+                break
+    return out
 
 
 def autosave(lg, keep=5):
@@ -64,7 +105,7 @@ def autosave(lg, keep=5):
     autos = sorted(f for f in os.listdir(AUTO_DIR) if f.endswith(".gsav"))
     while len(autos) > keep:
         try:
-            os.remove(os.path.join(AUTO_DIR, autos.pop(0)))
+            delete(os.path.join(AUTO_DIR, autos.pop(0)))
         except OSError:
             break
     return path
@@ -84,6 +125,9 @@ def load(path):
 
 
 def read_meta(path):
+    data = menu_summary.read(path)
+    if data is not None and data.get("meta"):
+        return data["meta"]
     try:
         with gzip.open(path, "rb") as f:
             payload = pickle.load(f)
@@ -109,6 +153,10 @@ def list_saves():
 
 def delete(path):
     os.remove(path)
+    try:
+        os.remove(menu_summary.path_for(path))
+    except OSError:
+        pass
 
 
 # ── JSON export ───────────────────────────────────────────────────────────────

@@ -27,7 +27,7 @@ DARK = {
     "muted": "#98a4b4", "good": "#6fd3a3", "warn": "#e8be5c", "bad": "#f09a92",
     "info": "#8fbdf7", "gold": "#e8be5c", "input": "#1a2028", "header": "#1f252e",
     "chip": "#2a313c", "go": "#2a8257", "go_hover": "#237850", "ink": "#12161c",
-    "turf": "#2f6b4c", "turf_alt": "#2b6346",
+    "turf": "#2f6b4c", "turf_alt": "#2b6346", "turf_dark": "#214d38",
 }
 LIGHT = {
     "bg0": "#dfe5ec", "bg1": "#f7f9fb", "bg2": "#eef2f7", "card": "#ffffff",
@@ -36,7 +36,7 @@ LIGHT = {
     "muted": "#536177", "good": "#0c6e43", "warn": "#855300", "bad": "#b52a31",
     "info": "#1d5fc4", "gold": "#855300", "input": "#ffffff", "header": "#f1f4f8",
     "chip": "#eef2f7", "go": "#237850", "go_hover": "#1d6844", "ink": "#ffffff",
-    "turf": "#2f6b4c", "turf_alt": "#2b6346",
+    "turf": "#2f6b4c", "turf_alt": "#2b6346", "turf_dark": "#214d38",
 }
 
 # Spacing, in pixels: around a page, between rows of controls, between panels, inside a panel
@@ -132,6 +132,11 @@ def font_family():
     return "'Gridiron Text', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
 
 
+def display_name():
+    """The title font's own name, for text the game paints itself."""
+    return "Gridiron Display"
+
+
 def display_family():
     return "'Gridiron Display', 'Gridiron Text', 'Segoe UI', Arial, sans-serif"
 
@@ -199,6 +204,22 @@ def stylesheet():
     QFrame#card {{ background: {p['card']}; border: none; border-radius: 3px; }}
     QFrame#tile {{ background: {p['card']}; border: none; border-radius: 3px; }}
     QFrame#hero {{ border-radius: 3px; }}
+    QFrame#panel {{ background: {p['card']}; border: none; }}
+    QFrame#fact {{ background: {p['bg2']}; border: none; border-radius: 3px; }}
+    QDialog#menu, QWidget#lines {{ background: {p['border_soft']}; }}
+    QLabel#strong {{ font-weight: 700; }}
+    QLabel#story {{ font-size: {f + 1}px; font-weight: 700; }}
+    QLabel#kind {{ font-size: {f - 1}px; font-weight: 700; }}
+    QLabel#menunote {{ color: #ffffff; font-size: {f - 1}px; }}
+    QPushButton#menurow, QPushButton#menugo, QPushButton#clubpick {{ border: none; border-radius: 0; padding: 0; }}
+    QPushButton#menurow {{ background: {p['card']}; border-bottom: 1px solid {p['border_soft']}; }}
+    QPushButton#clubpick {{ background: transparent; border-radius: 3px; }}
+    QPushButton#menurow:hover, QPushButton#clubpick:hover, QPushButton#menurow:focus,
+    QPushButton#clubpick:focus {{ background: {p['hover']}; }}
+    QPushButton#menugo {{ background: {p['go']}; }}
+    QPushButton#menugo:hover {{ background: {p['go_hover']}; }}
+    QPushButton#link {{ background: transparent; border: none; color: {a}; padding: 0; font-weight: 600; }}
+    QPushButton#link:hover {{ color: {p['text']}; }}
     QFrame#divider {{ background: {p['border']}; border: none; max-height: 1px; min-height: 1px; }}
 
     QPushButton {{ background: {p['bg2']}; border: 1px solid {p['border']};

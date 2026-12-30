@@ -10,8 +10,9 @@ import traceback
 from PyQt6.QtWidgets import QApplication, QDialog, QMessageBox
 
 import save_manager
-from ui_dialogs import LoadDialog, NewGameDialog, StartDialog
+import shortcut
 from ui_main import MainWindow, apply_palette, log_error, ERROR_LOG
+from ui_menu import LoadDialog, MainMenu, NewGameDialog, icon
 
 
 def _excepthook(exc_type, exc, tb):
@@ -29,32 +30,35 @@ def _excepthook(exc_type, exc, tb):
         sys.__excepthook__(exc_type, exc, tb)
 
 
+def _load(path, parent):
+    try:
+        return save_manager.load(path)
+    except Exception as e:
+        log_error(traceback.format_exc())
+        QMessageBox.warning(parent, "Load failed", f"Could not load that save:\n{e}")
+        return None
+
+
 def choose_league():
-    """Show the start menu until the user starts or loads a career (or quits)."""
+    """Show the main menu until the user starts or loads a career. Returns (league, screen to open or
+    None), or (None, None) to quit."""
     while True:
-        start = StartDialog()
-        if start.exec() != QDialog.DialogCode.Accepted or start.choice in (None, "quit"):
-            return None
-        if start.choice == "new":
-            dlg = NewGameDialog()
-            if dlg.exec() == QDialog.DialogCode.Accepted and dlg.league is not None:
-                return dlg.league
-        elif start.choice == "load":
+        menu = MainMenu()
+        if menu.exec() != QDialog.DialogCode.Accepted or menu.choice in (None, "quit"):
+            return None, None
+        lg = None
+        if menu.choice == "new":
+            dlg = NewGameDialog(club=menu.club)
+            if dlg.exec() == QDialog.DialogCode.Accepted:
+                lg = dlg.league
+        elif menu.choice == "load":
             dlg = LoadDialog()
             if dlg.exec() == QDialog.DialogCode.Accepted and dlg.path:
-                try:
-                    return save_manager.load(dlg.path)
-                except Exception as e:
-                    log_error(traceback.format_exc())
-                    QMessageBox.warning(start, "Load failed", f"Could not load that save:\n{e}")
-        elif start.choice == "continue":
-            saves = save_manager.list_saves()
-            if saves:
-                try:
-                    return save_manager.load(saves[0]["path"])
-                except Exception as e:
-                    log_error(traceback.format_exc())
-                    QMessageBox.warning(start, "Load failed", f"Could not load that save:\n{e}")
+                lg = _load(dlg.path, menu)
+        elif menu.choice == "continue":
+            lg = _load(menu.path, menu)
+        if lg is not None:
+            return lg, menu.screen
 
 
 def main():
@@ -64,16 +68,22 @@ def main():
         playbook.load_user_plays()
     except Exception:
         log_error(traceback.format_exc())
+    shortcut.name_the_app()
     app = QApplication(sys.argv)
     app.setApplicationName("Gridiron GM")
     app.setStyle("Fusion")
+    app.setWindowIcon(icon("gridiron"))
     apply_palette(app)
     sys.excepthook = _excepthook
-    lg = choose_league()
+    app.setQuitOnLastWindowClosed(False)          # the menu closes before the game window opens
+    lg, screen = choose_league()
     if lg is None:
         return 0
     win = MainWindow(lg)
     win.show()
+    if screen:
+        win.goto(screen)
+    app.setQuitOnLastWindowClosed(True)
     return app.exec()
 
 
