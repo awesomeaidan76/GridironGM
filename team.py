@@ -1,6 +1,7 @@
 """
 team.py — teams, depth charts, team ratings and game plans.
 """
+import math
 import random
 
 from ratings import (POSITIONS, ROSTER_TEMPLATE, ROSTER_MINIMUM, POSITION_VALUE,
@@ -14,6 +15,7 @@ from packages import PACKAGE_SLOTS
 # Auto sort's preference for a player's own position (CA points): someone out of
 # position only goes ahead of a natural player when he is clearly better there
 NATURAL_BONUS = 8.0
+PASS_LEAN_SPREAD = 0.15   # pass-rate points per unit of the coach's pass lean (-1 run heavy .. +1 pass heavy)
 
 # When a position runs dry (injuries), who can fill in
 FALLBACK = {
@@ -461,10 +463,12 @@ class Team:
         # genuine strengths (a great QB, a weak backfield), not position scale.
         pass_score = (u["QB"] - 146) * 0.6 + ((u["WR"] - 131) * 0.7 + (u["TE"] - 128) * 0.3) * 0.4
         run_score = (u["RB"] - 128) * 0.55 + (u["OL"] - 131) * 0.45
-        roster_lean = max(-0.07, min(0.07, (pass_score - run_score) / 150.0)) * adapt
+        roster_lean = 0.07 * math.tanh((pass_score - run_score) / 150.0 / 0.07) * adapt
 
         plan = {
-            "pass_rate": 0.52 + 0.21 * t["pass_lean"] + roster_lean,
+            # Coach philosophy moves the pass rate about 15 points either way: the run-heaviest
+            # and pass-happiest NFL offences sit roughly 0.40 and 0.68 in dropbacks
+            "pass_rate": 0.54 + PASS_LEAN_SPREAD * t["pass_lean"] + roster_lean,
             "deep": t["deep"],
             "outside": t["outside"],
             "qb_run": t["qb_run"],
@@ -506,7 +510,9 @@ class Team:
             plan["trick"] += (tac.get("trickery", 50) - 50) / 50.0 * 0.6
             plan["motion"] += (tac.get("motion", 50) - 50) / 50.0 * 0.5
 
-        plan["pass_rate"] = max(0.28, min(0.74, plan["pass_rate"]))
+        # smooth limits: a plan can lean hard either way, but never to all-run or all-pass
+        x = plan["pass_rate"]
+        plan["pass_rate"] = 0.51 + 0.27 * math.tanh((x - 0.51) / 0.27)
         plan["deep"] = max(-1.0, min(1.0, plan["deep"]))
         for k in ("outside", "qb_run", "heavy", "tempo", "screen", "aggression",
                   "blitz", "zone", "two_high", "committee", "play_action", "rpo", "trick", "motion"):
