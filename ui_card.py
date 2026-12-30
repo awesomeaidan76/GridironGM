@@ -14,7 +14,7 @@ from settings import settings
 from stats import summary_line
 from ui_art import Face
 from ui_menu import ShortLabel, label
-from ui_theme import GAP, T, ovr_color
+from ui_theme import GAP, T, badge_css, overall_color
 from ui_widgets import (AttrBar, cell, clear_layout, fit_cell, money, personality, pot_cell, speed_cell, trend_cell)
 
 WIDTH = 292
@@ -151,7 +151,7 @@ class PlayerCard(QFrame):
             col.addWidget(label(name, "muted"))
             v = label(text, "h2", color)
             if chip:
-                v.setStyleSheet(f"background: {chip}; color: {T('ink')}; border-radius: 3px; padding: 0 6px;")
+                v.setStyleSheet(badge_css(chip))
             line = QHBoxLayout()
             line.addWidget(v)
             line.addStretch(1)
@@ -172,7 +172,7 @@ class PlayerCard(QFrame):
         """Rating, fit and potential, side by side."""
         user, show = self.main.lg.user_team, settings["show_ca_number"]
         fit = fit_cell(p, user, ovr, show)
-        self._ratings([("Overall", str(ovr) if show else "—", ovr_color(ovr) if show else None, None),
+        self._ratings([("Overall", str(ovr) if show else "—", overall_color(ovr) if show else None, None),
                        ("Your scheme", fit["text"], None, fit["color"]), ("Potential", pot["text"], None, pot["color"])])
 
     def _pro(self, p, team):
@@ -246,5 +246,5 @@ def prospect_view(lg, team, p):
     est_ca, est_pa, _, err = staff_mod.estimate(lg, team, p)
     known = staff_mod.knowledge(lg, team.abbr, p.id)
     top = ovr_from_ca(max(est_ca, est_pa + err / 2), p.position)          # the highest he could reach
-    return (ovr_from_ca(est_ca, p.position), cell(top, top, color=ovr_color(top)),
+    return (ovr_from_ca(est_ca, p.position), cell(top, top, color=overall_color(top)),
             cell(f"{known:.0f}%", known, color=T("good") if known >= 70 else T("warn") if known < 30 else None))

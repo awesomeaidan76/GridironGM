@@ -17,7 +17,7 @@ import shortcut
 import ui_art
 from league import TEAM_DATA
 from settings import settings
-from ui_theme import GAP, ICON_DIR, PAGE, ROW, T, accent, club_tint, display_name, team_color
+from ui_theme import GAP, ICON_DIR, PAGE, RAINBOW, ROW, T, accent, badge_css, club_tint, display_name, team_color
 from ui_widgets import (ALIGN_CENTER, Card, DataTable, StatTile, TeamBadge, cell, clear_layout, confirm,
                         divider, h_label, info, money, ovr_cell, team_cell)
 
@@ -61,7 +61,7 @@ def label(text, name="", color=None, align=None):
     if name:
         lab.setObjectName(name)
     if color:
-        lab.setStyleSheet(f"color: {color};")
+        lab.setStyleSheet(badge_css(color) if color == RAINBOW else f"color: {color};")
     if align is not None:
         lab.setAlignment(align)
     return lab
