@@ -48,11 +48,46 @@ def test_lines_match_the_box_score(lg):
             continue                             # last-second laterals and fake-kick passes are not logged
         for pid, line in res.player_stats.items():
             c = got.get((pid, "pass"), Counter())
-            assert (c["n"], c["cmp"], c["yds"], c["int"]) == \
-                (line["dropbacks"], line["pass_cmp"], line["pass_yds"], line["pass_int"])
+            assert (c["n"], c["cmp"], c["yds"], c["int"], c["td"]) == \
+                (line["dropbacks"], line["pass_cmp"], line["pass_yds"], line["pass_int"], line["pass_td"])
             c = got.get((pid, "recv"), Counter())
-            assert (c["cmp"], c["yds"]) == (line["rec"], line["rec_yds"])
+            assert (c["n"], c["cmp"], c["yds"], c["td"]) == \
+                (line["targets"], line["rec"], line["rec_yds"], line["rec_td"])
+            assert got.get((pid, "rush"), Counter())["td"] == line["rush_td"]
+            assert got.get((pid, "prush"), Counter())["sk"] == line["sacks"]
             assert got.get((pid, "cover"), Counter())["n"] == line["tgt_allowed"]
+
+
+def test_a_cancelled_play_leaves_no_stats(lg, monkeypatch):
+    """Undo gives back exactly the sheet before the snap, apart from snaps played and the penalty itself."""
+    real, seen = engine.GameSim._undo_play_stats, []
+    keep = engine.GameSim.KEPT_ON_NO_PLAY
+    before = {}
+
+    def sheet(sim):
+        lines = {**sim.res.player_stats, **sim.res.team_stats}
+        return {k: {a: v for a, v in c.items() if v and a not in keep and not a.startswith("pers|")
+                    and a != "gun_snaps"} for k, c in lines.items()}
+
+    snap = engine.GameSim.snap
+
+    def spy_snap(sim):
+        before["sheet"] = sheet(sim)
+        snap(sim)
+
+    def spy_undo(sim, out):
+        real(sim, out)
+        now = sheet(sim)
+        assert {k: v for k, v in now.items() if v} == {k: v for k, v in before["sheet"].items() if v}
+        seen.append(out["kind"])
+
+    monkeypatch.setattr(engine.GameSim, "snap", spy_snap)
+    monkeypatch.setattr(engine.GameSim, "_undo_play_stats", spy_undo)
+    clubs = list(lg.teams.values())
+    random.seed(9)
+    for i in range(6):
+        engine.simulate_game(*copy.deepcopy(clubs[2 * i:2 * i + 2]))
+    assert {"run", "pass"} <= set(seen)
 
 
 def test_every_line_points_at_its_play(lg):
