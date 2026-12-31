@@ -58,6 +58,17 @@ Tables go through `ui_widgets.DataTable`: name columns are never narrower than t
 scrolls sideways instead), headers line up with the values under them, and overall ratings are drawn as colored
 chips. `settings.LOOK_VERSION` moves people who never changed the old look to the new one and leaves their own
 choices alone. `tools/ui_shots.py` draws every screen to pictures.
+
+**The player's own look (Look Editor).** `look_editor.py` is a separate program ("Look Editor.exe" beside the
+game in the Windows app, `Look Editor.bat` from source); the game never opens it and has no editor inside. It
+writes `look.json` in HOME, which `look.py` reads (no Qt): text styles by name (`look.ROLES`: selector, plain
+name, where it is used, and the game's own size over the Font size setting, weight, font and color), colors a
+theme over the palette keys in `look.COLORS`, the two fonts, spacing (`look.SPACING`, read at start into `PAGE`,
+`ROW`, `GAP`, `PAD`) and extra stylesheet rules. `ui_theme.stylesheet()` writes every style's font rule from
+`look.ROLES`, so without the file the game looks exactly as designed; `look.clean` drops anything unknown or
+unsafe. A running game checks the file every second (`ui_main.check_look`) and restyles when it is saved. The
+editor's "Show me in the game" writes `look_find.json` every 5 seconds; while it is fresh the game paints that
+style pink, and it stops on its own when the editor stops asking. Tests: `tests/test_look.py`.
 Ratings from 1 to 99 take their color from `rating_color` (floors 90/84/76/65, the lines of the tier names in `ratings.OVR_TIERS`; a 99 overall or
 potential is a rainbow badge, `overall_color`); levels that are not ratings
 (coaches, facilities, the owner) from `scale_color`.

@@ -177,7 +177,7 @@ def older_game(home=None):
 
 
 def bring_over(folder, home=None):
-    """Copy saves, pictures and playbooks from another game folder. The other folder is only read, and nothing
+    """Copy saves, pictures, playbooks and the Look Editor's look from another game folder. The other folder is only read, and nothing
     already here is replaced. `folder` may also be its saves folder. Returns the number of saves copied, or
     None if there are none in it."""
     folder, home = os.path.normpath(folder), home or HOME
@@ -197,6 +197,9 @@ def bring_over(folder, home=None):
                 shutil.copy2(os.path.join(where, fn), to + ".tmp")
                 os.replace(to + ".tmp", to)
                 copied += fn.endswith(".gsav")
+    mine, theirs = os.path.join(home, "look.json"), os.path.join(folder, "look.json")
+    if os.path.exists(theirs) and not os.path.exists(mine):        # the Look Editor's look
+        shutil.copy2(theirs, mine)
     return copied
 
 

@@ -6,6 +6,7 @@ Text colors must stay at 4.5:1 or better against the panels (tests/test_theme.py
 """
 import os
 
+import look
 from settings import settings
 
 # Accents: (text and lines on dark, text and lines on light, button fill under white text)
@@ -39,11 +40,12 @@ LIGHT = {
     "turf": "#2f6b4c", "turf_alt": "#2b6346", "turf_dark": "#214d38",
 }
 
-# Spacing, in pixels: around a page, between rows of controls, between panels, inside a panel
-PAGE = (8, 6, 8, 6)
-ROW = 6
-GAP = 3
-PAD = 9
+# Spacing, in pixels: around a page, between rows of controls, between panels, inside a panel. The Look Editor can
+# change them (look.json); screens read them when the game starts.
+PAGE = (look.spacing("page_x"), look.spacing("page_y"), look.spacing("page_x"), look.spacing("page_y"))
+ROW = look.spacing("row")
+GAP = look.spacing("gap")
+PAD = look.spacing("pad")
 
 # Ratings from 1 to 99, by the owner's choice, on the tiers' lines: 90 blue (Elite), 84 aqua (Pro Bowl), 76 green
 # (Starter), 65 lime (Rotation and Backup), below that red (Fringe)
@@ -77,10 +79,19 @@ def color_safe():
     return settings["color_vision"] == "color blind"
 
 
+_mixed = {}
+
+
 def palette():
-    if color_safe():
-        return SAFE_PALETTES["light" if settings["theme"] == "light" else "dark"]
-    return LIGHT if settings["theme"] == "light" else DARK
+    """The theme's colors, with the player's own from the Look Editor over them."""
+    theme = "light" if settings["theme"] == "light" else "dark"
+    base = SAFE_PALETTES[theme] if color_safe() else (LIGHT if theme == "light" else DARK)
+    key = (theme, color_safe(), look.version)
+    if key not in _mixed:
+        _mixed.clear()
+        own = look.colors(theme)
+        _mixed[key] = {**base, **own} if own else base
+    return _mixed[key]
 
 
 def T(key):
@@ -178,16 +189,38 @@ FONT_FILES = ("GridironText-Regular.ttf", "GridironText-Bold.ttf",
 
 
 def font_family():
-    return "'Gridiron Text', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+    own = look.font("text")
+    return (f"'{own}', " if own else "") + "'Gridiron Text', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
 
 
 def display_name():
     """The title font's own name, for text the game paints itself."""
-    return "Gridiron Display"
+    return look.font("display") or "Gridiron Display"
 
 
 def display_family():
-    return "'Gridiron Display', 'Gridiron Text', 'Segoe UI', Arial, sans-serif"
+    own = look.font("display")
+    return (f"'{own}', " if own else "") + "'Gridiron Display', 'Gridiron Text', 'Segoe UI', Arial, sans-serif"
+
+
+def _style_rules(f):
+    """Size, weight, font and color of every text style, from look.ROLES and the player's changes."""
+    p = palette()
+    out = []
+    for key, (selector, *_rest) in look.ROLES.items():
+        st = look.style(key)
+        parts = [f"font-family: {display_family() if st['font'] == 'display' else font_family()};",
+                 f"font-size: {max(6, f + st['size'])}px;", f"font-weight: {st['weight']};"]
+        if st["italic"]:
+            parts.append("font-style: italic;")
+        color = p.get(st["color"], st["color"])
+        if color:
+            parts.append(f"color: {color};")
+        out.append(f"    {selector} {{ {' '.join(parts)} }}")
+    target = look.find_target()
+    if target:
+        out.append(f"    {look.ROLES[target][0]} {{ background: #ff2bd6; color: #ffffff; border: 2px solid #ffe600; }}")
+    return "\n".join(out)
 
 
 def _rgba(hex_color, alpha):
@@ -236,17 +269,7 @@ def stylesheet():
     QWidget {{ color: {p['text']}; }}
     QWidget#screen {{ background: {p['bg0']}; }}
     QLabel {{ background: transparent; }}
-    QLabel#h1 {{ font-family: {disp}; font-size: {f + 7}px; font-weight: 700; }}
-    QLabel#h2 {{ font-family: {disp}; font-size: {f + 4}px; font-weight: 700; }}
-    QLabel#h3 {{ font-family: {disp}; font-size: {f + 1}px; font-weight: 700; }}
-    QLabel#sub {{ color: {p['text2']}; }}
-    QLabel#muted {{ color: {p['muted']}; font-size: {f - 1}px; }}
-    QLabel#caps {{ color: {p['muted']}; font-size: {f - 2}px; font-weight: 700;
-                   }}
-    QLabel#bigvalue {{ font-family: {disp}; font-size: {f + 8}px; font-weight: 800; }}
-    QLabel#chip {{ background: {p['chip']}; border: 1px solid {p['border']};
-                   border-radius: 4px; padding: 1px 7px; color: {p['text2']};
-                   font-size: {f - 2}px; font-weight: 600; }}
+    QLabel#chip {{ background: {p['chip']}; border: 1px solid {p['border']}; border-radius: 4px; padding: 1px 7px; }}
 
     QFrame#topbar {{ background: {p['bg1']}; border-bottom: 1px solid {p['border']}; }}
     QFrame#sidebar {{ background: {p['bg1']}; border-right: 1px solid {p['border']}; }}
@@ -257,9 +280,6 @@ def stylesheet():
     QFrame#hovercard {{ background: {p['card']}; border: 1px solid {p['border']}; }}
     QFrame#fact {{ background: {p['bg2']}; border: none; border-radius: 3px; }}
     QDialog#menu, QWidget#lines {{ background: {p['border_soft']}; }}
-    QLabel#strong {{ font-weight: 700; }}
-    QLabel#matchscore {{ font-family: {disp}; font-size: {f + 22}px; font-weight: 800; }}
-    QLabel#matchresult {{ font-family: {disp}; font-size: {f + 10}px; font-weight: 800; }}
     QWidget#feed {{ background: {p['card']}; }}
     QFrame#feedrow {{ background: {p['card']}; border: none; border-bottom: 1px solid {p['border_soft']}; }}
     QWidget#fieldbar {{ background: {p['bg1']}; }}
@@ -269,19 +289,15 @@ def stylesheet():
     QPushButton#spoton {{ border: 2px solid {a}; }}
     QPushButton#spot:hover, QPushButton#spoton:hover, QPushButton#spothurt:hover {{ background: {p['hover']}; }}
     QPushButton#spot:focus {{ border-color: {p['text2']}; }}
-    QLabel#spotname {{ font-weight: 700; font-size: {f}px; }}
-    QLabel#spotpos {{ color: {p['muted']}; font-size: {f - 3}px; font-weight: 700; }}
     QLabel#spotovr {{ color: {p['ink']}; border-radius: 3px; padding: 0; font-weight: 700; }}
     QLabel#spottag {{ color: {p['bad']}; font-size: {f - 3}px; font-weight: 700; }}
     QWidget#spotbk {{ background: transparent; border-top: 1px solid {p['border_soft']}; }}
-    QLabel#spotbkname {{ color: {p['text2']}; font-size: {f - 2}px; background: transparent; }}
+    QLabel#spotbkname {{ background: transparent; }}
     QLabel#spotbkovr {{ font-size: {f - 2}px; font-weight: 700; background: transparent; }}
     QPushButton#unitbtn {{ background: transparent; border: none; border-bottom: 2px solid transparent;
                            border-radius: 0; padding: 3px 10px; color: {p['text2']}; font-weight: 600; }}
     QPushButton#unitbtn:hover {{ color: {p['text']}; }}
     QPushButton#unitbtn:checked {{ color: {p['text']}; font-weight: 700; border-bottom-color: {a}; }}
-    QLabel#story {{ font-size: {f + 1}px; font-weight: 700; }}
-    QLabel#kind {{ font-size: {f - 1}px; font-weight: 700; }}
     QLabel#menunote {{ color: #ffffff; font-size: {f - 1}px; }}
     QPushButton#menurow, QPushButton#menugo, QPushButton#clubpick {{ border: none; border-radius: 0; padding: 0; }}
     QPushButton#menurow {{ background: {p['card']}; border-bottom: 1px solid {p['border_soft']}; }}
@@ -294,17 +310,14 @@ def stylesheet():
     QPushButton#link:hover {{ color: {p['text']}; }}
     QFrame#divider {{ background: {p['border']}; border: none; max-height: 1px; min-height: 1px; }}
 
-    QPushButton {{ background: {p['bg2']}; border: 1px solid {p['border']};
-                   border-radius: 4px; padding: 5px 12px; color: {p['text']}; }}
+    QPushButton {{ background: {p['bg2']}; border: 1px solid {p['border']}; border-radius: 4px; padding: 5px 12px; }}
     QPushButton:hover {{ background: {p['hover']}; }}
     QPushButton:pressed {{ background: {p['border']}; }}
     QPushButton:disabled {{ color: {p['muted']}; background: {p['bg1']};
                             border-color: {p['border_soft']}; }}
-    QPushButton#primary {{ background: {fill}; border: 1px solid {fill}; color: white;
-                           font-weight: 700; padding: 5px 15px; }}
+    QPushButton#primary {{ background: {fill}; border: 1px solid {fill}; padding: 5px 15px; }}
     QPushButton#primary:hover {{ background: {_rgba(fill, 0.85)}; }}
-    QPushButton#go {{ background: {p['go']}; border: 1px solid {p['go']}; color: white;
-                      font-family: {disp}; font-size: {f + 1}px; font-weight: 700; padding: 5px 16px; }}
+    QPushButton#go {{ background: {p['go']}; border: 1px solid {p['go']}; padding: 5px 16px; }}
     QPushButton#go:hover {{ background: {p['go_hover']}; }}
     QPushButton#go:disabled {{ background: {p['bg2']}; border-color: transparent; color: {p['muted']}; }}
     QPushButton#primary:disabled {{ background: {_rgba(fill, 0.35)}; border-color: transparent;
@@ -314,12 +327,11 @@ def stylesheet():
                          padding: 4px 8px; }}
     QPushButton#ghost:hover {{ color: {p['text']}; background: {p['hover']}; }}
     QPushButton#nav {{ background: transparent; border: none; border-radius: 0;
-                       text-align: left; padding: 4px 8px 4px 37px; color: {p['text2']}; }}
+                       text-align: left; padding: 4px 8px 4px 37px; }}
     QPushButton#nav:hover {{ background: {p['hover']}; color: {p['text']}; }}
     QPushButton#nav:checked {{ background: {_rgba(a, 0.2)}; color: {p['text']};
                                font-weight: 700; border-left: 3px solid {a}; padding-left: 34px; }}
-    QPushButton#navhead {{ background: transparent; border: none; border-radius: 0; text-align: left;
-                           padding: 6px 10px 3px 10px; font-family: {disp}; font-weight: 700; }}
+    QPushButton#navhead {{ background: transparent; border: none; border-radius: 0; text-align: left; padding: 6px 10px 3px 10px; }}
     QPushButton#navhead:hover {{ color: {a}; }}
     QPushButton#navfoot {{ background: transparent; border: none; border-radius: 0; text-align: right;
                            padding: 6px 12px; color: {p['text2']}; }}
@@ -334,10 +346,6 @@ def stylesheet():
                            padding: 5px 12px; font-weight: 600; }}
     QPushButton#bandtab:hover {{ background: {_rgba(p['text'], 0.07)}; color: {p['text']}; }}
     QPushButton#bandtab:checked {{ background: {_rgba(p['text'], 0.14)}; color: {p['text']}; }}
-    QLabel#bandname {{ font-family: {disp}; font-size: {f + 9}px; font-weight: 800; }}
-    QLabel#bandvalue {{ font-family: {disp}; font-size: {f + 7}px; font-weight: 800; }}
-    QLabel#bandcap, QLabel#bandnote {{ color: {p['text2']}; font-size: {f - 1}px; }}
-    QLabel#bandcap, QLabel#bandrole {{ font-weight: 700; }}
     QPushButton#crumb {{ background: transparent; border: none; color: {p['text2']}; padding: 2px 0; }}
     QPushButton#crumb:hover {{ color: {a}; }}
     QFrame#results {{ background: {p['bg2']}; border: 1px solid {p['border']}; border-radius: 4px; }}
@@ -374,9 +382,7 @@ def stylesheet():
         border: none; border-radius: 3px; gridline-color: transparent;
         selection-background-color: {_rgba(a, 0.28)}; selection-color: {p['text']}; }}
     QTableWidget::item {{ padding: {pad}; border-bottom: 1px solid {p['border_soft']}; }}
-    QHeaderView::section {{ background: {p['header']}; color: {p['muted']}; border: none;
-        border-bottom: 1px solid {p['border']}; padding: 4px 6px; font-weight: 700;
-        font-size: {f - 2}px; }}
+    QHeaderView::section {{ background: {p['header']}; border: none; border-bottom: 1px solid {p['border']}; padding: 4px 6px; }}
     QHeaderView::down-arrow {{ image: url("{ICON_DIR}/chevron-down.png"); width: 10px; height: 10px;
         subcontrol-origin: padding; subcontrol-position: center right; right: 3px; }}
     QHeaderView::up-arrow {{ image: url("{ICON_DIR}/sort-up.png"); width: 10px; height: 10px;
@@ -392,8 +398,8 @@ def stylesheet():
     QTextBrowser {{ background: {p['card']}; border: none; border-radius: 3px; padding: 6px; }}
 
     QTabWidget::pane {{ border: none; }}
-    QTabBar::tab {{ background: transparent; color: {p['muted']}; padding: 5px 12px;
-                    border: none; border-bottom: 2px solid transparent; font-weight: 600; }}
+    QTabBar::tab {{ background: transparent; padding: 5px 12px;
+                    border: none; border-bottom: 2px solid transparent; }}
     QTabBar::tab:selected {{ color: {p['text']}; border-bottom: 2px solid {a}; }}
     QTabBar::tab:hover {{ color: {p['text']}; }}
 
@@ -429,4 +435,6 @@ def stylesheet():
                  padding: 8px; font-weight: 700; }}
     QGroupBox::title {{ subcontrol-origin: margin; left: 10px; padding: 0 4px; color: {p['muted']}; }}
     QSplitter::handle {{ background: {p['border_soft']}; }}
+{_style_rules(f)}
+    {look.extra()}
     """
