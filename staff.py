@@ -17,6 +17,7 @@ scouts and the owner.
 import random
 import zlib
 
+import coordinators
 import names
 
 # role: (title, positions taught, coordinator side)
@@ -68,6 +69,9 @@ def _clamp(v, lo=1, hi=20):
 
 
 class StaffMember:
+    scheme = None            # a coordinator's own system and habits in it (coordinators.py)
+    habits = None
+
     def __init__(self, role, quality=None):
         self.name = names.random_name()
         self.role = role
@@ -144,6 +148,7 @@ def ensure_league(lg):
         lg.staff_pool = [StaffMember(random.choice(list(STAFF_ROLES))) for _ in range(30)]
     if not getattr(lg, "scout_pool", None):
         lg.scout_pool = [Scout() for _ in range(12)]
+    coordinators.ensure(lg)
     if not hasattr(lg, "scout_knowledge"):
         lg.scout_knowledge = {}
     if not hasattr(lg, "gm"):
@@ -309,6 +314,7 @@ def hire_staff(lg, team, member):
     member.seasons = 0
     lg.add_news("Coaching", f"{team.full_name} hire {member.name} as {member.title.lower()}.",
                 team.abbr)
+    coordinators.hired(lg, team, member)
 
 
 def hire_scout(lg, team, scout, replace=None):
@@ -340,7 +346,7 @@ def staff_offseason(lg):
             if team.abbr != lg.user_abbr and not leave and random.random() < 0.10:
                 leave = True                                   # moves on
             if leave:
-                team.staff[role] = _best_from_pool(lg, role) or StaffMember(role)
+                team.staff[role] = _best_from_pool(lg, role, team) or StaffMember(role)
                 if team.abbr == lg.user_abbr:
                     lg.add_news("Coaching", f"Your {m.title.lower()} {m.name} has left the club. "
                                             f"{team.staff[role].name} takes over.", team.abbr)
@@ -349,12 +355,16 @@ def staff_offseason(lg):
     lg.staff_pool = [m for m in lg.staff_pool if m.age < 70]
     while len(lg.staff_pool) < 30:
         lg.staff_pool.append(StaffMember(random.choice(list(STAFF_ROLES))))
+    coordinators.sync(lg)               # new coordinators who run their side put their systems in
+    coordinators.fill_pool(lg)
     lg.scout_pool = [s for s in lg.scout_pool if s.age < 72]
     while len(lg.scout_pool) < 12:
         lg.scout_pool.append(Scout())
 
 
-def _best_from_pool(lg, role):
+def _best_from_pool(lg, role, team):
+    if role in coordinators.SIDE:
+        return coordinators.pick(lg, team, role)
     cands = [m for m in lg.staff_pool if m.role == role]
     if not cands:
         return None
@@ -383,25 +393,7 @@ def peek_coordinator(lg, exclude_team):
 def take_coordinator(lg, t, m):
     """Hire coordinator m away from team t (t refills the job from the pool)."""
     if t.staff.get(m.role) is m:
-        t.staff[m.role] = _best_from_pool(lg, m.role) or StaffMember(m.role)
-
-
-def promote_coordinator(lg, exclude_team):
-    """A hot coordinator elsewhere gets a head-coaching job. Returns (team, member) or None."""
-    best = []
-    for t in lg.teams.values():
-        if t is exclude_team:
-            continue
-        for role in ("OC", "DC"):
-            m = t.staff.get(role)
-            if m and m.overall >= 13:
-                best.append((m.overall + t.overall / 40.0, t, m))
-    if not best:
-        return None
-    best.sort(key=lambda x: -x[0])
-    _, t, m = random.choice(best[:5])
-    t.staff[m.role] = _best_from_pool(lg, m.role) or StaffMember(m.role)
-    return t, m
+        t.staff[m.role] = _best_from_pool(lg, m.role, t) or StaffMember(m.role)
 
 
 # ── The owner and job security ────────────────────────────────────────────────

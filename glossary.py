@@ -683,10 +683,16 @@ PLAYBOOK_DESC = [
      "four from unexpected places (Creeper, Amoeba, Double Mug) and rotates its coverage after the snap. A Three-High defense keeps a third safety on the field against most "
      "personnel: three deep shells and Cover 9 rotations to take away play-action and shots, a five-man "
      "Penny front to hold up against the run, and simulated pressures (Creeper, Amoeba) on third down."),
+    ("Coordinators and their systems", "Every offensive and defensive coordinator teaches a system of his own, and it "
+     "can differ from what the head coach would run. A head coach runs the side he knows best himself and usually "
+     "leaves the other to his coordinator; a few leave both, or neither. When a new coordinator takes over a side he "
+     "runs, the club changes to his system: right away in the offseason, or from the next season if you hire him during "
+     "one. A coordinator who becomes a head coach somewhere takes his system along. The Staff screen shows who runs "
+     "each side, and tells you what a new coordinator would change before you hire him."),
     ("Coaches changing systems", "Before a season a head coach may move his offense or defense to a new system, "
      "because it suits his players better, because he has been losing, or because his system is losing all over the "
      "league. Adaptable coaches do it more; most stay with what they know, and a change usually goes to a related "
-     "system. At your club he asks you first, in the inbox."),
+     "system. On a side a coordinator runs, he does it by replacing the coordinator. At your club he asks you first, in the inbox."),
     ("Team identity", "What a club is on the field, named every season from how it really played against the rest of "
      "the league (Teams → a club → Identity). A club that keeps an identity for about three seasons becomes known "
      "for it, sooner if it wins. The name fades when the club stops playing that way, so it can move from club to "
@@ -916,7 +922,9 @@ COLUMN_DESC = {
                         "Balanced means nothing stood out.",
     "Defense Identity": "What the defense was that season, judged by how it played against the rest of the league. "
                         "Balanced means nothing stood out.",
-    "Systems": "The head coach's offensive and defensive systems that season.",
+    "System": "The offense or defense a coordinator teaches. Your team plays it when your head coach leaves that side "
+              "to him.",
+    "Systems": "The offensive and defensive systems the club played that season.",
     # Players and contracts
     "OVR": "Overall: how good he is right now at his position, 1-99. 77 is an average starter, 84+ Pro Bowl, "
            "90+ elite. For a club, its rating from its starters this season (74 = the league's average club).",

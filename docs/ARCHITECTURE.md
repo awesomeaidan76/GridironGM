@@ -718,6 +718,18 @@ league's starters are centred on zero, so league averages stay where they were (
 main: completion and interceptions unchanged, sacks about 2% higher, yards a carry about 1% higher).
 Tests: `tests/test_proficiency.py`.
 
+### Coordinators with their own systems: `coordinators.py`
+
+- `StaffMember.scheme` / `habits`: the system a coordinator teaches and his habits in it.
+- `Coach.hands` {side: True when his coordinator runs it}: set once per coach from his offense and defense ratings.
+- **What a club plays is still read from `Coach.off_scheme`, `def_scheme` and `tendencies`.** On a side he hands over, those
+  hold the coordinator's system; what the head coach would run waits in `Coach.own` and is put back by `release` when he leaves
+  (`coaching.note_departure`). Code that wants "the system being played" needs no change; code that wants the head coach's own
+  taste uses `coordinators.own_system`.
+- `sync` installs new coordinators' systems in the offseason (`staff.staff_offseason`, `season.start_new_season`);
+  `Team.installed` remembers whose is in place. `new_head_coach` settles both sides after a hire. Interim coaches change nothing.
+- `ensure` fills in old saves and new leagues with its own dice and never changes what a club plays.
+
 ## 3. A game: `engine.GameSim`
 
 1. **Setup.**

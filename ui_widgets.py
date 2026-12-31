@@ -897,6 +897,13 @@ class DataTable(QTableWidget):
                         self._laying_out -= 1
                 if hide:
                     spare += width[i]
+        shown = sum(self.columnWidth(i) for i in range(self.columnCount()) if not self.isColumnHidden(i))
+        if hh.length() != shown:
+            # Qt keeps the space of a column hidden while its table was out of sight: hide it again to close the gap
+            for i in range(self.columnCount()):
+                if self.isColumnHidden(i):
+                    self.setColumnHidden(i, False)
+                    self.setColumnHidden(i, True)
 
     def resizeEvent(self, event):
         super().resizeEvent(event)

@@ -16,7 +16,7 @@ change. This module adds three things on top:
    lean away from his system.
 3. Coaches change their own systems. Every offseason an adaptable coach whose roster no
    longer suits his system, or whose system keeps losing, may move to another one
-   (offense or defense, usually to a related system, more readily on his weaker side, which
+   (offense or defense, usually to a related system, more readily on a side a coordinator runs, which
    in real football means a new coordinator who brings his own scheme). Stubborn and old
    coaches rarely do.
 
@@ -26,6 +26,7 @@ import math
 import random
 
 import coach as coach_mod
+import coordinators
 from coach import OFFENSIVE_SCHEMES, DEFENSIVE_SCHEMES
 
 # ── Identity tables ───────────────────────────────────────────────────────────
@@ -113,7 +114,7 @@ MISFIT_FREE = 1.0
 SWITCH_LOSING = 0.10     # after a losing season (twice that after two)
 SWITCH_STALE = 0.05      # his system has been losing around the league
 SWITCH_MAX = 0.40
-WEAK_SIDE = 1.6          # his weaker side changes more easily (a new coordinator with his own scheme)
+WEAK_SIDE = 1.6          # a side his coordinator runs changes more easily: he replaces the man (coordinators.py)
 SETTLE = 3               # seasons a coach stays with a new system before he would change again
 ASK_YES, ASK_NO = 1.5, -3.0     # what your answer does to your coach's trust in you (coaching.working)
 KEEP_HABITS = 0.5        # share of his personal habits (away from the old system) he keeps in the new one
@@ -376,8 +377,8 @@ def switch_chance(team, side, fit_gap, success):
         p *= 0.6
     mine = c.r("offense") if side == "off" else c.r("defense")
     other = c.r("defense") if side == "off" else c.r("offense")
-    if mine < other:
-        p *= WEAK_SIDE                                       # his weaker side: a coordinator's call
+    if coordinators.hands(c)[side]:
+        p *= WEAK_SIDE                                       # his coordinator's side: easier to change the man
     elif mine > other + 2:
         p *= 0.6                                             # his own speciality: he believes in it
     return min(SWITCH_MAX, p)
@@ -472,15 +473,16 @@ def offseason(lg, rng=random):
 def make_change(lg, team, side, new, why):
     """Put a club's new system in place, with its news."""
     c = team.coach
-    old = apply_switch(c, side, new)
-    c.system_log = (c.system_log or []) + [(lg.year, team.abbr, side, old, new, why)]
+    old = c.off_scheme if side == "off" else c.def_scheme
     unit = "offense" if side == "off" else "defense"
-    mine, other = c.r("offense"), c.r("defense")
-    if (mine < other) if side == "off" else (other < mine):
-        text = (f"The {team.full_name} bring in a new {'offensive' if side == 'off' else 'defensive'} play caller and "
-                f"switch from {old} to {new} on {unit} {why}.")
+    if coordinators.runner(team, side) is not None:              # his coordinator's side: a new man for the job
+        out, man = coordinators.change_for(lg, team, side, new)
+        text = (f"The {team.full_name} replace {out.title.lower()} {out.name} with {man.name}, who moves the {unit} "
+                f"from {old} to {new} {why}.")
     else:
+        apply_switch(c, side, new)
         text = f"{c.name} moves the {team.full_name} from {old} to {new} on {unit} {why}."
+    c.system_log = (c.system_log or []) + [(lg.year, team.abbr, side, old, new, why)]
     lg.add_news("Coaching", text, team.abbr)
 
 

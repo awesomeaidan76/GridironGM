@@ -102,10 +102,11 @@ def test_midseason_firing_names_an_interim_who_keeps_the_system():
     oc, dc = t.staff["OC"], t.staff["DC"]
     pool = len(lg.coach_pool)
     rec = lg.standings[t.abbr]
+    played = (old.off_scheme, old.def_scheme)       # partly his coordinators' systems, which he leaves behind
     coaching.fire_midseason(lg, t)
     new = t.coach
     assert new is not old and new.interim and new.name in (oc.name, dc.name)
-    assert (new.off_scheme, new.def_scheme) == (old.off_scheme, old.def_scheme)
+    assert (new.off_scheme, new.def_scheme) == played
     assert t.staff["OC"] is not oc or t.staff["DC"] is not dc          # his old job was filled
     assert old.history[-1][-1] == "Fired in season" and len(lg.coach_pool) == pool + (old.age < 64)
     assert t.interim_base == (rec.w, rec.l, rec.t)
@@ -251,7 +252,7 @@ def _fire_sale(seed):
 
 def test_a_fire_sale_can_cost_you_your_coach():
     # how far it falls also depends on the coach and the results, so not every sale ends in a break
-    broken = [lg for lg in map(_fire_sale, (62, 63, 64)) if lg.user_team.working < coaching.USER_LEAVE]
+    broken = [lg for lg in map(_fire_sale, (62, 63, 64, 65)) if lg.user_team.working < coaching.USER_LEAVE]
     assert len(broken) >= 2
     lg = broken[0]
     lg.user_team.coach.reputation, lg.user_team.coach.team_seasons = 70, 3

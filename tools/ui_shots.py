@@ -277,6 +277,15 @@ def main():
             app.processEvents()
             print(f"usage {pos:4} {(time.perf_counter() - t0) * 1000:5.0f} ms")
             shoot(win, f"usage_{pos.lower()}")
+    if wanted("staff"):
+        win.goto("staff")
+        page = win.screens["staff"]
+        page.tabs.setCurrentIndex(1)
+        app.processEvents()
+        page.staff_table.selectRow(0)
+        app.processEvents()
+        shoot(win, "staff_coaches")
+        page.tabs.setCurrentIndex(0)
     if wanted("team"):
         win.goto("teams")
         win.open_team(next(a for a in lg.teams if a != lg.user_abbr))

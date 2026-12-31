@@ -12,6 +12,7 @@ Each item is a plain dict:
     offer     the trade offer dict, for 'offer' items
     actions   [(action id, button label)] — inline actions first, then navigation
 """
+import coordinators
 import free_agency as fa
 import identity
 import market
@@ -104,9 +105,11 @@ def action_items(lg):
     ask = identity.pending_ask(lg)
     if ask:
         unit = "offense" if ask["side"] == "off" else "defense"
+        man = coordinators.runner(team, ask["side"])
         out.append(_item(
             "system", 1, f"{team.coach.name} wants to run {ask['new']}",
-            f"A move from {ask['old']} on {unit}, {ask['why']}. Saying no costs some of his trust. Your roster suits "
+            f"A move from {ask['old']} on {unit}, {ask['why']}. "
+            + (f"It means replacing coordinator {man.name}. " if man else "") + f"Saying no costs some of his trust. Your roster suits "
             f"{ask['new']} {'better' if ask['gap'] >= 0.5 else 'about as well' if ask['gap'] > -0.5 else 'less well'}. "
             "With no answer before the first game, nothing changes.",
             [("system_yes", "Approve"), ("system_no", "Keep " + ask["old"])]))
