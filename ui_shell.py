@@ -24,7 +24,7 @@ NAV = [
                                ("staff", "Staff")]),
     ("recruit", "Recruitment", "swap", [("players", "Players"), ("fa", "Free Agency"), ("trades", "Trades"),
                                         ("block", "Trading Block"), ("draft", "Draft")]),
-    ("finance", "Finance", "cash", [("finances", "Finances"), ("capplan", "Cap Planner")]),
+    ("finance", "Finance", "cash", [("finances", "Finances"), ("capplan", "Cap Planner"), ("money", "League Money")]),
     ("league", "League", "trophy", [("standings", "Standings"), ("schedule", "Schedule"), ("game", "Game Center"),
                                     ("stats", "Stats"), ("teams", "Teams"), ("playoffs", "Playoffs"),
                                     ("history", "History")]),
@@ -313,7 +313,7 @@ class ClubBand(Band):
                   tip=f"{_ordinal(rank)} best roster in the league.")
         space = team.cap_space(lg.salary_cap)
         self.fact("Cap space", money(space), T("good") if space > 0 else T("bad"),
-                  tip=f"Payroll {money(team.payroll)} against a cap of {money(lg.salary_cap)}.")
+                  tip=f"Payroll {money(team.payroll)} against a limit of {money(team.cap_limit(lg.salary_cap))}.")
         gm = getattr(lg, "gm", None)
         if gm:
             conf = int(gm["confidence"])

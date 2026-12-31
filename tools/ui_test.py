@@ -103,6 +103,7 @@ NEGOTIATIONS = []
 VACATIONS, SUMMARIES = [], []                          # vacation mode: the start and welcome-back windows
 VAC_CHOICE = {"staff": False, "trades": "stop"}
 KEPT = []                      # players the Tag or Tender window was opened for
+MOVES = []                     # ways to restructure or release offered
 MOVE = {"slot": None}          # the position a PositionChangeDialog should move its player to
 from ui_depth import DEPTH_SLOTS  # noqa: E402
 import position_fit as fit  # noqa: E402
@@ -129,6 +130,9 @@ def on_exec(dlg):
                 b.click()
                 break
         return dlg.result()
+    if name == "CapMoveDialog":
+        MOVES.append(list(dlg.buttons))
+        return dlg.reject() or 0
     if name == "PositionChangeDialog":
         for i in range(dlg.combo.count()):
             dlg.combo.setCurrentIndex(i)           # every position's preview
@@ -660,7 +664,12 @@ def main():
     fin._set_filter("all")
     fin.table.selectRow(0)
     fin._extend()
+    fin._release()
+    assert MOVES and "release:now" in MOVES[-1], MOVES
     step("finances")
+    win.goto("money")
+    assert win.screens["money"].clubs.rowCount() == 32
+    step("league money")
     exercise_cap_planner(win, "preseason")
 
     # Profiles & team dialogs

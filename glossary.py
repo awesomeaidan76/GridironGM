@@ -332,6 +332,27 @@ RATING_DESC = [
 ]
 
 CONTRACT_DESC = [
+    ("How the salary cap is set", "The cap is the players' share of what the league earns: 48.8% of all revenue, less their "
+     "benefits, split evenly between the clubs. When a season ends the league adds up its money and sets the next cap. "
+     "The League Money screen shows every part of it."),
+    ("Shared and local revenue", "About 60% of the league's money is national, mostly television, and every club gets the same. "
+     "Tickets bring about 20%: the home club keeps two thirds and the rest is shared by visiting clubs. Stadium money "
+     "(suites, sponsors, parking, food) is the last 20% and stays at home. Clubs with more fans earn more, and CPU owners "
+     "who earn more spend a little more freely in free agency."),
+    ("Television deal", "National deals run 7 to 10 seasons with small yearly raises. By the end they pay less than the league "
+     "is worth, so the next one usually brings a big jump, and the cap jumps with it. How big depends on the interest in the "
+     "league and the economy when it is signed."),
+    ("Interest in the league", "How many people are watching. It moves slowly with close games, scoring and how famous the "
+     "best players are, and it lifts or lowers ticket money, stadium money and the next television deal."),
+    ("Cap rollover", "Cap room you don't use is added to your limit next season."),
+    ("Spending floor", "Over every four seasons a club must spend at least 89% of the cap on players. Whatever it falls short "
+     "by can't be rolled over."),
+    ("Restructure", "Pays part of a player's salary now as a bonus. The cap charge is spread over the seasons left on his deal, "
+     "so you gain room this season and lose it later. It works once a season on deals with two or more years left. If you "
+     "trade him, the part not yet charged stays with you as dead money."),
+    ("Dead money", "Bonus and guaranteed money that still counts against your cap after a player has gone."),
+    ("Post-June 1 release", "Splits a released player's dead money between this season and the next. Before training camp you "
+     "can do it with two players a year. From camp on, every release works this way."),
     ("Unrestricted free agent", "A player with four or more seasons whose deal has run out. He can sign with anyone."),
     ("Restricted free agent", "A player with exactly three seasons whose deal has run out. His club can tender him for one "
      "year. Other clubs may still sign him to an offer sheet early in free agency, but his club can match it. The higher "
@@ -853,7 +874,7 @@ COLUMN_DESC = {
               "him; if it doesn't, you give up your next draft pick in the round shown.",
     "Interest": "How keen he is on your club (Keen, Open or Reluctant): whether you contend, whether he "
                 "would start, your coach's reputation and your fan support.",
-    "Cap Space": "Salary cap minus payroll (including dead money).",
+    "Cap Space": "The salary cap plus the room rolled over from last season, minus payroll (including dead money).",
     "Payroll": "Total cap hits this season, including dead money from released players.",
     "Age": "Age in years.",
     "40yd": "40-yard dash time at the combine (seconds; lower is faster).",
@@ -1179,7 +1200,8 @@ SETTING_DESC = {
         "season). Sudden death: the first score wins. Full period: the whole overtime period is played.",
     "salary_cap": "What each club may spend on players this season. In a running career this changes the cap at once, "
         "and it grows from there.",
-    "cap_growth": "How much the cap rises each season. What players ask for rises with it.",
+    "cap_growth": "How much the league's revenue, and so the cap, grows in an average season. Single seasons differ: the cap "
+        "jumps when a new television deal starts and can fall after a bad year. What players ask for moves with it.",
     "hard_cap": "On, no club can go over the cap to sign or trade for a player. Off, you can go over it, while CPU "
         "clubs still budget for it in free agency.",
     "roster_size": "The most players a club can have on its active roster in the season (53 in the NFL).",

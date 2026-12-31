@@ -95,8 +95,9 @@ def tick(contract):
         base = contract["salary"] - contract.get("bonus", 0) / max(1, contract["length"])
         contract["guar_left"] = int(max(0, contract.get("guar_left", 0) - base))
     if contract and contract.get("next_salary"):
-        contract["salary"] = contract.pop("next_salary")      # the fifth-year option starts to pay
-        contract["guar_left"] = contract["salary"]
+        contract["salary"] = contract.pop("next_salary")      # the a fifth-year option, or the seasons after a restructure
+        if contract.get("option") == "used":
+            contract["guar_left"] = contract["salary"]
 
 
 def yearly(contract, n):
@@ -104,9 +105,58 @@ def yearly(contract, n):
     if not contract:
         return [0] * n
     out = [contract["salary"] if contract["years"] > k else 0 for k in range(n)]
-    if contract.get("next_salary") and n > 1:
-        out[1] = contract["next_salary"]
+    if contract.get("next_salary"):
+        out = out[:1] + [contract["next_salary"] if h else 0 for h in out[1:]]
     return out
+
+
+# ── Restructures: salary turned into a bonus spread over the rest of the deal ─
+
+RESTRUCTURE_YEARS = 5
+
+
+def convertible(contract, cap, part=1.0):
+    """
+    The most of this season's salary that can become a signing bonus: everything above the league minimum
+    that is still to be paid (part: the share of the season left). Once a season, with two or more years left.
+    """
+    if not contract or contract["years"] < 2 or contract.get("next_salary"):
+        return 0
+    base = contract["salary"] - contract.get("bonus", 0) / max(1, contract.get("length", 1))
+    x = int((base - min_salary(cap)) * part)
+    return x if x >= cap * 0.004 else 0
+
+
+def restructure(contract, amount):
+    """Convert `amount`: it is paid now but charged evenly over the seasons left. Returns the room it frees."""
+    n = min(RESTRUCTURE_YEARS, contract["years"])
+    share = amount / n
+    old = contract.get("bonus", 0) / max(1, contract.get("length", 1)) * contract["years"] if "length" in contract else 0
+    contract["next_salary"] = int(contract["salary"] + share)
+    contract["salary"] = int(contract["salary"] - amount + share)
+    contract["bonus"] = int(old + share * contract["years"])
+    contract["length"] = contract["years"]
+    contract["guar_left"] = int(max(0, contract.get("guar_left", 0) - amount))
+    contract["guaranteed"] = int(max(contract.get("guaranteed", 0), contract["bonus"]))
+    contract["conv"] = contract.get("conv", 0) + share
+    return int(amount - share)
+
+
+def converted(contract):
+    """Restructured money still to be charged: it stays with the club that paid it when he is traded."""
+    return int(contract["conv"] * contract["years"]) if contract and contract.get("conv") else 0
+
+
+def leave_behind(contract):
+    """He is traded: take the restructured money off his contract and return it, for the old club's dead money."""
+    amount = converted(contract)
+    if amount:
+        share = contract.pop("conv")
+        for k in ("salary", "next_salary"):
+            if contract.get(k):
+                contract[k] = int(contract[k] - share)
+        contract["bonus"] = int(max(0, contract["bonus"] - share * contract["length"]))
+    return amount
 
 
 def dead_money(contract, in_season):
@@ -120,6 +170,19 @@ def dead_money(contract, in_season):
         return int(max(contract["salary"] * frac, contract.get("guar_left", 0)) + contract.get("next_salary", 0))
     pro = contract.get("bonus", 0) / max(1, contract["length"]) * max(0, contract["years"])
     return int(pro + contract.get("guar_left", 0))
+
+
+def dead_split(contract, in_season):
+    """A release after June 1: (dead money this season, dead money next season)."""
+    total = dead_money(contract, in_season)
+    if not contract or contract["years"] < 2:
+        return total, 0
+    if "length" in contract:
+        later = contract.get("bonus", 0) / max(1, contract["length"]) * (contract["years"] - 1)
+    else:
+        later = contract["salary"] * 0.15 + contract.get("next_salary", 0)
+    later = int(min(total, later))
+    return total - later, later
 
 
 # ── Talks ─────────────────────────────────────────────────────────────────────

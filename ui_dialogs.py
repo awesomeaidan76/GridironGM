@@ -290,11 +290,10 @@ class OfferDialog(BaseDialog):
 class KeepDialog(BaseDialog):
     """Ways to keep a player short of a new deal: tags, tenders and the fifth-year option, with their prices."""
 
-    def __init__(self, main, player):
-        super().__init__(main, "Keep " + player.name, 660, 420)
-        import tenders
+    def __init__(self, main, player, title="Keep "):
+        super().__init__(main, title + player.name, 660, 420)
         self.p, self.lg = player, main.lg
-        self.tenders = tenders
+        self.rules = self._rules()
         team = self.lg.user_team
         self.root.addWidget(h_label(player.name, "h2"))
         sub = QLabel(f"{player.position} · Age {player.age} · {ovr_text(player.ovr)} · {player.years_pro} seasons · "
@@ -302,7 +301,7 @@ class KeepDialog(BaseDialog):
         sub.setObjectName("sub")
         self.root.addWidget(sub)
         self.buttons = {}
-        for o in tenders.options(self.lg, team, player):
+        for o in self.rules[0](self.lg, team, player):
             row = QHBoxLayout()
             col = QVBoxLayout()
             col.addWidget(label(o["label"] + (f"  ·  {money(o['price'])}" if o["price"] else ""), "strong"))
@@ -324,11 +323,26 @@ class KeepDialog(BaseDialog):
         btns.addWidget(close)
         self.root.addLayout(btns)
 
+    def _rules(self):
+        import tenders
+        return tenders.options, tenders.run
+
     def _choose(self, action):
-        ok, msg = self.tenders.run(self.lg, self.lg.user_team, self.p, action)
+        ok, msg = self.rules[1](self.lg, self.lg.user_team, self.p, action)
         info(self, "Contract", msg)
         if ok:
             self.accept()
+
+
+class CapMoveDialog(KeepDialog):
+    """Restructure or release a player, with what each does to this season's cap and the next."""
+
+    def __init__(self, main, player):
+        super().__init__(main, player, "Cap moves: ")
+
+    def _rules(self):
+        import capplan
+        return capplan.money_options, capplan.run_option
 
 
 # ── Team view ─────────────────────────────────────────────────────────────────

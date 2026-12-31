@@ -61,7 +61,7 @@ SPEC = {
                             ["modern", "sudden death", "full period"]),
     "salary_cap":          (255_000_000, "League", "Salary cap", "int",
                             (100_000_000, 600_000_000, 5_000_000)),
-    "cap_growth":          (0.05, "League", "Salary cap growth per season", "float", (0.0, 0.15, 0.01)),
+    "cap_growth":          (0.05, "League", "Average league growth per season", "float", (0.0, 0.15, 0.01)),
     "hard_cap":            (True, "League", "Enforce hard cap", "bool", None),
     "roster_size":         (53, "League", "Regular season roster size", "int", (45, 65, 1)),
     "trade_deadline_week": (9, "League", "Trade deadline", "int", (1, 18, 1)),

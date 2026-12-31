@@ -96,8 +96,11 @@ stay UI-free (see `docs/ARCHITECTURE.md`).
 - Play library (every play, system and call has its data, words and effects; each call forced through games):
   `python -m pytest tests/test_playbook.py` (~3 s). A new system needs a row in every table that test lists.
 - Contract rules (tags, restricted free agents, offer sheets, fifth-year options, payrolls against the cap): `python tools/cap_probe.py
-  [seasons] [seed]` (~25 s a season; run seeds in parallel); tests `python -m pytest tests/test_tenders.py`. Pictures of the tag
+  [seasons] [seed]` (~30 s a season; run seeds in parallel); tests `python -m pytest tests/test_tenders.py`. Pictures of the tag
   window: `tools/ui_shots.py OUT --save LEAGUE_IN_THE_RESIGNING_WINDOW.pkl --only keep`.
+- League revenue and the cap it sets (`revenue.py`), rollover, restructures, post-June 1 releases, spending floor: `python
+  tools/cap_probe.py --caps [seasons]` (the cap alone, seconds); tests `python -m pytest tests/test_revenue.py`. The cap year turns over
+  when a season ends (`revenue.close_year`); compare payrolls with `Team.cap_limit(cap)`, never the bare cap.
 - Check several calibrate seeds before trusting a change: league talent landscapes vary a lot.
 
 ## Design rules the owner has set

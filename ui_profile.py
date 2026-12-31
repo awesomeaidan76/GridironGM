@@ -33,7 +33,7 @@ from ratings import (ATTRIBUTES, ATTRIBUTE_GROUPS, HIDDEN_TRAITS, POSITION_DISPL
                      POSITION_WEIGHTS, POSITIONS, ovr_tier)
 from settings import settings
 from stats import merge, passer_rating, punt_avg, summary_line, total_tackles
-from ui_dialogs import CompareDialog, KeepDialog, OfferDialog, PositionChangeDialog
+from ui_dialogs import CapMoveDialog, CompareDialog, KeepDialog, OfferDialog, PositionChangeDialog
 from ui_art import Face, badge_icon
 from ui_menu import ShortLabel, label as text_label, panel
 from ui_shell import Band
@@ -555,7 +555,7 @@ class PlayerPage(DetailPage):
                          "value follows it.")
             b.clicked.connect(lambda: self._change_position())
             row.addWidget(b)
-            b = QPushButton("Release")
+            b = QPushButton("Restructure or Release…")
             b.setObjectName("danger")
             b.clicked.connect(self._release)
             row.addWidget(b)
@@ -1026,11 +1026,8 @@ class PlayerPage(DetailPage):
     # Actions: the page stays open and shows where he stands now
     def _release(self):
         p = self.p
-        if not confirm(self, "Release player", f"Release {p.name}? Part of his salary will "
-                                               f"count as dead cap this season."):
-            return
-        fa.release(self.lg, self.user, p)
-        self.main.refresh_all()
+        if CapMoveDialog(self.main, p).exec() == QDialog.DialogCode.Accepted:
+            self.main.refresh_all()
 
     def _offer(self):
         if self.p.team:

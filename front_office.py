@@ -1130,6 +1130,12 @@ def spend_factor(team):
     return max(0.25, min(2.0, f))
 
 
+def wealth(lg, team):
+    """A rich club's owner opens his wallet a little wider, a poor one's a little less."""
+    import revenue
+    return 1.0 + max(-0.06, min(0.06, (revenue.richness(lg, team) - 1.0) * 0.4))
+
+
 def cap_reserve(lg, team):
     """Cap space a GM keeps in reserve (dollars)."""
     g = gm_of(team)
@@ -1176,7 +1182,7 @@ def cap_plan(lg, team, leaving=()):
     """
     from contracts import min_salary
     from ratings import ROSTER_MINIMUM
-    cap = lg.salary_cap
+    cap = team.cap_limit(lg.salary_cap)          # with what it rolled over
     gone = {p.id for p in leaving}
     committed = sum(p.salary for p in team.roster if p.id not in gone) + team.dead_cap
     counts = {}
@@ -1184,12 +1190,92 @@ def cap_plan(lg, team, leaving=()):
         if p.id not in gone:
             counts[p.position] = counts.get(p.position, 0) + 1
     bodies = sum(max(0, n - counts.get(pos, 0)) for pos, n in ROSTER_MINIMUM.items())
-    reserve = rookie_pool(lg, team) + bodies * min_salary(cap) + cap_reserve(lg, team)
+    reserve = rookie_pool(lg, team) + bodies * min_salary(lg.salary_cap) + cap_reserve(lg, team)
     hard = cap - committed - rookie_pool(lg, team)
     soft = cap * CAP_USE.get(plan_of(team), 0.93) - committed - reserve
     if "Cap is tight" in focus_of(team):
         soft -= cap * 0.03
+    import revenue
+    if revenue.floor_gap(lg, team):
+        soft = max(soft, min(hard, cap * CAP_USE["Contend"] - committed - reserve))
     return soft, hard
+
+
+# ── Cap moves: restructures and cap cuts ─────────────────────────────────────
+
+ROOM_WANTED = 0.10        # share of the cap a club trying to win now wants free before it re-signs its own
+ROOM_MOVES = 2            # deals it will restructure for that in one offseason
+
+
+def _restructures(lg, team):
+    """[(room it frees, player, amount)] for deals this club could push into later years, best first."""
+    import negotiation as nego
+    from ratings import AGE_CURVES
+    out = []
+    for p in team.roster:
+        if p.on_rookie_deal or p.holdout or p.age > AGE_CURVES[p.position][1] + 1 or p.grade < 72:
+            continue                                # nobody it may want to be rid of next year
+        x = nego.convertible(p.contract, lg.salary_cap)
+        if x:
+            n = min(nego.RESTRUCTURE_YEARS, p.contract["years"])
+            out.append((x * (1.0 - 1.0 / n), p, x))
+    return sorted(out, key=lambda o: -o[0])
+
+
+def restructure(lg, team, p, amount):
+    """Turn part of a player's salary into a bonus spread over the rest of his deal."""
+    import negotiation as nego
+    from contracts import fmt_money
+    freed = nego.restructure(p.contract, amount)
+    lg.add_transaction(f"{team.abbr} restructured the contract of {p.position} {p.name} ({fmt_money(freed)} of cap room)")
+    return freed
+
+
+def make_room(lg, team, rng=random):
+    """Clubs trying to win now push money into later years before they re-sign their own players."""
+    g = gm_of(team)
+    if g is None or plan_of(team) not in ("All-In", "Last Dance", "Contend"):
+        return
+    keen = 0.75 - 0.6 * g.t("cap_disc") + (0.25 if plan_of(team) != "Contend" else 0.0)
+    leaving = [p for p in team.roster if p.contract and p.contract["years"] <= 0]
+    for _room, p, x in _restructures(lg, team)[:ROOM_MOVES]:
+        if cap_plan(lg, team, leaving=leaving)[1] >= ROOM_WANTED * lg.salary_cap or rng.random() > keen:
+            break
+        restructure(lg, team, p, x)
+
+
+def get_under_cap(lg, team):
+    """A CPU club over the cap restructures good players' deals, then releases those worth least for their money."""
+    import free_agency as fa
+    import negotiation as nego
+    import trades
+    from ratings import ROSTER_MINIMUM
+    from settings import settings
+    if not settings["hard_cap"]:
+        return
+    for _room, p, x in _restructures(lg, team):
+        short = -team.cap_space(lg.salary_cap)
+        if short <= 0:
+            return
+        n = min(nego.RESTRUCTURE_YEARS, p.contract["years"])
+        restructure(lg, team, p, min(x, int(short / (1.0 - 1.0 / n)) + 1000))
+    for _ in range(6):
+        if team.cap_space(lg.salary_cap) >= 0:
+            return
+        counts = team.position_counts()
+        best = None
+        for p in team.roster:
+            if not p.contract or counts[p.position] <= ROSTER_MINIMUM[p.position] or p.ps or p.ir:
+                continue
+            saves = p.salary - fa.release_cost(lg, team, p, june1=True)[0]
+            if saves <= lg.salary_cap * 0.002:
+                continue
+            score = trades.trade_value(p, lg, team) / (saves / lg.salary_cap * 100)
+            if best is None or score < best[0]:
+                best = (score, p)
+        if best is None:
+            return
+        fa.release(lg, team, best[1], june1=True)
 
 
 def resign_wanted(lg, team, p, rank):
@@ -1317,8 +1403,8 @@ TAG_WILL = 0.90           # how often a club that could tag such a player does
 TALKS_STALL = 0.32        # how often a player this good and his club can't agree in time, and it tags him instead
 TAG_DEAL = 0.50           # how often a tagged player and his club agree a long deal before camp
 OPTION_BAR = 0.95         # a fifth year is worth it from this share of its price in market value
-SHEET_WILL = 0.006        # how often the keenest rival bids for a restricted player worth his price, per wave
-SHEET_WILL_FREE = 0.25    # ...for one on the transition tag, who costs no pick
+SHEET_WILL = 0.004        # how often the keenest rival bids for a restricted player worth his price, per wave
+SHEET_WILL_FREE = 0.18    # ...for one on the transition tag, who costs no pick
 SHEET_OVERPAY = (1.04, 1.18)     # a bid has to be rich enough that his club may not match
 
 

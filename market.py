@@ -11,6 +11,7 @@ the reasons make deals happen, not bad valuations.
 import random
 
 import front_office as fo
+import negotiation as nego
 import roster_rules as rr
 from settings import settings
 from trades import trade_value, execute, is_pick, asset_label
@@ -54,7 +55,11 @@ def _cap_ok(lg, team, incoming, outgoing):
         return True
     pay = team.payroll + sum(p.salary for p in incoming if not is_pick(p)) \
         - sum(p.salary for p in outgoing if not is_pick(p))
-    return pay <= lg.salary_cap
+    return pay + _left_behind(outgoing) <= team.cap_limit(lg.salary_cap)
+
+
+def _left_behind(assets):
+    return sum(nego.converted(p.contract) for p in assets if not is_pick(p))
 
 
 def _value(lg, assets, team):
