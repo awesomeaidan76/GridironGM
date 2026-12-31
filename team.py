@@ -426,6 +426,13 @@ class Team:
             out += rest[:n - len(out)]
         return out
 
+    def return_score(self, p):
+        """How keen the club is to have him return kicks: teams avoid using their stars."""
+        if p.ca >= 160:
+            return p.return_rating - 12
+        # a CPU staff gives a known return man the job in a close call
+        return p.return_rating + (sub.REP_RETURN * sub.rep_edge(p.reputation) if self.staff_run else 0.0)
+
     def returner(self, kind="KR"):
         key = kind
         order = self.depth_overrides.get(key)
@@ -438,13 +445,7 @@ class Team:
                  and p.position in ("RB", "WR", "CB", "S")]
         if not cands:
             cands = [p for p in self.roster if not p.is_injured and _active(p)]
-        # Teams avoid using their stars as returners
-        def score(p):
-            if p.ca >= 160:
-                return p.return_rating - 12
-            # a CPU staff gives a known return man the job in a close call
-            return p.return_rating + (sub.REP_RETURN * sub.rep_edge(p.reputation) if self.staff_run else 0.0)
-        cands.sort(key=score, reverse=True)
+        cands.sort(key=self.return_score, reverse=True)
         if kind == "PR" and len(cands) > 1:
             return cands[1] if cands[1].return_rating >= cands[0].return_rating - 3 \
                 else cands[0]
