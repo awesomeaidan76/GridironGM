@@ -372,7 +372,7 @@ class DataTable(QTableWidget):
         self._sortable = sortable
         self._user_sorted = False
         self._internal = False
-        self._laying_out = False      # moves and resizes made here, not by the user
+        self._laying_out = 0          # depth of moves and resizes made here, not by the user
         self._layout = _blank_layout()
         hh.sortIndicatorChanged.connect(self._sort_changed)
         hh.sectionResized.connect(self._section_resized)
@@ -419,11 +419,11 @@ class DataTable(QTableWidget):
         self.setSortingEnabled(False)
         hh.setSortIndicator(-1, Qt.SortOrder.AscendingOrder)
         self._internal = False
-        self._laying_out = True
+        self._laying_out += 1
         for i in range(self.columnCount()):       # back to the program's order before the user's is laid over it
             if hh.visualIndex(i) != i:
                 hh.moveSection(hh.visualIndex(i), i)
-        self._laying_out = False
+        self._laying_out -= 1
         self.columns = list(columns)
         self._content = {}
         self.setColumnCount(len(columns))
@@ -494,7 +494,7 @@ class DataTable(QTableWidget):
         """Lay the user's column order and hidden columns over the table's own."""
         hh = self.horizontalHeader()
         n = self.columnCount()
-        self._laying_out = True
+        self._laying_out += 1
         order = self._layout["order"]
         if order:
             rank = {lab: i for i, lab in enumerate(order)}
@@ -507,7 +507,7 @@ class DataTable(QTableWidget):
             for visual, c in enumerate(want):
                 if hh.visualIndex(c) != visual:
                     hh.moveSection(hh.visualIndex(c), visual)
-        self._laying_out = False
+        self._laying_out -= 1
         self._apply_hidden()
 
     def _apply_hidden(self):
@@ -559,11 +559,11 @@ class DataTable(QTableWidget):
         self._layout = _blank_layout()
         self._save_layout()
         hh = self.horizontalHeader()
-        self._laying_out = True
+        self._laying_out += 1
         for i in range(self.columnCount()):
             if hh.visualIndex(i) != i:
                 hh.moveSection(hh.visualIndex(i), i)
-        self._laying_out = False
+        self._laying_out -= 1
         self._apply_hidden()
         if self.on_columns_reset is not None:
             self.on_columns_reset()
@@ -616,7 +616,7 @@ class DataTable(QTableWidget):
         hh = self.horizontalHeader()
         widths = self._layout["widths"]
         self._content = {}
-        self._laying_out = True
+        self._laying_out += 1
         for c in range(self.columnCount()):
             if self.isColumnHidden(c):
                 continue
@@ -629,7 +629,7 @@ class DataTable(QTableWidget):
             w = widths.get(self._label(c), need)
             if self.columnWidth(c) != w:
                 hh.resizeSection(c, w)
-        self._laying_out = False
+        self._laying_out -= 1
 
     def _last_shown_visual(self):
         hh = self.horizontalHeader()
@@ -822,7 +822,7 @@ class DataTable(QTableWidget):
         shown = sorted((i for i in range(self.columnCount()) if not self.isColumnHidden(i)), key=hh.visualIndex)
         if not shown:
             return
-        self._laying_out = True
+        self._laying_out += 1
         if hh.stretchLastSection():
             hh.setStretchLastSection(False)
         if self._stretch is not None and self._stretch < self.columnCount() and \
@@ -846,7 +846,7 @@ class DataTable(QTableWidget):
             w = max(w, need[last]) if rest > need[last] else need[last]
         if self.columnWidth(last) != w:
             hh.resizeSection(last, w)
-        self._laying_out = False
+        self._laying_out -= 1
 
     def keep_names(self, width):
         """Leave out `optional` columns before the names get narrower than this."""
@@ -867,9 +867,9 @@ class DataTable(QTableWidget):
                 if self.isColumnHidden(i) != hide:
                     self.setColumnHidden(i, hide)
                     if not hide and self.columnWidth(i) != width[i]:
-                        self._laying_out = True
+                        self._laying_out += 1
                         hh.resizeSection(i, width[i])
-                        self._laying_out = False
+                        self._laying_out -= 1
                 if hide:
                     spare += width[i]
 

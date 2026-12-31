@@ -14,6 +14,7 @@ there, so porting is a matter of translating it, not inventing it.
 │   ui_profile.py, ui_dialogs.py, ui_live.py, ui_menu.py,      │
 │   ui_depth.py, ui_tactics.py, ui_card.py, ui_art.py,         │
 │   ui_customize.py, ui_locker.py, ui_widgets.py,              │
+│   ui_columns.py, ui_hover.py,                                │
 │   ui_theme.py, ui_stats.py, ui_usage.py                      │
 ├──────────────────────────────────────────────────────────────┤
 │ Game flow (no UI code at all)                                │
@@ -75,6 +76,15 @@ tab: skills, ratings history with the staff's projection, this season, career an
 **The player card.** `ui_card.py` is the summary beside the Players, Free Agency and Draft tables: it follows the
 table's selection and carries that screen's buttons. A prospect's card shows only what your scouts believe, never his
 real skills. On draft day nobody is selected until you click, so a refilled board can't put the wrong man on the button.
+
+**Table columns.** The user can drag any table's headers to move columns, drag their edges to widen them and
+right-click a header to hide, show or reset them; `DataTable.remember(key)` keeps it all in `ui_state.json`, by column
+label. `ui_columns.py` lists every column a player table can show; a screen gives its table a chooser with
+`ColumnSet(...).connect(...)`. A new player column goes in `COLUMNS` with a glossary entry (`COLUMN_DESC`). Spare width
+is shared between columns unless the wide one holds longer text (`DataTable.spread`).
+
+**The hover card.** `ui_hover.attach(table, main)` opens a card (season, career, top ratings) when the mouse rests on a
+name. It follows the player card's rules: a prospect shows only what your scouts believe.
 
 **The match view.** `ui_live.py` replays the recorded snaps: the play on the field, both sides' calls, the drive, the
 feed and running team totals. The engine keeps only final totals, so `live_stats.py` (no UI) adds them up from the

@@ -42,6 +42,8 @@ stay UI-free (see `docs/ARCHITECTURE.md`).
 - New leagues open at the settled talent level, payrolls under the cap: `python -m pytest tests/test_worldgen.py` (~5 s).
 - Usage explorer (play lines against the box score, no effect on results, splits, staff read):
   `python -m pytest tests/test_player_usage.py` (~10 s); pictures: `tools/ui_shots.py OUT --weeks 12 --only usage`.
+- Table columns and hover cards (every column for every kind of player, chooser, saved layouts):
+  `python -m pytest tests/test_columns.py`; pictures: `tools/ui_shots.py OUT --only hover,columns,roster`.
 - Search ranking (players, clubs, screens, glossary): `python -m pytest tests/test_search.py`.
 - Glossary coverage (every table header, setting and slider reading explained): `python -m pytest tests/test_glossary.py`.
 - Sim calibration vs NFL averages: `python tools/calibrate.py [games] [seed]`.

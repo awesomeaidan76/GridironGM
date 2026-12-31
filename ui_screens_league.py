@@ -1260,7 +1260,7 @@ class PlayoffsScreen(Screen):
     def _round(self, title, slots, byes, seeds):
         box, lay = panel()
         lay.setSpacing(ROW)
-        lay.addWidget(ShortLabel(title, "sub"))
+        lay.addWidget(ShortLabel(title, "h3"))
         for a in byes:
             t = self.lg.teams[a]
             row = QHBoxLayout()
