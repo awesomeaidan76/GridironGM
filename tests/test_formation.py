@@ -70,3 +70,35 @@ def test_returners_shown_in_the_order_the_club_uses_them():
     order = formation.return_order(team, "KR")
     team.depth_overrides["KR"] = [order[4].id]
     assert formation.return_order(team, "KR")[0] is order[4] is team.returner("KR")
+
+
+def test_offense_lines_up_legally():
+    """Nobody past the line of scrimmage, seven men on it, the five linemen covered by a receiver at each end."""
+    for name, _what, men in formation.FORMATIONS["off"]:
+        assert min(y for _s, _l, _x, y in men) == formation.ON
+        on = [m for m in men if m[3] == formation.ON]
+        assert len(on) == 7 and set(formation.LINE) <= set(on), name
+        across = sorted(m[2] for m in on)
+        ends = [m[0] for m in on if m[2] in (across[0], across[-1])]
+        assert all(slot in ("WR", "TE") for slot in ends), name          # the ends are the eligible men
+
+
+def test_groups_and_notes():
+    """Each group's average, and what a coach would point at: the injured, a better backup."""
+    lg = make_league()
+    team = next(iter(lg.teams.values()))
+    men = formation.FORMATIONS["off"][0][2]
+    te = team.depth("TE")
+    te[2].injury = {"name": "Ankle sprain", "weeks": 3}
+    team.depth_overrides["TE"] = [te[1].id, te[0].id]
+    got = formation.lineup(team, men)
+    groups = dict(formation.group_ratings("off", men, got))
+    assert list(groups) == [g for g, _s in formation.GROUPS["off"]]
+    assert groups["Quarterback"] == next(p for m, p in zip(men, got) if m[0] == "QB").ovr
+    notes = formation.notes(team, "off", men, got, formation.backups(team, men, got))
+    assert any(kind == "hurt" and what == "3w, ankle sprain" for kind, _who, what in notes)
+    better = te[0].ovr_at("TE") >= te[1].ovr_at("TE") + 2
+    assert any(kind == "better" and what.endswith("at TE") for kind, _who, what in notes) == better
+    for unit in ("off", "def", "st"):
+        slots = {m[0] for f in formation.FORMATIONS[unit] for m in f[2]}
+        assert slots == {s for _g, group in formation.GROUPS[unit] for s in group}

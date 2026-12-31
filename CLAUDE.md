@@ -7,6 +7,7 @@ stay UI-free (see `docs/ARCHITECTURE.md`).
 ## Running and testing
 - Every quick test file at once, each in its own process: `python tools/run_tests.py` (`--all` adds the slow files,
   `--ui` the click-through, words pick files: `python tools/run_tests.py revenue tenders`).
+  It runs them with PYTHONHASHSEED=0 (set orders are otherwise random each process, so league results vary);
   `tests/conftest.py` starts every test from default settings (never the player's settings.json) and the same random seed;
   GitHub > Actions > Tests runs `--all --ui` on every pull request.
 - Saved leagues for each part of the year (week 6, re-signing, draft, free agency, training camp), BUF as the user:
