@@ -385,6 +385,7 @@ class GameSim:
         self.run_mult = settings["run_efficiency"]
         self.rx = committee.effects(rules)
         self.diagrams = diagrams and keep_pbp
+        self._journal = []                  # (stat line, key, value before) for the play being run
         self.cur_diag = None
         self.dcall = None
         self.st_def = None
@@ -890,6 +891,7 @@ class GameSim:
             line = Counter()
             self.res.player_stats[p.id] = line
             self.res.player_meta[p.id] = (p.name, p.position, p.team, p.jersey)
+        self._journal.append((line, key, line[key]))
         if key.endswith("_long"):
             if val > line[key]:
                 line[key] = val
@@ -897,7 +899,9 @@ class GameSim:
             line[key] += val
 
     def ts(self, side, key, val=1):
-        self.res.team_stats[side.abbr][key] += val
+        line = self.res.team_stats[side.abbr]
+        self._journal.append((line, key, line[key]))
+        line[key] += val
 
     def spot(self, yl=None, side=None):
         yl = self.yl if yl is None else yl
@@ -1829,6 +1833,7 @@ class GameSim:
 
     def snap(self):
         self._snapn += 1
+        self._journal.clear()               # what this play adds to the stat sheet, in case a flag wipes it out
         if self._knocks:
             self._knock_returns()
         self._lev = sub.leverage(self.down, self.yl, self.quarter, self.clock, self.poss.score - self.dfn.score)
@@ -4269,45 +4274,18 @@ class GameSim:
             return True
         return False
 
+    KEPT_ON_NO_PLAY = frozenset(("off_snaps", "def_snaps", "plays", "rz_trips"))
+
     def _undo_play_stats(self, out):
-        """A penalty wiped out the play — remove what it added to the stat sheet."""
+        """A penalty wiped out the play: take back everything it added to the stat sheet, for both teams.
+        The snap itself still counts for playing time."""
         self._adv_void = True
-        y = out.get("yards", 0)
-        kind = out["kind"]
-        ps = self.res.player_stats
-        if kind == "run" and out.get("carrier"):
-            c = ps.get(out["carrier"].id)
-            if c:
-                c["rush_att"] -= 1
-                c["rush_yds"] -= y
-            self.ts(self.poss, "rush_att", -1)
-            self.ts(self.poss, "rush_yds", -y)
-        elif kind == "pass":
-            qb = self.poss.qb
-            q = ps.get(qb.id)
-            if q:
-                q["pass_att"] -= 1
-                if out.get("complete"):
-                    q["pass_cmp"] -= 1
-                    q["pass_yds"] -= y
-            self.ts(self.poss, "pass_att", -1)
-            if out.get("complete"):
-                self.ts(self.poss, "pass_cmp", -1)
-                self.ts(self.poss, "pass_yds", -y)
-                c = ps.get(out["carrier"].id)
-                if c:
-                    c["rec"] -= 1
-                    c["rec_yds"] -= y
-                    c["targets"] -= 1
-        elif kind == "sack":
-            q = ps.get(self.poss.qb.id)
-            if q:
-                q["sacked"] -= 1
-                q["sack_yds"] += y
-            self.ts(self.poss, "sacked", -1)
-            self.ts(self.poss, "sack_yds", y)
+        for line, key, before in reversed(self._journal):
+            if key not in self.KEPT_ON_NO_PLAY:
+                line[key] = before
+        self._journal.clear()
         if self.drive is not None:
-            self.drive["yards"] -= y
+            self.drive["yards"] -= out.get("yards", 0)
 
     # ── Injuries ─────────────────────────────────────────────────────────────
 
