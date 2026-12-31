@@ -31,6 +31,33 @@ def test_totals_leave_out_plays_a_penalty_wiped_out():
     assert t == {"rush": 6, "pass": 7, "plays": 4, "turnovers": 1, "penalties": 1, "third": 1, "third_made": 1}, t
 
 
+def test_a_touchdown_on_third_or_fourth_down_is_a_conversion():
+    """The official box score counts every one, and the match view's running count agrees with it."""
+    import random
+    import engine
+    from worldgen import new_league
+    lg = new_league(user_abbr="NOL", seed=4)
+    teams = list(lg.teams.values())
+    random.seed(5)
+    scores = {"3rd": 0, "4th": 0}
+    for k in range(40):
+        res = engine.simulate_game(teams[k % 32], teams[(k + 7) % 32], rules=lg.rules)
+        live = live_stats.start(res.home, res.away)
+        for j in range(len(res.plays)):
+            live_stats.add(live, res, j)
+        for club in (res.home, res.away):
+            box, made = res.team_stats[club], {"3rd": 0, "4th": 0}
+            for _q, _c, side, sit, text, kind in res.plays:
+                if kind == "play" and side == club and sit[:3] in made and "TOUCHDOWN" in text and "PENALTY" not in text:
+                    made[sit[:3]] += 1
+            assert box["third_conv"] >= made["3rd"] and box["fourth_conv"] >= made["4th"], (club, made)
+            assert box["third_conv"] <= box["third_att"] and box["fourth_conv"] <= box["fourth_att"]
+            assert live[club]["third_made"] == box["third_conv"], (club, live[club], box["third_conv"])
+            for d in scores:
+                scores[d] += made[d]
+    assert scores["3rd"] > 10 and scores["4th"] > 0, scores
+
+
 def test_yards_shown_beside_a_play():
     assert [live_stats.gain(p[4]) for p in PLAYS] == [None, 6, -5, 12, None, None]
 

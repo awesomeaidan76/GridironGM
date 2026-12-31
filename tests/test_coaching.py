@@ -252,8 +252,8 @@ def _fire_sale(seed):
 
 def test_a_fire_sale_can_cost_you_your_coach():
     # how far it falls also depends on the coach and the results, so not every sale ends in a break
-    broken = [lg for lg in map(_fire_sale, (62, 63, 64, 65)) if lg.user_team.working < coaching.USER_LEAVE]
-    assert len(broken) >= 2
+    broken = [lg for lg in map(_fire_sale, range(60, 65)) if lg.user_team.working < coaching.USER_LEAVE]
+    assert len(broken) >= 3
     lg = broken[0]
     lg.user_team.coach.reputation, lg.user_team.coach.team_seasons = 70, 3
     random.seed(1)
