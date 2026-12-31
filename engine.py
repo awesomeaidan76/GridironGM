@@ -87,6 +87,7 @@ TACKLE_NORM = {"DT": 59.0, "EDGE": 69.0, "LB": 66.0, "S": 68.5, "CB": 67.5}   # 
 TACKLE_SKILL = 40.0        # rating points per e-fold of tackle chance (pursuit, tackling, speed)
 RUSH_HELP = 0.15           # protection help toward a feared pass rusher (at reputation 100)
 SCRAMBLE_BASE = 0.08       # chance a pressured (not sacked) quarterback takes off, before his speed
+EARLY_LEAN = 0.5           # how much a coordinator's 1st and 2nd down habit counts (his pass lean already sets the base)
 RUN_BASE_MEAN = 2.1        # the sure part of a run's gain before blocking and matchups
 READ_ORDER_SD = 0.9       # how much the play design, not the pecking order, decides the first read
 TWO_WAY_TOUCH = 0.30       # share of the backup back's carries a two-way star (a receiver, say) takes
@@ -107,6 +108,13 @@ def _clip(v, lo, hi):
 
 def _phi(z):
     return 0.5 * (1.0 + math.erf(z / math.sqrt(2.0)))
+
+
+def _diag_people(qb, ol, front, lbs, cbs, ss):
+    """Who else is on the field for the match view: the passer, the line and the defense (no random numbers)."""
+    tag = lambda ps: [(p.jersey, _short(p.name), p.position) for p in ps if p is not None]
+    return {"qbn": tag([qb])[0] if qb is not None else None, "oln": tag(ol),
+            "dfn": {"DL": tag(front), "LB": tag(lbs), "CB": tag(cbs), "S": tag(ss)}}
 
 
 def _short(name):
@@ -1798,7 +1806,7 @@ class GameSim:
         # The coordinator's own situational habits
         oc = self.poss.team.coach
         if d <= 2:
-            p += sit_tendency(oc, "sit_early")
+            p += EARLY_LEAN * sit_tendency(oc, "sit_early")
         elif t <= 2:
             p += sit_tendency(oc, "sit_short")
         if self.yl >= 80:
@@ -2683,7 +2691,8 @@ class GameSim:
             self.cur_diag = {"form": form_name, "play": play["name"], "pers": pers,
                              "mirror": random.random() < 0.5,
                              "routes": {s: route_of.get(p.id, "block") for s, p in slot_of.items()},
-                             "names": {s: (p.jersey, _short(p.name)) for s, p in slot_of.items()},
+                             "names": {s: (p.jersey, _short(p.name), p.position) for s, p in slot_of.items()},
+                             **_diag_people(qb, off.ol, dts + edges, lbs, cbs, ss),
                              "cov": coverage, "front": dc["front"], "blitz": blitz, "dcall": dc["name"],
                              "n_lb": len(lbs), "n_cb": len(cbs), "n_s": len(ss), "pa": pa}
         # Pre-snap motion: the man in motion beats a press jam and shows the quarterback man or zone;
@@ -3508,7 +3517,8 @@ class GameSim:
         if self.diagrams:
             self.cur_diag = {"form": run_form,
                              "pers": pers, "mirror": False, "routes": {},
-                             "names": {s: (p.jersey, _short(p.name)) for s, p in slot_of.items()},
+                             "names": {s: (p.jersey, _short(p.name), p.position) for s, p in slot_of.items()},
+                             **_diag_people(qb, off.ol, dts + edges, lbs, cbs, ss),
                              "cov": dc["cov"], "front": dc["front"], "blitz": dc["blitz"],
                              "dcall": dc["name"], "n_lb": len(lbs), "n_cb": len(cbs), "n_s": len(ss),
                              "dir": random.choice([-1, 1])}
