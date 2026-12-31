@@ -71,6 +71,8 @@ class PlayerCard(QFrame):
     def rating(self, p):
         """The OVR to show; a screen whose table shows another one replaces this."""
         user = self.main.lg.user_team
+        if user is not None and p.team == user.abbr:
+            return p.ovr
         return p.scouted_ovr(user.scouting if user else 10)
 
     # ── Following a table ──
@@ -127,7 +129,7 @@ class PlayerCard(QFrame):
         names = QVBoxLayout()
         names.setSpacing(0)
         names.addWidget(ShortLabel(p.name, "h2"))
-        names.addWidget(ShortLabel(f"{POSITION_NAMES.get(p.position, p.position)} · {p.age}", "sub"))
+        names.addWidget(ShortLabel(f"{POSITION_NAMES.get(p.position, p.position)} · {p.age}", "strong"))
         names.addWidget(ShortLabel(p.college if prospect else team.full_name if team else "Free agent", "muted"))
         head.addLayout(names, 1)
         self.body.addLayout(head)
@@ -149,7 +151,7 @@ class PlayerCard(QFrame):
         for name, text, chip, color in items:
             col = QVBoxLayout()
             col.setSpacing(0)
-            col.addWidget(label(name, "muted"))
+            col.addWidget(label(name, "caps"))
             v = label(text, "h2", color)
             if chip:
                 v.setStyleSheet(badge_css(chip))
