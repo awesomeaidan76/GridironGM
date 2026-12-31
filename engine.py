@@ -25,6 +25,7 @@ import playbook as pb
 import defense as dfn_lib
 import specialteams as st_lib
 import advanced as adv_lib
+import player_usage as usage_lib
 import trenches
 import grades
 import benching
@@ -121,6 +122,8 @@ class GameResult:
     emergency_qb = None                   # (older saves) {abbr: emergency third quarterback id}
     benched = ()                          # (older saves) (abbr, pulled player id, replacement id) in-game benchings
     wear = None                           # pid -> end-of-game fatigue (read by season, then dropped)
+    usage = ()                            # (older saves) no usage-explorer lines
+    usage_snaps = {}                      # (older saves) read-only
 
     def __init__(self, home, away, week, season, playoff=None):
         self.home = home
@@ -146,6 +149,8 @@ class GameResult:
         self.states = []
         self.diagrams = []                # parallel to plays: play diagram dict or None
         self.slot_snaps = {}              # pid -> {slot: snaps} for snaps away from his own position
+        self.usage = []                   # one tuple per scrimmage play (player_usage.FIELDS)
+        self.usage_snaps = {}             # pid -> Counter of alignments and routes (player_usage)
         self.returned = []                # players who came back into the game after a knock
         self.benched = []                 # (abbr, pulled id, replacement id): a staff benched him today
         self.inactives = {home: [], away: []}   # (id, name, position) of players who didn't dress
@@ -1833,6 +1838,8 @@ class GameSim:
         self._ocall = None
         self._motion_kind = None
         self.dcall = None
+        self._uctx = None                   # what the usage explorer keeps about this play
+        self._pbp_at = len(self.res.plays)
         self._last_tackler = None
         self._rush_winner = None
         self._run_side = 1 if random.random() < self.poss.ogp["run_right"] else -1
@@ -1981,6 +1988,8 @@ class GameSim:
         # Tendency tracking by situation (for scouting reports)
         a0 = self._adv or {}
         is_pass = out["kind"] in ("pass", "sack") or a0.get("qb") is not None
+        if self.keep_pbp:
+            self._record_usage(out, togo0, s0 - o0, q0, e, side.abbr)
         b = self.sit_bucket(*getattr(self, "_pre_sit", (self.down, self.togo, self.yl)))
         ts_off[f"sit|{b}|n"] += 1
         if is_pass:
@@ -2041,6 +2050,82 @@ class GameSim:
                 self.st(r, "rush_succ")
             if moved:
                 self.st(r, "rush_first")
+
+    def _record_usage(self, out, togo0, diff, q0, e, off):
+        """
+        One line per scrimmage play for the usage explorer (player_usage.py): who threw, carried or was
+        targeted, from which personnel, formation and alignment, on which route, against which coverage,
+        and how it went. Where every skill player lined up (and whether he ran a route) is counted per game.
+        Uses no random numbers, so it never changes a result.
+        """
+        a = self._adv or {}
+        u = self._uctx or {}
+        kind = out["kind"]
+        qb, rec = a.get("qb"), a.get("rec")
+        if qb is not None:
+            code = "S" if a.get("sackers") else "X" if a.get("scramble") else "P" if rec is not None else "A"
+            carrier = qb if code == "X" else None
+        elif a.get("rusher") is not None:
+            code, carrier = "R", a["rusher"]
+        else:
+            return
+        down, _togo, yl = getattr(self, "_pre_sit", (self.down, togo0, self.yl))
+        slots = u.get("slots") or {}
+        routes = u.get("routes")
+        form = u.get("form")
+        slot_name = {p.id: s for s, p in slots.items() if p is not None}
+        # Where each receiver, tight end and back lined up, and whether he went out on a route
+        snaps = self.res.usage_snaps
+        for slot, p in slots.items():
+            if p is None:
+                continue
+            c = snaps.get(p.id)
+            if c is None:
+                c = snaps[p.id] = Counter()
+            al = usage_lib.alignment(form, slot)
+            c[al] += 1
+            if routes is not None:
+                if routes.get(p.id, "block") == "block" and p is not rec:
+                    c["pb"] += 1
+                else:
+                    c[usage_lib.ROUTE_KEYS[al]] += 1
+                    c["r"] += 1
+                    if down >= 3:
+                        c["r3"] += 1
+                    if yl >= 80:
+                        c["rz"] += 1
+            else:
+                c["rs"] += 1
+        text = out.get("text", "")
+        to = 0
+        if kind in ("turnover", "pick6"):
+            to = "I" if "INTERCEPT" in text else "F"
+        comp = bool(out.get("complete")) or (to == "F" and code == "P" and "pre_yards" in out)
+        yards = out.get("pre_yards", 0) if to else out.get("own_yards", out.get("yards", 0))
+        if code == "A" or (code == "P" and not comp):
+            yards = 0
+        td = bool(out.get("own_td", out.get("td"))) and not to
+        first = td or (not to and code in ("P", "R", "X") and (comp or code != "P") and yards >= togo0)
+        who = rec if code == "P" else carrier
+        route = (routes or {}).get(rec.id, "block") if code == "P" else None
+        if route == "block":
+            route = "checkdown"                    # stayed in to block, then slipped out as the outlet
+        pbp = next((i for i in range(self._pbp_at, len(self.res.plays)) if self.res.plays[i][5] == "play"), -1)
+        rusher = helper = None
+        if code == "S":
+            rusher, helper = a["sackers"]
+        elif a.get("pressured") and self._rush_winner:
+            rusher = self._rush_winner["rusher"]
+        dfnd = a.get("dfnd") if code == "P" else None
+        self.res.usage.append((
+            pbp, code, down, togo0, yl, q0, diff, u.get("pers"), form, u.get("call") or self._ocall,
+            bool(u.get("pa")), u.get("cov"), bool(u.get("blitz")),
+            qb.id if qb is not None else None, bool(a.get("pressured")),
+            rec.id if code == "P" else None, slot_name.get(who.id) if who is not None else None,
+            route if code == "P" else None,
+            a.get("air") if code == "P" else None, comp, yards, td, to, bool(first), round(e, 2),
+            carrier.id if carrier is not None else None, dfnd.id if dfnd is not None else None,
+            rusher.id if rusher is not None else None, helper.id if helper is not None else None, off))
 
     def _spike(self):
         qb = self.poss.qb
@@ -2532,6 +2617,8 @@ class GameSim:
         # The defensive call
         dc = self._def_call(len(cbs), len(ss))
         blitz = dc["blitz"]
+        self._uctx = {"form": form_name, "pers": pers, "slots": slot_of, "routes": route_of, "pa": pa,
+                      "call": play["name"], "cov": dc["cov"], "blitz": blitz}
         # Backs with a protection assignment check-release when nobody comes
         if not blitz and not pa and not call.get("rpo"):
             for slot in ("RB", "FB"):
@@ -3189,8 +3276,10 @@ class GameSim:
                 sacker = random.choice(extra)
         loss = random.randint(4, 10)
         loss = min(loss, self.yl - 1) if self.yl > 1 else 0
+        self._adv["sackers"] = (sacker, None)
         if random.random() < 0.12 and len(rushers) > 1:
             other = self._weighted_rusher([r for r in rushers if r[0] is not sacker])
+            self._adv["sackers"] = (sacker, other)
             self.st(sacker, "sacks", 0.5)
             self.st(other, "sacks", 0.5)
             self.st(sacker, "tkl_ast")
@@ -3409,6 +3498,8 @@ class GameSim:
         gun = 0.25 + 0.5 * plan["tempo"] + 0.3 * plan["qb_run"]
         run_form = pb.choose_formation(pers, run=True, gun_bias=min(1.0, gun), scheme=off.team.coach.off_scheme)
         self._track_form(off, pers, run_form)
+        self._uctx = {"form": run_form, "pers": pers, "slots": slot_of, "routes": None, "pa": False,
+                      "call": None, "cov": dc["cov"], "blitz": dc["blitz"]}
         if self.diagrams:
             self.cur_diag = {"form": run_form,
                              "pers": pers, "mirror": False, "routes": {},
@@ -3423,10 +3514,12 @@ class GameSim:
             if random.random() < plan["qb_run"] * 0.19 * _clip(0.5 + qb_mob, 0.2, 1.6):
                 if self.cur_diag is not None:
                     self.cur_diag.update(run="qb run", carrier="QB", play="QB Keeper")
+                self._uctx["call"] = "QB keeper"
                 return self._qb_run(qb, scramble=False, lbs=lbs, ss=ss, dts=dts)
             if self.togo <= 1 and self.down >= 3 and random.random() < 0.35:
                 if self.cur_diag is not None:
                     self.cur_diag.update(run="sneak", carrier="QB", play="QB Sneak", dir=1)
+                self._uctx["call"] = "QB sneak"
                 return self._qb_sneak(qb, dts + edges + lbs)
 
         scheme = off.team.coach.off_scheme
@@ -3436,6 +3529,7 @@ class GameSim:
             concept = call["concept"]
         elif call.get("rpo"):
             concept = "inside zone" if random.random() < 0.65 else "outside zone"
+        self._uctx["call"] = concept
         carrier = rb
         lead_blocker = None
         if concept in ("jet sweep", "reverse"):
@@ -4156,6 +4250,7 @@ class GameSim:
                         yds = max(1, (100 - self.yl - yards) // 2)
                     self._penalty(self.dfn, p, name, yds)
                     out["text"] += f" (+{yds} {name}, {self.dfn.abbr})"
+                    out["own_yards"], out["own_td"] = yards, bool(out.get("td"))   # the play without the flag
                     out["yards"] = yards + yds
                     out["penalty_first"] = True
                     out["td"] = out.get("td") or self.yl + out["yards"] >= 100

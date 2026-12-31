@@ -169,6 +169,17 @@ def main():
         shoot(win, "player")
         win.open_player(max((p for p in lg.user_team.roster if p.position == "QB"), key=lambda p: p.ovr).id)
         shoot(win, "player_qb")
+    if wanted("usage"):
+        # The Usage tab for a receiver, a back, a passer and a cover man (the busiest at your club)
+        for pos, stat in (("WR", "targets"), ("RB", "rush_att"), ("QB", "pass_att"), ("CB", "tgt_allowed")):
+            win.goto("roster")
+            men = [p for p in lg.user_team.roster if p.position == pos]
+            win.open_player(max(men, key=lambda p: p.season_stats[stat]).id)
+            t0 = time.perf_counter()
+            win.screens["player"].open_tab("_usage_tab")
+            app.processEvents()
+            print(f"usage {pos:4} {(time.perf_counter() - t0) * 1000:5.0f} ms")
+            shoot(win, f"usage_{pos.lower()}")
     if wanted("team"):
         win.goto("teams")
         win.open_team(next(a for a in lg.teams if a != lg.user_abbr))

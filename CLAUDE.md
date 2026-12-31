@@ -36,6 +36,8 @@ stay UI-free (see `docs/ARCHITECTURE.md`).
 - Vacation mode (the staff runs the user's club during multi-week sims: injuries, roster, trade offers, against the
   average CPU club): `python tools/vacation_probe.py [seeds] [first seed]` (~1 min for 4 seeds on 4 cores); tests
   `python -m pytest tests/test_vacation.py`.
+- Usage explorer (play lines against the box score, no effect on results, splits, staff read):
+  `python -m pytest tests/test_player_usage.py` (~10 s); pictures: `tools/ui_shots.py OUT --weeks 12 --only usage`.
 - Search ranking (players, clubs, screens, glossary): `python -m pytest tests/test_search.py`.
 - Glossary coverage (every table header, setting and slider reading explained): `python -m pytest tests/test_glossary.py`.
 - Sim calibration vs NFL averages: `python tools/calibrate.py [games] [seed]`.

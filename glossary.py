@@ -1277,3 +1277,45 @@ COLUMN_DESC.update({
     "Reason": "Why he sits (injury, your choice, healthy scratch and where he is on the depth chart) or "
               "why he must dress (starter, package player, returner).",
 })
+
+# The Usage tab of a player's page (ui_usage.py)
+for _k, _v in {
+    "Split": "The kind of play. Click a row to see only those plays in the film room.",
+    "Share": "Share of his plays that fall in this row.",
+    "Lg Share": "The same share for everyone at his position this season, pooled together.",
+    "DB": "Dropbacks: pass attempts, sacks and scrambles.",
+    "Sk": "Sacks.",
+    "1st": "Plays that gained a first down or a touchdown.",
+    "YPC": "Yards per carry.",
+    "Stuff%": "Share of runs stopped at or behind the line of scrimmage.",
+    "Stuffed": "Runs stopped at or behind the line of scrimmage.",
+    "10+": "Runs that gained 10 yards or more.",
+    "Wins": "Plays where he was the one who got to the quarterback (a pressure or a sack).",
+    "Routes": "Passing plays on which he went out for a pass instead of staying in to block.",
+    "Tgt/Rt": "Targets per route run: how often the ball comes his way when he goes out for a pass.",
+    "Y/Rt": "Receiving yards per route run.",
+    "RZ Tgt": "Targets inside the opponent's 20.",
+    "3rd Tgt": "Targets on 3rd and 4th down.",
+    "Pressured": "Dropbacks on which the pass rush got to him.",
+    "Succ%": "Share of plays with positive EPA.",
+    "EPA/Play": "Average expected points added per play. Around 0 is average for an offense; for a cover man it "
+                "is what he allowed, so lower is better.",
+    "Lg EPA": "EPA a play in the same situation for everyone at his position this season.",
+    "vs Lg": "His EPA a play minus his position's in the same situation. Colored once he has eight plays there.",
+    "Setup": "Personnel, formation, where he lined up, his route or the play call, and the coverage.",
+}.items():
+    COLUMN_DESC.setdefault(_k, _v)
+
+STATS_DESC += [
+    ("Usage tab", "On every player's page: how he is being used this season, from every play he was part of. It "
+     "covers passers, ball carriers, receivers, cover men and pass rushers, and compares him with everyone at his "
+     "position. It starts again each season, and games played before this feature existed have no plays to show."),
+    ("Alignment", "Where a receiver, tight end or back lines up: Wide (near the sideline), Slot (between the line "
+     "and the widest man), Inline (next to the tackle or on a wing) or Backfield."),
+    ("Staff read", "Your staff's opinion of a season's tape. Underused: productive, but the ball rarely comes his "
+     "way. Used in the wrong places: his plays don't match where he does well or what his ratings are best at. "
+     "Underperforming: below what his overall promises with normal usage. Overmatched: a low-rated player giving "
+     "what you'd expect. Held back by the offense: the same plays fail for his team-mates too. Small samples are pulled toward the league average before they count."),
+    ("Consistency", "How much a player's games differ from each other, from Very steady to Boom or bust. Two "
+     "receivers can average 70 yards, one with 60 to 80 every week and the other with 20 or 140."),
+]
