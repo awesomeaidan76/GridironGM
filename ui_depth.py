@@ -477,7 +477,7 @@ class DepthChartScreen(Screen):
         for c in range(1, 4):
             self.compare.setColumnMinimumWidth(c, 84 if c <= len(men) else 0)
         rows = [("Age", [(str(q.age), None) for q in men])]
-        rows += [(ATTRIBUTES[k][0], [(str(q.attrs[k]), attr_color(q.attrs[k])) for q in men])
+        rows += [(ATTRIBUTES[k][0], [(str(q.skill(k)), attr_color(q.skill(k))) for q in men])
                  for k in list(keys) + [k for k in ("stamina",) if k not in keys]]
         for r, (name, values) in enumerate(rows, 1):
             self.compare.addWidget(text_label(name, "sub"), r, 0)
@@ -580,7 +580,7 @@ class DepthChartScreen(Screen):
             rows.append([cell((f"{i + 1} 🔒" if p.id in locks else i + 1) if on_list else "—", i,
                               tip="Locked: auto sort never moves him" if p.id in locks else None),
                          cell(p.name, bold=starter, color=accent() if starter else None,
-                              tip=("Starter. " if starter else "") + f"Age {p.age}, stamina {p.attrs.get('stamina', 0)}",
+                              tip=("Starter. " if starter else "") + f"Age {p.age}, stamina {p.skill('stamina')}",
                               icon=face_icon(p, team)),
                          cell(p.position + ("*" if p.converted_from else ""),
                               color=None if own else T("warn"), tip=pos_tip),

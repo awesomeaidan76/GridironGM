@@ -14,6 +14,7 @@ from datetime import datetime
 
 import menu_summary
 import player as player_mod
+import skill_scale
 from app_paths import HOME
 
 SAVE_VERSION = 2
@@ -215,7 +216,7 @@ def _player_json(p):
         "team": p.team, "archetype": p.archetype, "ovr": p.ovr, "pot": p.pot,
         "roles": dict(p.roles), "ca_internal": p.ca, "pa_internal": p.pa,
         "height": p.height_str, "weight": p.weight, "college": p.college,
-        "attributes": p.attrs, "personality": p.hidden, "morale": p.morale,
+        "attributes": skill_scale.skills(p), "personality": p.hidden, "morale": p.morale,
         "reputation": p.reputation,
         "contract": p.contract, "draft": p.draft,
         "injury": p.injury["name"] if p.injury else None,

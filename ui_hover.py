@@ -63,7 +63,7 @@ def career_words(p):
 def best_ratings(p, n=5):
     """His highest ratings among the ones that matter most at his position."""
     keys = key_attributes(p.position, 10)
-    return sorted(keys, key=lambda k: -p.attrs.get(k, 0))[:n]
+    return sorted(keys, key=lambda k: -p.skill(k))[:n]
 
 
 class HoverCard(QFrame):
@@ -158,7 +158,7 @@ class HoverCard(QFrame):
         if ui_columns.skills_known(p):
             self._title("Top ratings")
             for key in best_ratings(p):
-                self.body.addWidget(AttrBar(ATTRIBUTES[key][0], p.attrs.get(key, 0)))
+                self.body.addWidget(AttrBar(ATTRIBUTES[key][0], p.skill(key)))
 
     def _prospect(self, p, known):
         """Only what your scouts believe, as on the draft board."""

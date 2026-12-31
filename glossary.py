@@ -233,7 +233,13 @@ RATING_DESC = [
      "the ball where the play ends (linemen at the line, linebackers at the second level, the secondary in the open "
      "field), and better pursuers and tacklers get there more often. Record seasons can happen, but only when the "
      "talent, the scheme and the season line up."),
-    ("Attributes (1-100)", "90+ world class, 75-89 quality, 60-74 solid starter level, 45-59 backup, below 45 poor."),
+    ("Skills (1-99)", "Skills are read against the man's position, like overall: about 80 is an average starter at the "
+     "things his job is built on, 90 and up is among the best in the league, the mid 60s is a backup. Some skills "
+     "read lower on purpose, because the job doesn't ask for them: receivers have the best hands, then tight ends, "
+     "then backs, and cornerbacks well behind; a corner is no tackler next to a linebacker. Two players with the same overall can be "
+     "very different men: a slow receiver with great routes and hands and a burner who rounds off his breaks can both "
+     "be a 90, so look at the skills and not only at the number. A player who changes position moves to the new "
+     "position's scale as he learns it."),
     ("Development", "Each offseason a player grows, holds or declines depending on age, potential, work ethic, "
                     "coaching, playing time, production, injuries, scheme fit, mentors and some luck. Playing "
                     "time counts his starts or his share of the snaps, whichever is more, so a rotation player "

@@ -20,6 +20,7 @@ import injuries as inj_mod
 import position_fit as fit
 import reputation
 import scheme_ovr
+import skill_scale
 import season as season_mod
 import ui_columns
 import ui_hover
@@ -355,7 +356,7 @@ class PlayerPage(DetailPage):
                 lay.addSpacing(6)
             lay.addWidget(h_label(group, "h3"))
             for key, name in self._skill_rows(group):
-                v = self.p.attrs[key]
+                v = self.p.skill(key)
                 lay.addWidget(AttrBar(name, v, tip=f"{name} {v} — {ATTRIBUTE_DESC.get(key, '')}"))
         lay.addStretch(1)
         return box
@@ -490,7 +491,7 @@ class PlayerPage(DetailPage):
 
     def _spokes(self):
         """Up to six averages for the radar: his position's skills, then speed, power, durability and mind."""
-        a = self.p.attrs
+        a = skill_scale.skills(self.p)
 
         def mean(keys):
             return sum(a[k] for k in keys) / len(keys)
@@ -590,8 +591,8 @@ class PlayerPage(DetailPage):
                 for key, (label, abbr, group) in ATTRIBUTES.items():
                     if group == g:
                         from glossary import ATTRIBUTE_DESC
-                        card.add(AttrBar(label, p.attrs[key],
-                                         tip=f"{label} ({abbr}) {p.attrs[key]} — {ATTRIBUTE_DESC.get(key, '')}"))
+                        card.add(AttrBar(label, p.skill(key),
+                                         tip=f"{label} ({abbr}) {p.skill(key)} — {ATTRIBUTE_DESC.get(key, '')}"))
                 card.body.addStretch(1)
                 grid.addWidget(card, i // cols, i % cols)
             # Role ratings

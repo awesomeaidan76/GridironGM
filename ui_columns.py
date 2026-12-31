@@ -245,7 +245,7 @@ COLUMNS = [
 ]
 # Every skill by its short name (SPD, ACC, THP...), between the ratings and the contract
 def _skill(key):
-    return lambda p, c: attr_cell(p.attrs.get(key, 0)) if skills_known(p) else cell("—", 0)
+    return lambda p, c: attr_cell(p.skill(key)) if skills_known(p) else cell("—", 0)
 
 
 _SKILLS, _seen = [], {x[0] for x in COLUMNS}
