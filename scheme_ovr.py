@@ -9,8 +9,9 @@ roles it gets the most out of, "-" roles it wastes), so the same ratings read hi
 system that suits them and lower in one that doesn't (a versatile receiving back who is a
 90 in general can read 83 in a power-run offense).
 
-It is the staff's view of fit, worked out from his real attributes. The match engine plays
-the attributes themselves, so the number changes nothing on the field by itself; it shapes
+It is the staff's view of fit, worked out from his real attributes. On the field a share of it goes into
+his game-day form (engine.GameSim._fit_form, FIT_FORM points per point of edge, scaled by the
+scheme_fit_strength setting): a man who suits the system gets called into what he does best. It also shapes
 how coaches order the depth chart and how front offices value players
 (front_office.player_mult), and it moves whenever a club changes systems.
 

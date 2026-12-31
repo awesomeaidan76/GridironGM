@@ -138,8 +138,9 @@ RATING_DESC = [
      "the roles the system wants, so a versatile receiving back who is a 90 in general can be an 83 in a power-run "
      "offense and a 94 in an Air Raid. A good fit adds at most about 6 points, a poor fit costs at most about 10, "
      "and positions a system has no special demands at (and kickers) read their usual OVR. It is the staff's "
-     "opinion of fit from his real attributes: on the field he plays those attributes, and the play calls a "
-     "system makes are what reward the fit. CPU coaches lean on it when they order the depth chart, and front "
+     "opinion of fit from his real attributes, and part of it shows on the field: a man who suits the system is "
+     "called into the plays he does best and plays a little above himself, a poor fit a little below (about a "
+     "third of the gap the number shows, set by the Scheme fit on the field slider). CPU coaches lean on it when they order the depth chart, and front "
      "offices when they value trades, free agents and draft prospects (most of all where the coach runs football "
      "operations). It changes whenever he moves clubs or his club hires a coach with a different system."),
     ("Playing out of position", "Anyone can be put at any slot on the depth chart. His rating there (Slot OVR) "
@@ -1314,6 +1315,9 @@ SETTING_DESC = {
         "travel cost (rest after a bye still counts).",
     "home_field_strength": "Crowd noise, travel and familiarity. 1 is about the NFL's real edge, about two "
         "points in an average stadium (more in a loud one, less in a quiet one); 0 removes it, 2 doubles it.",
+    "scheme_fit_strength": "How much a player's fit with his club's system (his scheme overall against his overall) "
+        "changes how he plays: a man who suits the system is called into the plays he does best. 1 gives about a "
+        "quarter of an attribute point per point of fit; 0 makes fit only the staff's opinion.",
     "game_randomness": "How far players and units stray from their usual level on the day. Higher means more upsets, lower "
         "lets the stronger roster win more often.",
     "momentum": "How much big plays and scores lift one sideline and rattle the other for the next few plays. 0 turns "

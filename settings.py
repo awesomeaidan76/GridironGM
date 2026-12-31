@@ -35,6 +35,7 @@ SPEC = {
     # ── Match engine ─────────────────────────────────────────────────────────
     "home_field_advantage": (True, "Match Engine", "Home field advantage", "bool", None),
     "home_field_strength": (1.0, "Match Engine", "Home field strength", "float", (0.0, 3.0, 0.1)),
+    "scheme_fit_strength": (1.0, "Match Engine", "Scheme fit on the field", "float", (0.0, 3.0, 0.1)),
     "game_randomness":     (1.0, "Match Engine", "Game-day randomness", "float", (0.2, 2.5, 0.1)),
     "momentum":            (1.0, "Match Engine", "In-game momentum swings", "float", (0.0, 3.0, 0.1)),
     "streakiness":         (1.0, "Match Engine", "Hot and cold streaks between games", "float", (0.0, 2.0, 0.1)),

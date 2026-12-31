@@ -38,6 +38,7 @@ import gameday
 import live_stats
 import substitutions as sub
 import proficiency
+import scheme_ovr
 from coach import sit_tendency, SCHEME_EXECUTION
 from ratings import play_grade_from_ca, OVR_MID
 
@@ -98,6 +99,7 @@ EARLY_LEAN = 0.60          # how much a coordinator's 1st and 2nd down habit cou
 BUSY = (0.11, 0.015)        # in a game, extra coverage for each target past six (the second number grows with the square)
 SACK_HELP = 0.35            # in a game, extra help toward a rusher for each sack past his first
 QB_CARRIES = (6, 0.25)      # after this many runs in a game a staff starts sparing its quarterback, by this much a carry
+FIT_FORM = 0.25           # attribute points on the field per point of scheme fit (scheme_ovr.delta: +6 to -10)
 WEEKLY_FORM = 0.85         # game-to-game swings; season_form.py carries the rest of a man's ups and downs
 RUN_BASE_MEAN = 2.1        # the sure part of a run's gain before blocking and matchups
 READ_ORDER_SD = 0.9       # how much the play design, not the pecking order, decides the first read
@@ -610,6 +612,7 @@ class GameSim:
             u = unit["off"] if p.position in OFF_POS else unit["def"] if p.position in DEF_POS else 0.0
             f = personal + season_form.points(p, self.res.season) * self.rand_scale + u + hfa + morale + motivation + lead + room
             f += p.legs                            # tired or fresh late in the season (legs.py)
+            f += self._fit_form(p, team)
             if p.id in line:
                 f += line_f
             if self.playoff:
@@ -621,6 +624,18 @@ class GameSim:
             steady = (getattr(side, "leadership", 70) - 70) / 100.0 + (chem - 55.0) / 300.0
             self.mom_sens[p.id] = sign * (1.35 - temper / 100.0 * 0.8) * (1.0 - steady * 0.6)
         self.res.starters.update(pl.id for pl in self._starter_list(side))
+
+    def _fit_form(self, p, team):
+        """
+        Scheme fit on the field: a man whose game suits what his club runs (scheme_ovr.delta, read from
+        whoever runs that side: the coordinator where the head coach hands it over) gets called into the
+        plays he does best, and one who doesn't gets asked for things he does poorly. A share of the
+        staff's fit edge, in attribute points; fit is close to zero on average among starters.
+        """
+        k = FIT_FORM * settings["scheme_fit_strength"]
+        if not k:
+            return 0.0
+        return k * scheme_ovr.delta(p, team)
 
     def _starter_list(self, side):
         lu = side.lu
