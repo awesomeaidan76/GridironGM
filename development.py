@@ -471,7 +471,7 @@ def veteran_swing(player, last_season):
         form = 0.0
     up *= math.exp(VET_FORM * form)
     down *= math.exp(-VET_FORM * form)
-    star = math.exp(VET_STAR[1] * max(0.0, player.grade - VET_STAR[0]))
+    star = math.exp(VET_STAR[1] * max(0.0, player.play_grade - VET_STAR[0]))
     up /= star
     down *= star
     if sum(w for (yr, _, w) in player.injury_history if yr == last_season) >= 8:

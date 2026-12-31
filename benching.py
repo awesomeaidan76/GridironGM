@@ -62,7 +62,7 @@ STAR_OWNERS = {"Showman": 0.25, "Meddler": 0.20, "Win-at-All-Costs": -0.10}
 
 def expected(p):
     mean, mid, slope = EXPECT.get(p.position, (72.0, 64.0, 0.6))
-    return mid + slope * (p.grade - mean)
+    return mid + slope * (p.play_grade - mean)
 
 
 def record(p, line):

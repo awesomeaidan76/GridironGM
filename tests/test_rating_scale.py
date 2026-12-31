@@ -7,7 +7,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import scheme_ovr                                                               # noqa: E402
 from player import generate_player                                              # noqa: E402
-from ratings import (OVR_ANCHORS, SHOWN_TOP, ca_from_ovr, grade_from_ca,         # noqa: E402
+from ratings import (OVR_ANCHORS, SHOWN_TOP, ca_from_ovr, grade_from_ca, play_grade_from_ca,   # noqa: E402
                      grade_from_shown, ovr_from_ca, shown_from_grade)
 
 
@@ -30,11 +30,36 @@ def test_order_never_changes():
         assert v == sorted(v)
 
 
+def test_every_position_can_reach_99():
+    for pos in OVR_ANCHORS:
+        assert ovr_from_ca(200, pos) == 99
+        assert ovr_from_ca(200, pos) > ovr_from_ca(180, pos) or pos == "FB"
+
+
+def test_only_the_top_quarter_of_quarterbacks_is_raised():
+    mu, sd = OVR_ANCHORS["QB"]
+    assert grade_from_ca(mu, "QB") == 74                  # an average starter reads as before
+    assert grade_from_ca(mu + 0.6 * sd, "QB") == 79       # so does one just inside the top third
+    # further up he stands above a player as far ahead of his own position
+    m, d = OVR_ANCHORS["OT"]
+    assert grade_from_ca(mu + 1.5 * sd, "QB") >= grade_from_ca(m + 1.5 * d, "OT") + 3
+
+
+def test_field_formulas_keep_the_scale_they_were_tuned_on():
+    """Target shares, expected game grades and star drops must not follow the raised top."""
+    for pos in OVR_ANCHORS:
+        for ca in range(1, 201):
+            low, high = play_grade_from_ca(ca, pos), grade_from_ca(ca, pos)
+            assert low <= high
+            if high <= 80:
+                assert low == high
+
+
 def test_the_two_scales_convert_both_ways():
     for g in range(20, 100):
         assert abs(grade_from_shown(shown_from_grade(g)) - g) < 1e-9
     for pos in OVR_ANCHORS:
-        for ovr in range(45, 87):
+        for ovr in range(45, 99):
             assert abs(ovr_from_ca(ca_from_ovr(ovr, pos), pos) - ovr) <= 1
 
 
