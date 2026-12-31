@@ -425,6 +425,9 @@ class Player:
     club_before = None      # (club, seasons there before the league's records began): new leagues only
     college_honour = None   # "College Player of the Year" / "All-American" (reputation.prospect_hype)
     college_career = None   # {"seasons": [...], "injuries": [(season, injury, games)], "final", "raw", "pct"} (college.py)
+    college_trouble = None  # ("suspended" / "arrested", season, what happened) before the draft (homework.py)
+    old_injury = None       # college injury that never healed right: {"region", "name", "year", "risk"} (homework.py)
+    draft_report = None     # what the user's staff believed on the day they drafted him (homework.report)
     incidents = None        # [season] off-field incidents (reputation.weekly_incidents)
     rapport = None          # {teammate id: games played together} QB-receivers and linemen (locker_room.py)
     mood_carry = 0.0        # fraction of a morale point the room has built up (locker_room._morale_drift)

@@ -201,6 +201,19 @@ RATING_DESC = [
      "future starters underneath. Most go in the late rounds or undrafted, and many never get their chance. Scouting "
      "a prospect thoroughly shows you part of it. Once he is on your roster your coaches see what they have; other "
      "clubs catch on after a season or two."),
+    ("Pre-draft visits", "Between the end of the season and the draft you can bring in 30 prospects. An interview shows what a man "
+     "is really like, your doctors look at him again, and your scouts learn a little more about his game. Other clubs do the "
+     "same with their own lists. Your scouts use any visits you leave. Draft > Interviews and medicals."),
+    ("Character and trouble", "Work ethic decides much of how a young player develops, and a short fuse brings penalties, "
+     "headlines and friction. Clubs let a prospect with a red flag slide, cautious ones further than gamblers. Players "
+     "suspended by their college often are poor workers or hotheads. An arrest without a charge scares clubs too, but says "
+     "nothing about the player."),
+    ("Medical grades", "A long injury in college may heal completely, or leave that part of the body likelier to go again for his "
+     "whole career. Doctors read it from an exam and can be wrong both ways. A player who failed his physical can still "
+     "have a career, and is often there much later than his talent says."),
+    ("When scouts disagree", "Every scout has his own view of how good a prospect can be. Your club's estimate stays the same; a "
+     "split tells you how sure to be of it. Good judges of potential, and the scout who covers his region, are right more "
+     "often, and now and then one of them sees a sleeper everybody else has missed."),
     ("Tiers", "Elite 90+, Pro Bowl 84-89, Starter 76-83, Rotation 71-75, Backup 65-70, Fringe below 65."),
     ("Team ratings (OVR / OFF / DEF)", "A club's standing in its own league this season, built from its starters "
      "at every position. 74 is the league's average club in each unit; a few points either way is a small edge, "
@@ -971,7 +984,18 @@ COLUMN_DESC = {
            "edge in close playing-time calls.",
     "Hype": "How famous he is before he plays a down: draft-board talk, and national fame for a College Player of "
             "the Year or an All-American. Fame from college fades if he does not play well.",
-    "Personality": "How the staff read his character: work ethic, temperament and ambition.",
+    "Personality": "How the staff read his character: work ethic, temperament and ambition. For a prospect it is only what "
+                   "they have heard; a visit brings it closer to the truth.",
+    "Character": "Your staff's verdict on what a prospect is like: Model pro, High character, No concerns, Questions or Red "
+                 "flag. Before a visit it rests on what his school says and leans toward ordinary. A star means he was in "
+                 "trouble in college. They can be wrong.",
+    "Medical": "Your doctors' grade from the combine: Cleared, Minor concern, Major concern or Failed. Only a long injury in "
+               "college raises a doubt. They look again on a visit, and other clubs' doctors may disagree.",
+    "Scouts": "Whether your scouts agree on how good he can be: Agree, Mixed (5 to 9 rating points between the highest and the "
+              "lowest) or Split (10 or more). Hover for each man's number.",
+    "Visit": "Whether you brought him in before the draft.",
+    "Arguments": "Won and lost: when your scouts were split on a prospect, who turned out right three seasons later, the one "
+                 "highest on him or the one lowest.",
     "Archetype": "The kind of player he is at his position (for example Power Back or Slot Receiver).",
     "Arch": "The kind of player he is at his position (for example Power Back or Slot Receiver).",
     "Role": "His best role at his position and his rating in it.",

@@ -18,6 +18,7 @@ import draft_classes
 import free_agency as fa
 import front_office as fo
 import grades
+import homework
 import identity
 import injuries as inj_mod
 import position_fit as fit
@@ -37,6 +38,7 @@ from ratings import (ATTRIBUTES, ATTRIBUTE_GROUPS, HIDDEN_TRAITS, POSITION_DISPL
                      POSITION_WEIGHTS, POSITIONS, ovr_tier)
 from settings import settings
 from stats import merge, passer_rating, punt_avg, summary_line, total_tackles
+from ui_card import homework_cells
 from ui_dialogs import CapMoveDialog, CompareDialog, KeepDialog, OfferDialog, PositionChangeDialog
 from ui_art import Face, badge_icon
 
@@ -260,7 +262,7 @@ class PlayerPage(DetailPage):
         left.addWidget(ShortLabel(f"{where} · {dr} · {p.college} · {p.hometown}", "bandnote"))
         chips = QHBoxLayout()
         chips.setSpacing(5)
-        chips.addWidget(Chip(personality(p)))
+        chips.addWidget(Chip(personality(p, homework.seen_traits(lg, user, p))))
         chips.addWidget(Chip(p.development_stage()))
         sp = speed_word(p, user)
         if sp and sp != "Steady":
@@ -501,7 +503,8 @@ class PlayerPage(DetailPage):
                  ("Reputation", f"{p.reputation} · {reputation.label(p.reputation)}", column_tip("Rep")),
                  ("Durability", str(p.attrs["injury_resistance"]) if known else "—",
                   "How well he resists injuries." if known else NO_FILM),
-                 ("Condition", inj_mod.conditioning_label(inj_mod.conditioning(p)), "How fit he is to play now.")]
+                 ("Condition", inj_mod.conditioning_label(inj_mod.conditioning(p)) if known else "—",
+                  "How fit he is to play now." if known else NO_FILM)]
         if p.team and not p.retired:
             yrs = reputation.tenure(p)
             fav = reputation.fan_favourite(p)
@@ -687,8 +690,9 @@ class PlayerPage(DetailPage):
                 groups = groups + ["_situations"]
             # Personality
             card = Card("Personality")
+            seen = homework.seen_traits(self.lg, self.lg.user_team, p)
             for trait, desc in HIDDEN_TRAITS.items():
-                v = p.hidden.get(trait, 50)
+                v = int(seen.get(trait, 50))
                 label = trait.replace("_", " ").title()
                 if settings["show_hidden_stats"]:
                     card.add(AttrBar(label, v, tip=desc))
@@ -826,6 +830,16 @@ class PlayerPage(DetailPage):
         facts.append(("Games missed", f"{missed}" + (f": {hurt}" if hurt else ""), "Games he missed with injuries in college."))
         if p.college_honour and done:
             facts.append(("Honour", p.college_honour, ""))
+        if p.college_trouble:
+            facts.append(("Trouble", p.college_trouble[2], column_tip("Character")))
+        if prospect and user is not None:
+            c = homework_cells(lg, user, p)
+            facts.append(("Character", f"{homework.read(lg, user, p)[1]}. {homework.read_text(lg, user, p)}", column_tip("Character")))
+            if homework.exam_done(lg):
+                facts.append(("Medical", homework.medical_text(lg, user, p), column_tip("Medical")))
+            facts.append(("Your scouts", f"{c['scouts']['text']}. {c['scouts']['tip'] or ''}", column_tip("Scouts")))
+        elif p.draft_report:
+            facts.append((f"On draft day {p.draft_report['year']}", homework.report_text(p.draft_report), "What your staff believed when you drafted him."))
         grid = QGridLayout()
         grid.setHorizontalSpacing(GAP * 2)
         grid.setColumnStretch(1, 1)

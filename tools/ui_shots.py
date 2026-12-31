@@ -254,6 +254,23 @@ def main():
             app.processEvents()
             print(f"{name:16} {(time.perf_counter() - t0) * 1000:5.0f} ms")
             shoot(win, name)
+    if wanted("homework") and lg.draft_class:
+        # Interviews and medicals (--save a league between the season and the draft), a visit, the College tab, the scouts
+        import homework
+        win.goto("draft")
+        drs = win.screens["draft"]
+        drs._set_view("homework")
+        homework.staff_visits(lg, lg.user_team)
+        lg.visits[lg.user_abbr] = lg.visits[lg.user_abbr][:18]
+        drs.refresh()
+        row = next((i for i, p in enumerate(lg.draft_class) if homework.visited(lg, lg.user_team, p) and
+                    (p.college_trouble or homework.old_scare(p))), 0)
+        drs.table.selectRow(row)
+        shoot(win, "homework")
+        win.open_player(lg.draft_class[row].id)
+        win.screens["player"].open_tab("_college_tab")
+        shoot(win, "homework_player")
+        drs._set_view("board")
     if wanted("depth"):
         # The depth chart's other units and a two-back set
         win.goto("depth")
