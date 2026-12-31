@@ -18,7 +18,7 @@ talking until the next phase of the calendar.
 import random
 import zlib
 
-from contracts import asking_salary, contract_length, fmt_money, market_value, min_salary
+from contracts import asking_salary, contract_length, deal_length, fmt_money, market_value, min_salary
 
 AGENT_STYLES = {
     "Hardball":  {"tough": 0.85, "patience": 4, "drop": 0.010,
@@ -195,15 +195,18 @@ def _state(lg, team, p, resign):
     stamp = (lg.year, lg.phase)
     if st is None or st.get("stamp") != stamp or st.get("team") != team.abbr:
         ag = agent(p)
-        yrs = contract_length(p) if not resign else max(1, min(5, contract_length(p) + (1 if p.age >= 29 else 0)))
+        yrs = deal_length(p, lg.salary_cap) if not resign else max(1, min(5, contract_length(p) + (1 if p.age >= 29 else 0)))
         st = {"stamp": stamp, "team": team.abbr, "round": 0, "patience": ag["patience"], "closed": False,
               "years_pref": yrs, "resign": resign, "history": []}
         talks[key] = st
     return st
 
 
-def demands(lg, team, p, resign, mood=1.0):
-    """What the player wants: average per year, years, guaranteed share and bonus share."""
+def demands(lg, team, p, resign, mood=1.0, years=None):
+    """
+    What the player wants: average per year, years, guaranteed share and bonus share.
+    years: skip his talks with the user (a CPU club's offer, already at the length he wants).
+    """
     from free_agency import team_appeal
     cap = lg.salary_cap
     ask = asking_salary(p, cap, mood)
@@ -213,11 +216,12 @@ def demands(lg, team, p, resign, mood=1.0):
         ask *= 1.10 - (team_appeal(lg, team, p) - 0.8) * 0.5
     ag = agent(p)
     ask *= 0.97 + ag["tough"] * 0.08
-    st = _state(lg, team, p, resign)
+    if years is None:
+        years = _state(lg, team, p, resign)["years_pref"]
     q = _quality(p)
     pr = priorities(lg, team, p, resign)
     g_pref = min(0.85, 0.12 + 0.50 * q ** 1.2 + pr["security"] * 0.35)
-    return {"apy": max(min_salary(cap), int(ask)), "years": st["years_pref"],
+    return {"apy": max(min_salary(cap), int(ask)), "years": years,
             "guar": g_pref, "bonus": g_pref * 0.55, "prio": pr, "agent": ag}
 
 

@@ -25,13 +25,26 @@ def active_count(team):
     return sum(1 for p in team.roster if rr.is_active(p))
 
 
+# What free agents ask for against their market value: by round of the market, then after the draft
+MOOD = [1.05, 1.01, 0.96, 0.88, 0.78]
+MOOD_LATE = [0.68, 0.56, 0.46]
+MOOD_CAMP, MOOD_OPENING, MOOD_SEASON = 0.46, 0.44, 0.42
+
+
 def mood(lg):
     """Free agents get cheaper the longer they sit unsigned."""
     if lg.phase == "regular":
-        return 0.80 if lg.week > 3 else 0.9
+        return MOOD_SEASON if lg.week > 3 else MOOD_OPENING
     if lg.phase == "preseason":
-        return 0.88
-    return 1.0 + max(0, 2 - lg.fa_wave) * 0.04
+        return MOOD_CAMP
+    if lg.phase == "free_agency":
+        return MOOD[min(lg.fa_wave, len(MOOD) - 1)]
+    if lg.phase == "draft":
+        if lg.market_year != lg.year:
+            return 1.0                       # a save from when the draft came first
+        late = lg.fa_wave - len(MOOD)        # while clubs draft he waits, at what they last turned down
+        return MOOD_LATE[min(late, len(MOOD_LATE)) - 1] if late > 0 else MOOD[-1]
+    return 1.0
 
 
 def asking(lg, p):
@@ -211,81 +224,7 @@ def ai_extensions(lg, team):
     return done
 
 
-def ai_free_agency_wave(lg, max_signings=3):
-    """
-    Each AI team works the market according to its front office: how much the
-    plan and owner let it spend, whether the GM chases stars or bargains,
-    whether a rebuilding club will look at anyone over 29, and whether an
-    analytics GM passes on mid-priced veterans to protect compensatory picks.
-    """
-    teams = [t for t in lg.teams.values() if t.abbr != lg.user_abbr]
-    random.shuffle(teams)
-    teams.sort(key=lambda t: -t.cap_space(lg.salary_cap) * fo.spend_factor(t) * random.uniform(0.6, 1.4))
-    aggr = settings["ai_fa_aggression"]
-    eager = max(1.0, aggr)           # above 1 clubs also pay more, save less room and settle for smaller upgrades
-    wave = getattr(lg, "fa_wave", 0)
-    signed = 0
-    for team in teams:
-        g = fo.gm_of(team)
-        mode = fo.plan_of(team)
-        spend = fo.spend_factor(team) * fo.wealth(lg, team)
-        if revenue.floor_gap(lg, team):
-            spend = max(spend, 1.0)          # it has to spend: the league's floor is a four-year count
-        limit = max(1, int(round(max_signings * min(1.4, 0.55 + spend * 0.45) * eager)))
-        needs = fo.needs(team)
-        ranked = sorted(needs.items(), key=lambda kv: -kv[1])
-        # Star-chasers (and clubs out to land a star) look at the best names first, whatever the
-        # depth chart says
-        hunt = g is not None and (g.t("stars") >= 0.72 or "Land a star" in fo.focus_of(team))
-        if hunt and wave <= 1 and spend >= 0.9:
-            top = sorted({p.position for p in lg.free_agents if p.grade >= 82},
-                         key=lambda pos: -needs.get(pos, 0))
-            ranked = [(pos, max(needs.get(pos, 0), 0.12)) for pos in top[:2]] + \
-                [kv for kv in ranked if kv[0] not in top[:2]]
-        n = 0
-        for pos, need in ranked[:8]:
-            if n >= limit or need < 0.10 / aggr:
-                break
-            if active_count(team) >= roster_limit(lg):
-                break
-            at_pos = sorted((x.ca for x in team.players_at(pos)), reverse=True)
-            starters = {"WR": 3, "OT": 2, "IOL": 3, "DT": 2, "EDGE": 2, "LB": 3,
-                        "CB": 3, "S": 2}.get(pos, 1)
-            bar = at_pos[starters - 1] if len(at_pos) >= starters else 0
-            if len(at_pos) < ROSTER_MINIMUM[pos]:
-                bar = min(bar, 70)
-            cands = [p for p in lg.free_agents if p.position == pos and p.ca > bar + 3 / eager]
-            if mode in ("Rebuild", "Tank", "Youth Movement", "Cap Reset"):
-                cands = [p for p in cands if p.age <= 28 or p.grade < 72]
-            if pos == "QB" and "Develop the young QB" in fo.focus_of(team):
-                cands = [p for p in cands if p.age < 27 or p.grade < 70]     # nobody to block the kid
-            if g is not None and g.t("analytics") >= 0.7 and wave <= 1:
-                # protect compensatory picks: skip mid-priced veterans who left another club
-                cands = [p for p in cands if not (p.fa_origin and p.fa_origin[0] != team.abbr
-                                                  and 72 <= p.grade < 82 and random.random() < 0.6)]
-            if not cands:
-                continue
-            space = team.cap_space(lg.salary_cap) - min_salary(lg.salary_cap) * 4 - fo.cap_reserve(lg, team) / eager
-            if g is not None and g.t("cap_disc") >= 0.75 and g.t("stars") < 0.45:
-                cands.sort(key=lambda p: -(player_value(p) + fo.fit_ca(team, p)
-                                           - asking(lg, p) / lg.salary_cap * 400))
-            else:
-                cands.sort(key=lambda p: -(player_value(p) + fo.fit_ca(team, p)))
-            for p in cands[:6]:
-                ask = asking(lg, p)
-                appeal = team_appeal(lg, team, p)
-                mult = 1.0
-                if g is not None:
-                    mult = 1.0 + (g.t("stars") - 0.5) * 0.12 - (g.t("cap_disc") - 0.5) * 0.10
-                price = int(ask * mult * (1.08 - (appeal - 0.8) * 0.4) * random.uniform(0.95, 1.08)
-                            * (1 + 0.2 * (eager - 1)))
-                act = 0.75 + (fo.activity(team) - 0.5) * 0.4
-                if price <= space * min(1.0, spend * eager) and random.random() < act * aggr:
-                    sign(lg, team, p, price, contract_length(p))
-                    n += 1
-                    signed += 1
-                    break
-    return signed
+FILLER_ASK = 2.5       # a player asking more than this many minimum salaries won't sign for one
 
 
 def ai_fill_minimums(lg, team):
@@ -300,8 +239,9 @@ def ai_fill_minimums(lg, team):
                 p.years_pro = random.randint(1, 4)
                 lg.free_agents.append(p)
                 cands = [p]
-            p = max(cands, key=player_value)
             sal = min_salary(lg.salary_cap)
+            cheap = [p for p in cands if asking(lg, p) <= sal * FILLER_ASK]     # good players don't play for the minimum
+            p = max(cheap, key=player_value) if cheap else min(cands, key=lambda p: asking(lg, p))
             sign(lg, team, p, sal, 1, quiet=True)
             lg.add_transaction(f"{team.abbr} signed {p.position} {p.name} (minimum)")
             counts[pos] += 1
@@ -394,7 +334,7 @@ def in_season_moves(lg):
             if not cands:
                 continue
             p = max(cands, key=lambda x: x.ca)
-            sign(lg, team, p, max(min_salary(lg.salary_cap), int(asking(lg, p) * 0.6)), 1,
+            sign(lg, team, p, max(min_salary(lg.salary_cap), int(asking(lg, p) * 0.9)), 1,
                  quiet=True)
             lg.add_transaction(f"{team.abbr} signed {p.position} {p.name} (injury replacement)")
 

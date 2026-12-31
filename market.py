@@ -331,7 +331,7 @@ def depth_churn(lg):
         worst = mine[0]
         if best.ca <= worst.ca + 6:
             continue
-        cost = max(min_salary(lg.salary_cap), int(fa.asking(lg, best) * 0.7))
+        cost = max(min_salary(lg.salary_cap), int(fa.asking(lg, best)))
         if settings["hard_cap"] and team.cap_space(lg.salary_cap) < cost:
             continue
         fa.release(lg, team, worst, quiet=True)
@@ -453,7 +453,7 @@ def maybe_offer_user(lg, chance=0.35):
 
 def _clock(lg):
     """A simple counter that moves with weeks and offseason phases."""
-    order = ["regular", "playoffs", "season_end", "resign", "draft", "free_agency", "preseason"]
+    order = ["regular", "playoffs", "season_end", "resign", "free_agency", "draft", "preseason"]
     return lg.year * 100 + order.index(lg.phase) * 20 + (lg.week if lg.phase == "regular" else 0)
 
 

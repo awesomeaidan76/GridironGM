@@ -70,6 +70,21 @@ def contract_length(player):
     return random.randint(1, 2)
 
 
+# Free-agent deals: average years by yearly pay as a share of the cap (NFL signings 2021-2025: 3.7 at the top,
+# 3.4, 2.7, 2.3, 2.2 and 1.5 for $2-5M a year). Under the last line: a year at a time.
+DEAL_YEARS = [(0.075, 3.7), (0.056, 3.4), (0.038, 2.7), (0.028, 2.3), (0.019, 2.2), (0.008, 1.5), (0.0, 1.15)]
+
+
+def deal_length(player, cap):
+    """Years on a free agent's deal: better players get longer ones, older players shorter ones."""
+    share = market_value(player, cap) / cap
+    years = next(y for s, y in DEAL_YEARS if share >= s)
+    years += 0.5 if player.age <= 26 else 0.2 if player.age <= 28 else -0.3 if player.age <= 30 else -0.9
+    if player.age <= 25 and expected_growth(player) >= PROVE_IT and player.hidden.get("ambition", 50) >= 50:
+        years = min(years, 2.5)              # he bets on himself: another deal once he has arrived
+    return max(1, min(5, int(years + random.random())))
+
+
 def rookie_salary(pick, cap):
     """Rookie wage scale by overall pick number (1 = first overall)."""
     import math

@@ -382,7 +382,8 @@ def season_end_ps(lg):
 # ── Draft picks as assets ─────────────────────────────────────────────────────
 
 def next_draft_year(lg):
-    if lg.phase in ("regular", "playoffs", "season_end", "resign", "draft"):
+    if lg.phase in ("regular", "playoffs", "season_end", "resign", "draft") or \
+            (lg.phase == "free_agency" and lg.draft_class):
         return lg.year + 1
     return lg.year + 2
 
