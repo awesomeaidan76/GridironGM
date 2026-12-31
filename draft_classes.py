@@ -307,7 +307,7 @@ def star_archetypes(all_weights, pos, n, rng=random):
 #   why        what in the league makes it likelier: position groups whose fame and money are up, and
 #              league averages {key: (typical, spread)}, spread < 0 when a low value brings it
 #   reason     what the news says when no star player explains it
-ERA_START = (0.45, 0.12)                # chance a year that a movement starts: with none running, with one running
+ERA_START = (0.45, 0.16)                # chance a year that a movement starts: with none running, with one running
 ERA_HEAT = 0.55                         # heat of a new movement (1 = full strength); below ERA_COLD it is over
 ERA_COLD, ERA_MAX = 0.30, 1.25
 ERA_PULL, ERA_LUCK = 0.22, 0.15         # heat a year from what the league calls for, and by chance
@@ -741,7 +741,7 @@ def current(lg):
 JUDGE_AFTER = 4          # seasons a class has played before it is judged (and again every season to 12)
 JUDGE_UNTIL = 12
 HIT, STAR = 84, 90       # peak overall: Pro Bowl level, elite
-STRONG_GROUP_AT, LEGEND_AT, LEGEND_MIN = 2.4, 3.0, 3   # a group this far above a typical class (spreads), and at least this many of them
+STRONG_GROUP_AT, LEGEND_AT, LEGEND_MIN = 2.4, 4.6, 3   # a group this far above a typical class (spreads), and at least this many of them
 GEMS_AT, FOOLS_AT = 0.32, 0.8      # share of its best players drafted from round 5 on; a hyped class this far short
 GOLDEN_AT, BUST_AT = 1.35, 0.65  # the whole class against a typical one
 # A typical class at JUDGE_AFTER seasons and later: (players who reached Pro Bowl level, elite), all positions.
