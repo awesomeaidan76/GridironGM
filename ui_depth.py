@@ -21,7 +21,7 @@ from ui_menu import ShortLabel, label as text_label, panel
 from ui_screens_club import Screen
 from ui_theme import GAP, PAGE, T, accent, attr_color, fill_css, ovr_color, overall_color
 from ui_widgets import (ALIGN_CENTER, ALIGN_RIGHT, Card, DataTable, DragTable, cell, clear_layout, divider, h_label,
-                        info, ovr_cell)
+                        info, ovr_cell, pot_value_cell)
 
 # ── Depth chart ───────────────────────────────────────────────────────────────
 
@@ -576,7 +576,7 @@ class DepthChartScreen(Screen):
                 pot = cell("", 0)
             else:
                 top = p.pot_range_at(slot, scouting)[1]
-                pot = cell(top, top, color=overall_color(top))
+                pot = pot_value_cell(top)
             rows.append([cell((f"{i + 1} 🔒" if p.id in locks else i + 1) if on_list else "—", i,
                               tip="Locked: auto sort never moves him" if p.id in locks else None),
                          cell(p.name, bold=starter, color=accent() if starter else None,

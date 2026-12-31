@@ -19,7 +19,7 @@ from league import TEAM_DATA
 from settings import settings
 from ui_theme import GAP, ICON_DIR, PAGE, RAINBOW, ROW, T, accent, badge_css, club_tint, display_name, team_color
 from ui_widgets import (ALIGN_CENTER, Card, DataTable, StatTile, TeamBadge, cell, clear_layout, confirm,
-                        divider, h_label, info, money, ovr_cell, team_cell)
+                        divider, h_label, info, money, ovr_cell, set_window_mode, team_cell)
 
 ALIGN_RIGHT = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
 LINE = 1                        # panels touch, with one line between them
@@ -302,6 +302,8 @@ class MainMenu(QDialog):
         self.setObjectName("menu")
         self.resize(1440, 900)
         self.setMinimumSize(1080, 660)
+        if settings["window_mode"] != "window":
+            set_window_mode(self)
         self.choice = self.path = self.club = self.screen = None
         self.careers = save_manager.careers()
         self.saves = len(save_manager.list_saves())
@@ -996,6 +998,6 @@ class LoadDialog(QDialog):
 
     def _delete(self):
         path = self.table.selected_key()
-        if path and confirm(self, "Delete save", "Delete this save file permanently?"):
+        if path and confirm(self, "Delete save", "Delete this save file permanently?", always=True):
             save_manager.delete(path)
             self.refresh()

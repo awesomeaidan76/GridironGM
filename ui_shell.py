@@ -13,7 +13,7 @@ from menu_summary import _ordinal
 from season import PHASE_TITLES, playoff_pairs, playoff_round_name
 from settings import settings
 from ui_menu import ShortLabel, icon, label
-from ui_theme import T, club_tint
+from ui_theme import RAINBOW, T, club_tint
 from ui_widgets import ALIGN_RIGHT, TeamBadge, clear_layout, h_label, money
 
 # group key, title, icon, [(screen key, title)]
@@ -255,7 +255,10 @@ class Band(QFrame):
         val = label(str(value) + (f" <span style='font-size:{settings['font_size'] - 1}px; color:{T('text2')}'>"
                                   f"{small}</span>" if small else ""), "bandvalue", color, ALIGN_RIGHT)
         val.setTextFormat(Qt.TextFormat.RichText)
-        col.addWidget(val)
+        if color == RAINBOW:                       # a badge hugs its number; plain numbers line up on the right
+            col.addWidget(val, 0, ALIGN_RIGHT)
+        else:
+            col.addWidget(val)
         if under:
             col.addWidget(label(under, "bandnote", align=ALIGN_RIGHT))
         if tip:
@@ -289,7 +292,7 @@ class ClubBand(Band):
         self.name = h_label(team.full_name, "bandname")
         names.addWidget(self.name)
         names.addWidget(ShortLabel(f"Head coach {team.coach.name} · {team.coach.off_scheme} offense · "
-                                   f"{team.coach.def_scheme} defense", "bandnote"))
+                                   f"{team.coach.def_scheme} defense", "bandrole"))
         self.top.addLayout(names, 1)
         rec = lg.standings.get(team.abbr)
         if rec:

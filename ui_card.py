@@ -4,18 +4,19 @@ ui_card.py — the card beside a table of players: a summary of the man you clic
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QFrame, QHBoxLayout, QPushButton, QScrollArea, QVBoxLayout, QWidget
 
+import college
 import free_agency as fa
 import reputation
 import season as season_mod
 import staff as staff_mod
 from contracts import market_value
-from ratings import ATTRIBUTES, POSITION_NAMES, key_attributes, ovr_from_ca
+from ratings import ATTRIBUTES, POSITION_NAMES, key_attributes, ovr_from_ca, ovr_tier
 from settings import settings
 from stats import summary_line
 from ui_art import Face
 from ui_menu import ShortLabel, label
 from ui_theme import GAP, T, badge_css, overall_color
-from ui_widgets import (AttrBar, cell, clear_layout, fit_cell, money, personality, pot_cell, speed_cell, trend_cell)
+from ui_widgets import (AttrBar, cell, clear_layout, fit_cell, money, personality, pot_cell, pot_value_cell, speed_cell, trend_cell)
 
 WIDTH = 292
 
@@ -70,6 +71,8 @@ class PlayerCard(QFrame):
     def rating(self, p):
         """The OVR to show; a screen whose table shows another one replaces this."""
         user = self.main.lg.user_team
+        if user is not None and p.team == user.abbr:
+            return p.ovr
         return p.scouted_ovr(user.scouting if user else 10)
 
     # ── Following a table ──
@@ -126,7 +129,7 @@ class PlayerCard(QFrame):
         names = QVBoxLayout()
         names.setSpacing(0)
         names.addWidget(ShortLabel(p.name, "h2"))
-        names.addWidget(ShortLabel(f"{POSITION_NAMES.get(p.position, p.position)} · {p.age}", "sub"))
+        names.addWidget(ShortLabel(f"{POSITION_NAMES.get(p.position, p.position)} · {p.age}", "strong"))
         names.addWidget(ShortLabel(p.college if prospect else team.full_name if team else "Free agent", "muted"))
         head.addLayout(names, 1)
         self.body.addLayout(head)
@@ -148,7 +151,7 @@ class PlayerCard(QFrame):
         for name, text, chip, color in items:
             col = QVBoxLayout()
             col.setSpacing(0)
-            col.addWidget(label(name, "muted"))
+            col.addWidget(label(name, "caps"))
             v = label(text, "h2", color)
             if chip:
                 v.setStyleSheet(badge_css(chip))
@@ -172,7 +175,7 @@ class PlayerCard(QFrame):
         """Rating, fit and potential, side by side."""
         user, show = self.main.lg.user_team, settings["show_ca_number"]
         fit = fit_cell(p, user, ovr, show)
-        self._ratings([("Overall", str(ovr) if show else "—", overall_color(ovr) if show else None, None),
+        self._ratings([("Overall", str(ovr) if show else ovr_tier(ovr), overall_color(ovr) if show else None, None),
                        ("Your scheme", fit["text"], None, fit["color"]), ("Potential", pot["text"], None, pot["color"])])
 
     def _pro(self, p, team):
@@ -193,7 +196,10 @@ class PlayerCard(QFrame):
             rows += [("Asking", money(fa.asking(lg, p))), ("Interest in you", word, color)]
         rows += [("Market value", money(market_value(p, cap))), ("Personality", personality(p))]
         role, rating = p.best_role
-        rows.append(("Archetype", p.archetype or "—") if rookie else ("Best role", f"{role} {rating}"))
+        if not rookie:
+            rows.append(("Best role", f"{role} {rating}"))
+        elif settings["show_archetype"]:
+            rows.append(("Archetype", p.archetype or "—"))
         speed, trend = speed_cell(p, user), trend_cell(p, lg.year)
         rows += [("Development", speed["text"], speed["color"]), ("Trend", trend["text"], trend["color"]),
                  (f"Reputation {p.reputation}", reputation.label(p.reputation))]
@@ -214,10 +220,12 @@ class PlayerCard(QFrame):
         speed = speed_cell(p, user)
         rows = [("Projected", f"Round {p.proj_round}" if p.proj_round and p.proj_round <= 7 else "Undrafted"),
                 ("Board rank", f"#{p.proj_rank}"), ("Scouted", known["text"], known["color"]),
-                ("Region", staff_mod.college_region(p.college)), ("Archetype", p.archetype or "—"),
+                ("Region", staff_mod.college_region(p.college)),
+                *([("Archetype", p.archetype or "—")] if settings["show_archetype"] else []),
                 ("Personality", personality(p)), ("Development", speed["text"], speed["color"]),
                 ("Hype", f"{p.reputation}")]
-        if p.college_honour:
+        rows += college_rows(lg, user, p)
+        if p.college_honour and college.season_done(lg, p):
             rows.append(("College honour", p.college_honour.replace("College ", "")))
         c = combine(lg, p)
         if c:
@@ -236,6 +244,27 @@ class PlayerCard(QFrame):
             self.body.addWidget(note)
 
 
+def college_rows(lg, user, p):
+    """His school, last college season and your scouts' read of his production, for the prospect card."""
+    rows = college.shown_seasons(lg, p)
+    if not rows:
+        return []
+    last = next((r for r in reversed(rows) if r["role"] != "Redshirt" and r["gp"]), rows[-1])
+    out = [("College", f"{p.college} ({college.conference(p.college)})"),
+           (f"{last['y']} team" + (" so far" if last.get("live") else ""), college.record(last)),
+           (f"{last['y']} season", college.line(p.position, last["st"], short=True) if last["st"]
+            else last["role"])]
+    if college.season_done(lg, p):
+        word = college.production_word(p)
+        if word:
+            out.append(("Production", word))
+        read, _d = college.context_read(lg, user, p, staff_mod.estimate(lg, user, p)[0])
+        if read:
+            out.append(("In context", read, T("good") if read.startswith("Better") else
+                        T("bad") if read.startswith("Worse") else None))
+    return out
+
+
 def combine(lg, p):
     """His workout numbers, once the combine has happened."""
     return (p.combine or {}) if lg.phase not in ("regular", "playoffs") else {}
@@ -246,5 +275,5 @@ def prospect_view(lg, team, p):
     est_ca, est_pa, _, err = staff_mod.estimate(lg, team, p)
     known = staff_mod.knowledge(lg, team.abbr, p.id)
     top = ovr_from_ca(max(est_ca, est_pa + err / 2), p.position)          # the highest he could reach
-    return (ovr_from_ca(est_ca, p.position), cell(top, top, color=overall_color(top)),
+    return (ovr_from_ca(est_ca, p.position), pot_value_cell(top),
             cell(f"{known:.0f}%", known, color=T("good") if known >= 70 else T("warn") if known < 30 else None))

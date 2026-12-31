@@ -1063,103 +1063,112 @@ def column_tip(label, group=None):
     return "  /  ".join(f"{name}: {desc}" for name, desc in hits)
 
 
-# ── Settings (shown when hovering over a setting) ─────────────────────────────
+# ── Settings (shown under each setting's name) ────────────────────────────────
 
 SETTING_DESC = {
     # Display
-    "color_vision": "Color blind swaps the blue-to-red colors of ratings and the green, amber and red of results and warnings for blue, yellow "
-                    "and orange, which stay different for people who can't tell red from green.",
-    "theme": "Dark (easier on the eyes, the default) or light colors for the whole game.",
-    "accent": "The highlight color used for buttons, the menu and your club's rows.",
-    "font_size": "Base text size in points. Tables and headings scale with it.",
-    "table_density": "Row height in tables: compact fits more players on screen, comfortable is easier to read.",
-    "show_ca_number": "Show overall ratings as numbers (1-99), or as tier names (Elite, Pro Bowl, Starter, "
-                      "Rotation, Backup, Fringe).",
-    "show_pa_number": "Show your scouts' potential estimates. Off hides them so you judge players on what "
-                      "they do now.",
-    "show_archetype": "Show each player's archetype (Power Back, Slot Receiver...) in tables.",
-    "show_hidden_stats": "Reveal hidden traits such as work rate and big-game temperament. Normally the staff "
-                         "only hint at them, as a real club would.",
-    "color_attributes": "Color skill values like every rating: 93 and up blue, 87-92 aqua, 79-86 green, "
-                        "66-78 lime, 65 and below red.",
-    "highlight_player_team": "Highlight your club's rows in league tables.",
-    # Match Engine (1.0 = the realistic baseline)
-    "home_field_advantage": "Whether playing at home helps at all. Off makes every venue neutral.",
-    "home_field_strength": "How much home field helps: crowd noise, travel and familiarity. 1.0 is about the "
-                           "NFL's real edge, worth about a point and a half; 0 removes it, 2 doubles it.",
-    "game_randomness": "How much luck dilutes the better team's edge on game day (the favourite is the stronger "
-                       "club once home field is counted). 1.0 is realistic; higher "
-                       "means more upsets, lower lets the stronger roster win more often.",
-    "turnover_rate": "Scales how often passes are intercepted and the ball is fumbled. 1.0 is realistic.",
-    "sack_rate": "Scales how often pressure ends in a sack rather than a hurried throw or a scramble.",
-    "big_play_rate": "Scales the chance of long runs and deep completions. Higher means more explosive plays "
-                     "and more yards per attempt.",
-    "penalty_rate": "Scales how often officials throw flags, for both teams.",
-    "fg_accuracy": "Scales every kicker's range and accuracy. The kicker's own ratings, distance and weather "
-                   "still decide each kick.",
-    "pat_distance": "Where the extra point is kicked from: 33 yards in the NFL since 2015 (20 yards before). "
-                    "Shorter makes extra points near automatic and two-point tries rarer.",
-    "fourth_down_aggression": "How willing coaches are to go for it on fourth down, on top of each coach's own "
-                              "nature. 1.0 is today's NFL; coaches still drift with results.",
+    "theme": "Dark is easier on the eyes; light suits a bright room.",
+    "accent": "The highlight color of buttons, tabs and your club's name in tables.",
+    "color_vision": "Color blind swaps the blue-to-red colors of ratings, results and warnings for blue, yellow and "
+        "orange, which stay different for people who can't tell red from green.",
+    "font_size": "Size of the text everywhere. Tables and headings grow and shrink with it.",
+    "table_density": "Height of table rows. Compact fits more players on screen, comfortable is easier to read.",
+    "show_ca_number": "On shows 1-99. Off shows tier names instead (Elite, Pro Bowl, Starter, Rotation, Backup, Fringe) in "
+        "tables and on player pages. The formation view keeps its numbers.",
+    "show_pa_number": "How good your scouts think a player can become. Off hides it everywhere, so you judge players on "
+        "what they do now.",
+    "show_archetype": "The kind of player he is (Power Back, Slot Receiver...), on player pages, cards and tables.",
+    "show_hidden_stats": "Shows exact traits such as work rate and big-game temperament on player pages. A real club only gets "
+        "hints of them from its staff.",
+    "color_attributes": "Colors skills like every rating: 93 and up blue, 87-92 aqua, 79-86 green, 66-78 lime, 65 and below "
+        "red. Off leaves them plain.",
+    "highlight_player_team": "Shows your club and your players in the accent color in standings, stats and club lists.",
+    "show_faces": "Small player and coach faces beside names. Off gives plainer tables that open a little faster.",
+    "window_mode": "How the game opens. F11 also switches full screen on and off.",
+    "start_screen": "The screen you see first when you open a career.",
+    # Match Engine
+    "home_field_advantage": "Whether playing at home helps at all. Off makes every stadium neutral.",
+    "home_field_strength": "Crowd noise, travel and familiarity. 1 is about the NFL's real edge, a point and a half; 0 removes "
+        "it, 2 doubles it.",
+    "game_randomness": "How far players and units stray from their usual level on the day. Higher means more upsets, lower "
+        "lets the stronger roster win more often.",
+    "momentum": "How much big plays and scores lift one sideline and rattle the other for the next few plays. 0 turns "
+        "momentum off.",
+    "streakiness": "How long players' hot and cold spells last from game to game (their form). 0 makes each game's form "
+        "independent of the last; higher lets good and bad runs stretch out.",
     "weather": "Wind, rain, snow, heat and cold, from each stadium's climate and the time of year. They affect "
-               "passing, kicking, fumbles and fatigue; domes are unaffected. Off plays every game in calm "
-               "conditions.",
-    "momentum": "How much big plays and scores swing the next few plays: a sideline that is fired up or rattled. "
-                "0 turns momentum off.",
-    "streakiness": "How long players' hot and cold spells last from game to game (their form). 0 makes "
-                   "each game's form independent of the last; higher lets good and bad runs stretch out.",
-    "injury_rate": "Scales how often players get hurt during games (every injury chance on every play). It does not change how serious injuries are.",
-    "injury_severity": "Scales how long injuries keep players out. It does not change how often they happen.",
-    "pass_tendency": "Shifts every coach's pass/run balance. Above 1 means more passing, below 1 more running. "
-                     "Coaches still follow their own systems and the game situation.",
-    "pace": "Scales the number of plays per game (tempo and clock use).",
-    "completion_rate": "Scales completion percentage on every throw.",
-    "run_efficiency": "Scales yards per carry on every run.",
+        "passing, kicking, fumbles and fatigue; domes are unaffected. Off plays every game in calm "
+        "conditions.",
+    "pass_tendency": "Shifts every coach's pass/run balance. Above 1 means more passing, below 1 more running. Coaches "
+        "still follow their own systems and the game situation.",
+    "pace": "Plays per game: how fast teams snap the ball and how much clock they use.",
+    "fourth_down_aggression": "How willing coaches are to go for it on fourth down, on top of each coach's own nature. 1.0 is "
+        "today's NFL; coaches still drift with results.",
+    "completion_rate": "The share of all passes that are caught.",
+    "run_efficiency": "Yards per carry on every run.",
+    "big_play_rate": "The chance of long runs and deep completions. Most plays are ordinary ones, so yards per attempt "
+        "move less than the slider does.",
+    "turnover_rate": "How often passes are intercepted and the ball is fumbled.",
+    "sack_rate": "How often pressure ends in a sack rather than a hurried throw or a scramble.",
+    "penalty_rate": "How often officials throw flags, for both teams.",
+    "fg_accuracy": "Lifts or lowers every kicker's range and accuracy. The kicker's own ratings, distance and weather "
+        "still decide each kick.",
+    "pat_distance": "Where the extra point is kicked from: 33 yards in the NFL since 2015 (20 yards before). Shorter "
+        "makes extra points near automatic and two-point tries rarer.",
+    "injury_rate": "How often players get hurt in games. It does not change how serious injuries are. 0 turns them off.",
+    "injury_severity": "How long injuries keep players out. It does not change how often they happen.",
     "fatigue_rate": "How quickly players tire during a game. Higher makes rotation and depth matter more.",
-    "fatigue_effect": "How much tiredness hurts a player's performance.",
+    "fatigue_effect": "How much tiredness hurts a player's performance. 0 means tired players play as well as fresh ones.",
     # League
-    "playoff_teams": "Playoff teams from each conference (7 in today's NFL, where only the top seed gets a bye).",
-    "overtime_rules": "Modern: both teams get a possession, then the next score wins (10-minute period in the "
-                      "regular season). Sudden death: the first score wins. Full period: the whole overtime "
-                      "period is played.",
-    "salary_cap": "The league's salary cap this season. It grows each year by the cap growth rate.",
-    "cap_growth": "How much the salary cap rises each season, which also lifts what players ask for.",
-    "hard_cap": "Clubs can't go over the cap to sign or trade for players.",
-    "roster_size": "Active roster limit in the regular season (53 in the NFL).",
-    "trade_deadline_week": "No trades after this week of the regular season.",
-    "practice_squad_size": "Players each club can keep on the practice squad (16 in the NFL).",
+    "playoff_teams": "How many clubs from each conference get in (7 in today's NFL). A change counts from the next "
+        "playoffs to begin.",
+    "overtime_rules": "Modern: both teams get a possession, then the next score wins (10-minute period in the regular "
+        "season). Sudden death: the first score wins. Full period: the whole overtime period is played.",
+    "salary_cap": "What each club may spend on players this season. In a running career this changes the cap at once, "
+        "and it grows from there.",
+    "cap_growth": "How much the cap rises each season. What players ask for rises with it.",
+    "hard_cap": "On, no club can go over the cap to sign or trade for a player. Off, you can go over it, while CPU "
+        "clubs still budget for it in free agency.",
+    "roster_size": "The most players a club can have on its active roster in the season (53 in the NFL).",
+    "trade_deadline_week": "No trades once this week of the regular season has been played, until the season is over.",
+    "practice_squad_size": "How many players each club can keep on its practice squad (16 in the NFL). Lowering it takes effect "
+        "from the next season.",
     # Development
-    "growth_rate": "How fast young players improve toward their potential. 1.0 is realistic.",
+    "growth_rate": "How fast young players improve toward their potential.",
     "decline_rate": "How fast veterans lose ability once they are past their prime.",
-    "breakout_rate": "How often players develop far faster than expected: young breakouts, late bloomers and veterans who make a leap.",
+    "breakout_rate": "How often players develop far faster than expected: young breakouts, late bloomers and veterans who "
+        "make a leap.",
     "bust_rate": "How often promising players stall short of their potential and veterans suddenly drop off.",
-    "retirement_age_shift": "Players retire this many years later (positive) or earlier (negative).",
-    "draft_class_strength": "Overall talent of each new draft class. Each class still varies, and so does each "
-                            "position's talent pipeline.",
-    "draft_class_variety": "How strongly each draft class has its own identity: a quarterback class, a defensive "
-                           "generation, a weak class carried by a few franchise talents. 0 makes every class a "
-                           "similar mix and turns draft eras off; above 1 the differences grow. League talent over many classes is the same.",
+    "retirement_age_shift": "Players retire this many years later (+) or earlier (-) than usual.",
+    "draft_class_strength": "How talented new draft classes are, the top prospects most of all. Classes still differ. Counts from "
+        "the next class to be created.",
+    "draft_class_variety": "How strongly each draft class has its own identity: a quarterback class, a defensive generation, a "
+        "weak class carried by a few franchise talents. 0 makes every class a similar mix and turns draft "
+        "eras off; above 1 the differences grow. League talent over many classes is the same.",
     # AI
-    "ai_trade_willingness": "How readily CPU clubs trade with each other and with you. Lower makes them demand "
-                            "more before they say yes.",
-    "ai_fa_aggression": "How hard CPU clubs spend in free agency.",
-    "coach_hot_seat": "How quickly owners fire head coaches after poor seasons.",
-    "gm_hot_seat": "How quickly owners fire CPU general managers.",
-    "ai_personality_strength": "How different CPU front offices are from each other. 0 makes every GM and owner "
-                               "think alike; higher makes their styles more extreme.",
+    "ai_trade_willingness": "How readily CPU clubs trade with each other and with you. Lower makes them demand more before they "
+        "say yes.",
+    "ai_fa_aggression": "How hard CPU clubs chase free agents. Lower means they sign fewer of them; higher means they pay more "
+        "and keep less cap space in hand.",
     "holdout_rate": "How often underpaid stars hold out for a new deal (normally 0-3 a season).",
+    "coach_hot_seat": "How quickly owners fire head coaches after bad seasons. 0 means CPU clubs never do. Your own job "
+        "doesn't depend on it.",
+    "gm_hot_seat": "How quickly owners fire the general managers of CPU clubs. 0 means they never do.",
+    "ai_personality_strength": "How different CPU general managers are from each other. 0 makes them think almost alike; higher "
+        "makes their styles more extreme.",
     # Game
-    "watch_games": "Open the live viewer for your games when you press Continue.",
-    "sim_stop_injury": "Multi-week sims stop when one of your starters is hurt for 3+ weeks. Only when your staff "
-                       "isn't running the club: when it is, it covers the injury and plays on.",
-    "sim_stop_offer": "You choose what happens to trade offers each time you start a multi-week sim, and the game "
-                      "remembers it. This sets what is picked the first time: stop the sim, or turn them down.",
-    "watch_speed": "Speed of the live game viewer: from about 9 seconds a play at 1, through 5 seconds at 5, "
-                   "to about 2 at 10.",
-    "auto_roster_moves": "Your staff handle injured reserve and the practice squad for you.",
-    "autosave": "Save automatically after each week.",
-    "autosave_slots": "How many autosaves to keep before the oldest is replaced.",
-    "confirm_actions": "Ask before releasing or trading players.",
+    "watch_games": "Opens the live game when you press Continue on a game week.",
+    "watch_speed": "From about 9 seconds a play at 1, through 5 seconds at 5, to about 2 at 10.",
+    "auto_roster_moves": "Your staff put injured players on injured reserve, bring them back and look after the practice "
+        "squad.",
+    "sim_stop_injury": "When you sim several weeks, stop if one of your starters will miss 3 weeks or more. If you let your "
+        "staff run the club, they cover the injury and play on.",
+    "sim_stop_offer": "When you sim several weeks, stop if a club offers you a trade; off turns offers down. You can still "
+        "pick something else each time you start a sim.",
+    "autosave": "Saves your career for you each time you play a week.",
+    "autosave_slots": "How many autosaves to keep, counting all your careers. The oldest go first.",
+    "confirm_actions": "Asks before you release or trade a player, hire or fire a coach, or move on with something "
+        "undecided. You are always asked before a save is deleted or unsaved weeks would be lost.",
 }
 
 # Settings whose effect shows up in a league average: key -> (average, label, format, NFL reference)
@@ -1354,3 +1363,64 @@ STATS_DESC += [
     ("Consistency", "How much a player's games differ from each other, from Very steady to Boom or bust. Two "
      "receivers can average 70 yards, one with 60 to 80 every week and the other with 20 or 140."),
 ]
+
+# College careers (the draft board's College production view and the College tab of a player's page)
+for _k, _v in {
+    "School": "Where he played that season. A transfer shows the school he left.",
+    "Finish": "How his team's season ended: a conference title, a bowl game, the 12-team playoff, a national title.",
+    "Car": "Carries (rushing attempts). College counts sacks as quarterback runs, so a pocket passer's rushing "
+           "yards can be low or below zero.",
+    "FG%": "Share of field goal attempts made.",
+    "Long": "His longest made field goal.",
+    "SOS": "Strength of schedule that season: where his team's opponents ranked among all the programs (1 = the "
+           "toughest). Numbers against a weak schedule are worth less.",
+    "Last Season": "His most recent college season in a line. During the NFL season it fills in week by week.",
+    "Production": "How his college numbers compare with every prospect at his position in this class, read straight "
+                  "off the box score: Dominant (top 5%), Big, Solid, Modest or Little. It does not adjust for "
+                  "competition, team-mates or the offense he played in.",
+    "In Context": "Your scouts' read of his production once the competition, the help around him, his role and his "
+                  "offense are taken into account, against what they see on film: Better than film, Matches film "
+                  "or Worse than film. Better scouts read it better.",
+}.items():
+    COLUMN_DESC.setdefault(_k, _v)
+
+RATING_DESC += [
+    ("College careers", "Every prospect played college football: a school in a conference, seasons as a starter, "
+     "a backup or a redshirt, team records, injuries and transfers. His numbers come from how good he was then and "
+     "from everything around him: the strength of his schedule (an FCS star faces much weaker players), his "
+     "offensive line, quarterback or receivers, and how much his offense threw. So production is evidence, not a "
+     "rating: a 1,500-yard receiver against weak competition can be a lesser pro than a 1,000-yard one in the SEC, "
+     "and the best cover men are thrown at less, so they have fewer interceptions. Programmes rise and fall over the "
+     "years and change offenses when coaches change."),
+    ("Reading production", "Clubs read college numbers two ways. Old-school front offices take the box score at "
+     "face value; analytics-minded ones put it back in context. Either way it only nudges what their scouts saw on "
+     "film, and more for skill players than for linemen or kickers. Games missed with injuries in college are a real "
+     "hint about how durable a player is, and clubs mark a prospect down for them. The media's big board likes big "
+     "numbers, and college awards go to the best seasons on paper, which is not always the best pro."),
+]
+
+# Columns the player tables' column chooser can add (ui_columns.py)
+COLUMN_DESC.update({
+    "Ht": "Height in feet and inches.",
+    "Wt": "Weight in pounds.",
+    "Exp": "Seasons he has finished in the league (0 for a rookie).",
+    "Drafted": "Draft year, round and pick, or Undrafted.",
+    "Cap %": "His salary as a share of this season's salary cap.",
+    "Durability": "Injury resistance, 1-99: how well his body holds up to hits and a season's wear.",
+    "INT Thrown": "Interceptions thrown this season.",
+    "Cmp %": "Completion percentage this season.",
+    "Scrim Yds": "Yards from scrimmage this season: rushing plus receiving yards.",
+    "Total TD": "Touchdowns scored this season: rushing, receiving, returns and on defense (not passes thrown).",
+    "Def INT": "Interceptions made on defense this season.",
+    "FG": "Field goals made out of field goals tried this season.",
+    "Career GP": "Games played over his career, this season included.",
+    "Career Pass Yds": "Passing yards over his career, this season included.",
+    "Career Pass TD": "Touchdown passes over his career, this season included.",
+    "Career Rush Yds": "Rushing yards over his career, this season included.",
+    "Career Rec Yds": "Receiving yards over his career, this season included.",
+    "Career TD": "Touchdowns scored over his career, this season included.",
+    "Career Tkl": "Tackles over his career, this season included.",
+    "Career Sacks": "Sacks over his career, this season included.",
+    "Career INT": "Interceptions made over his career, this season included.",
+    "All-Pro": "Times named All-Pro, the best player at his position in a season.",
+})

@@ -12,7 +12,7 @@ from ui_art import Face
 from ui_menu import ShortLabel, label, panel
 from ui_screens_club import Screen
 from ui_theme import GAP, T, accent, overall_color
-from ui_widgets import ALIGN_RIGHT, DataTable, TeamBadge, cell, clear_layout
+from ui_widgets import ALIGN_RIGHT, DataTable, TeamBadge, cell, clear_layout, ovr_cell
 
 
 def lines_page():
@@ -30,7 +30,7 @@ def number(name, tip=""):
     """A small box with a name and a number: (box, the number's label)."""
     box, lay = panel(margins=(12, 5, 8, 6))
     lay.setSpacing(0)
-    lay.addWidget(label(name, "muted"))
+    lay.addWidget(label(name, "caps"))
     value = ShortLabel("", "h2")
     lay.addWidget(value)
     box.setToolTip(tip)
@@ -335,7 +335,7 @@ class GamePlanScreen(Screen):
         plan, lay = panel("Your defensive plan")
         self.plan_controls = {}
         for key, (text, choices) in dlib.GAMEPLAN_OPTIONS.items():
-            words = label(text, "sub")
+            words = label(text, "strong")
             words.setWordWrap(True)
             lay.addWidget(words)
             box = QComboBox()
@@ -452,7 +452,7 @@ class GamePlanScreen(Screen):
         col.setSpacing(0)
         col.addWidget(ShortLabel(opp.full_name, "h2"))
         rec = self.lg.standings.get(opp.abbr)
-        col.addWidget(ShortLabel(f"Week {wk}" + (f" · {rec.wlt()}" if rec else ""), "sub"))
+        col.addWidget(ShortLabel(f"Week {wk}" + (f" · {rec.wlt()}" if rec else ""), "strong"))
         col.addWidget(ShortLabel(f"{opp.coach.off_scheme} offense · {opp.coach.def_scheme} defense", "muted"))
         row.addLayout(col, 1)
         lay.addLayout(row)
@@ -492,7 +492,7 @@ class GamePlanScreen(Screen):
             row.addWidget(Face(p, opp, 28))
             row.addWidget(ShortLabel(p.name, "strong"), 1)
             row.addWidget(label(p.position + (f" · speed {p.attrs.get('speed', 0)}" if p.position == "QB" else ""), "muted"))
-            row.addWidget(label(str(p.ovr), "h3", overall_color(p.ovr)))
+            row.addWidget(label(ovr_cell(p.ovr)["text"], "h3", overall_color(p.ovr)))
             lay.addLayout(row)
         self.scout.addWidget(box)
 

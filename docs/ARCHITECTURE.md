@@ -14,6 +14,7 @@ there, so porting is a matter of translating it, not inventing it.
 │   ui_profile.py, ui_dialogs.py, ui_live.py, ui_menu.py,      │
 │   ui_depth.py, ui_tactics.py, ui_card.py, ui_art.py,         │
 │   ui_customize.py, ui_locker.py, ui_widgets.py,              │
+│   ui_columns.py, ui_hover.py,                                │
 │   ui_theme.py, ui_stats.py, ui_usage.py                      │
 ├──────────────────────────────────────────────────────────────┤
 │ Game flow (no UI code at all)                                │
@@ -25,7 +26,7 @@ there, so porting is a matter of translating it, not inventing it.
 ├──────────────────────────────────────────────────────────────┤
 │ League systems                                               │
 │   free_agency.py, trades.py, market.py, draft.py,            │
-│   draft_classes.py,                                          │
+│   draft_classes.py, college.py,                              │
 │   roster_rules.py, staff.py, development.py, awards.py,      │
 │   records.py, eras.py, committee.py, schedule.py,            │
 │   contracts.py, negotiation.py, capplan.py, glossary.py,     │
@@ -75,6 +76,15 @@ tab: skills, ratings history with the staff's projection, this season, career an
 **The player card.** `ui_card.py` is the summary beside the Players, Free Agency and Draft tables: it follows the
 table's selection and carries that screen's buttons. A prospect's card shows only what your scouts believe, never his
 real skills. On draft day nobody is selected until you click, so a refilled board can't put the wrong man on the button.
+
+**Table columns.** The user can drag any table's headers to move columns, drag their edges to widen them and
+right-click a header to hide, show or reset them; `DataTable.remember(key)` keeps it all in `ui_state.json`, by column
+label. `ui_columns.py` lists every column a player table can show; a screen gives its table a chooser with
+`ColumnSet(...).connect(...)`. A new player column goes in `COLUMNS` with a glossary entry (`COLUMN_DESC`). Spare width
+is shared between columns unless the wide one holds longer text (`DataTable.spread`).
+
+**The hover card.** `ui_hover.attach(table, main)` opens a card (season, career, top ratings) when the mouse rests on a
+name. It follows the player card's rules: a prospect shows only what your scouts believe.
 
 **The match view.** `ui_live.py` replays the recorded snaps: the play on the field, both sides' calls, the drive, the
 feed and running team totals. The engine keeps only final totals, so `live_stats.py` (no UI) adds them up from the
@@ -385,7 +395,10 @@ attributes judged by what one club's system asks for:
   CPU depth charts (`Team.depth_score`, `SCHEME_DEPTH` 0.5 of the edge at his own position, CPU clubs only),
   trade value (`front_office.player_mult`), free-agent shortlists (`free_agency.ai_free_agency_wave`) and the
   draft board (`front_office.board_value`), all through `front_office.fit_ca` / `scheme_weight`
-  (`FIT_WEIGHT` 0.5, doubled at coach-led clubs).
+  (`FIT_WEIGHT` 0.5, doubled at coach-led clubs). A club whose offense wants a running quarterback
+  (`front_office.wants_mobile_qb`: Spread Option, Pistol, Flexbone) weighs a quarterback's fit at least
+  `MOBILE_QB_WEIGHT` 0.75, still below his full edge, so a clearly better passer wins out.
+  Those clubs also start a new league with more runners at quarterback (`worldgen.MOBILE_QB_MIX`), about half.
 - UI: "Sch OVR" (his club's system) and "Your Sch" (the user's system) columns, and lines in the player profile.
 - Later systems (performance-based benching, reputation) should read `scheme_ovr.scheme_ovr` / `delta` as
   "how good the staff expect him to be here".
@@ -888,6 +901,28 @@ first-round jobs at his position slides (`draft.FIRST_ROUND_JOBS`). Measure with
 `--baseline` tables after changing creation. `Player.draft["year"]` is the spring of the draft (the 2027 draft follows
 the 2026 season).
 
+*College careers* (`college.py`). Every prospect gets a fictional college career when his class is made
+(`build_class`, after creation and before the media board), from its own random numbers seeded by league, year and
+player id, so nothing else in the sim moves and no rating is touched. Programs (`PROGRAMS`, the 92 schools of
+`names.COLLEGES`, in `CONFERENCES`) have a base level plus a slow random walk (`WALK`, `WALK_SD`) and an offense that
+changes every `ERA_YEARS` or so (`STYLES`: pass share). `season(lg, year)` works out every program's season from the
+league and year alone (no saved state): record against conference-level opponents, conference title games, a 12-team
+playoff, bowls, an FCS playoff, top 25 and strength of schedule. A prospect is recruited by programs whose starters
+are about his level (`_pick_school`), may redshirt, start, rotate or sit (`depth_bar`), may transfer (up from a small
+school, or away from a crowded one), and gets hurt by his own durability (`INJURY_SEASON` x
+`injuries.durability_mult`). His level each season is `LEVEL_AT + LEVEL_PER x (z + 3)` (z: CA against an average NFL
+starter, less `GROWTH` per year back); `edge = (level - opponents' level) / EDGE_SCALE`; `eff = EFF_TOP x tanh(EFF_BEND x
+(edge - 1)) + HELP x supporting cast + luck`; `_stats` turns eff, role, games and the offense into a box score (the best
+cover men are thrown at less). A sleeper's tape shows only part of what the league misses.
+Reading it: `box_score`/`rank_class` give the box-score standing in the class (`pct`, shown as Production);
+`reads` gives the level the numbers imply put back in context (`adj`) and at face value (`raw`). A club's read
+(`club_read`) mixes them by its GM's analytics trait (`mix_of`) with an error that shrinks as it scouts him;
+`board_shift` moves its film estimate by `BOARD_WEIGHT` of the gap (times `INFORMATIVE` by position, at most
+`BOARD_MAX`) and docks `INJURY_DOCK` per college game missed (at most 4). The media board adds `media_points`; college
+awards (`reputation.prospect_hype`) go to the best final seasons on paper (`honour_score`). Veterans without a career
+(new leagues, old saves) get one on demand (`ensure`), keeping their school. Measured on 6 drafts with and without
+`board_shift`: how well picks follow true potential and how many sleepers go drafted do not change beyond noise.
+
 *Late rounds and undrafted.* A class is `DRAFTABLE` (314) ordinary prospects, `CAMP_BODIES` (140) with low ceilings,
 and about `SLEEPERS` (70) future contributors everyone underrates: `Player.overlooked` CA points come off the ceiling
 and `staff.DOUBT_NOW` (0.4) of them off today's rating in every club's estimate (`staff.draft_view`), the consensus
@@ -934,7 +969,9 @@ change after week 9.
 `tools/dev_probe.py` gives a quicker talent and growth check, and `tests/test_development.py` covers the model.
 
 **Settings.** Match Engine, League, Development and AI settings are stored in each league
-(`League.custom_settings`, activated by `settings.use_league`), like ZenGM's league settings; 1.0
+(`League.custom_settings`, activated by `settings.use_league`), like ZenGM's league settings; a change made inside a
+career stays in it, and the main menu's Settings hold what new careers start with. The salary cap slider moves
+`League.salary_cap` itself, and front office variety rescales today's GMs (`front_office.rescale_personalities`); 1.0
 everywhere is the realistic baseline.
 
 **Contracts** (`negotiation.py`): contracts carry a signing bonus (spread

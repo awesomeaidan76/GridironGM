@@ -155,7 +155,7 @@ def test_prospect_hype_and_no_effect_on_random_numbers():
         again = draft.generate_class(lg)
     finally:
         rep.prospect_hype = saved
-    assert [p.ca for p in again] == [p.ca for p in cls]
+    assert sorted(p.ca for p in again) == sorted(p.ca for p in cls)   # (the order follows college careers, by id)
     assert before is not None
 
 

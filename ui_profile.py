@@ -9,6 +9,7 @@ from PyQt6.QtGui import QKeySequence, QShortcut
 from PyQt6.QtWidgets import (QCheckBox, QComboBox, QDialog, QGridLayout, QHBoxLayout, QLabel, QPushButton,
                              QScrollArea, QVBoxLayout, QWidget)
 
+import college
 import development as dev
 import draft_classes
 import free_agency as fa
@@ -19,6 +20,8 @@ import position_fit as fit
 import reputation
 import scheme_ovr
 import season as season_mod
+import ui_columns
+import ui_hover
 import ui_stats
 from coach import COACH_RATING_LABELS, COACH_RATINGS
 from contracts import asking_salary, market_value
@@ -33,8 +36,8 @@ from ui_menu import ShortLabel, label as text_label, panel
 from ui_shell import Band
 from ui_theme import GAP, PAGE, T, accent, morale_color, overall_color, team_color
 from ui_widgets import (SPEED_COLORS, AttrBar, Card, Chip, DataTable, LineChart, PotentialBar, RadarChart, StatTile,
-                        TeamBadge, cell, clear_layout, confirm, fit_cell, h_label, money, ovr_cell, personality,
-                        pot_cell, pot_text, speed_cell, speed_word, trait_word, trend_cell)
+                        TeamBadge, cell, clear_layout, confirm, h_label, money, ovr_cell, ovr_text, personality, pot_text,
+                        speed_word, trait_word)
 
 
 class DetailPage(QWidget):
@@ -123,6 +126,41 @@ TILES.update({"FB": TILES["RB"], "TE": TILES["WR"], "OT": TILES["OL"], "IOL": TI
               "EDGE": TILES["DL"], "LB": TILES["DL"], "CB": TILES["DB"], "S": TILES["DB"]})
 
 
+# College stat columns by kind of player: (headers, keys)
+COLLEGE_COLUMNS = {
+    "pass": (["Cmp", "Att", "Cmp%", "Yds", "TD", "Int", "Rush Yds"],
+             ["pass_cmp", "pass_att", "pct", "pass_yds", "pass_td", "pass_int", "rush_yds"]),
+    "rush": (["Car", "Rush Yds", "Avg", "Rush TD", "Rec", "Rec Yds"],
+             ["rush_att", "rush_yds", "ypc", "rush_td", "rec", "rec_yds"]),
+    "rec": (["Tgt", "Rec", "Rec Yds", "Avg", "Rec TD"], ["tgt", "rec", "rec_yds", "ypr", "rec_td"]),
+    "line": (["Sacks Allowed"], ["sacks_allowed"]),
+    "front": (["Tkl", "TFL", "Sacks", "FF", "Int", "PD"], ["tkl", "tfl", "sacks", "ff", "ints", "pd"]),
+    "back": (["Tkl", "Int", "PD", "FF"], ["tkl", "ints", "pd", "ff"]),
+    "kick": (["FGM", "FGA", "FG%", "Long"], ["fgm", "fga", "fgpct", "fg_long"]),
+    "punt": (["Punts", "Avg"], ["punts", "pavg"]),
+}
+
+
+def college_value(key, st, gp):
+    """One college stat as shown (rates worked out from the totals)."""
+    def div(a, b, fmt):
+        return format(st.get(a, 0) / st[b], fmt) if st.get(b) else "—"
+    if not gp:
+        return "—"
+    if key == "pct":
+        return div("pass_cmp", "pass_att", ".1%")
+    if key == "ypc":
+        return div("rush_yds", "rush_att", ".1f")
+    if key == "ypr":
+        return div("rec_yds", "rec", ".1f")
+    if key == "fgpct":
+        return div("fgm", "fga", ".0%")
+    if key == "pavg":
+        return div("punt_yds", "punts", ".1f")
+    v = st.get(key, 0)
+    return f"{v:,g}" if isinstance(v, (int, float)) else v
+
+
 def season_tiles(position, st):
     """[(label, text)]: the six numbers that sum up his season."""
     out = []
@@ -132,10 +170,15 @@ def season_tiles(position, st):
     return out + [("Grade", f"{grades.grade_of(st):.1f}" if st["grade_n"] else "—")]
 
 
+CLUB_ROSTER_COLUMNS = ["Name", "Pos", "Age", "OVR", "Sch OVR", "POT", "Speed", "Trend", "Archetype", "Salary", "Yrs",
+                       "Injury"]
+
+
 # ── Player ────────────────────────────────────────────────────────────────────
 
 class PlayerPage(DetailPage):
-    TABS = [("_overview_tab", "Overview"), ("_attributes_tab", "Attributes"), ("_stats_tab", "Career Stats"), ("_log_tab", "Game Log"),
+    TABS = [("_overview_tab", "Overview"), ("_attributes_tab", "Attributes"), ("_stats_tab", "Career Stats"), ("_college_tab", "College"),
+            ("_log_tab", "Game Log"),
             ("_usage_tab", "Usage"), ("_history_tab", "Development & History"), ("_positions_tab", "Positions")]
     EDGE_TO_EDGE = ("_overview_tab",)
 
@@ -167,7 +210,7 @@ class PlayerPage(DetailPage):
         left.addWidget(h_label(p.name, "bandname"))
         arch = f" · {p.archetype}" if p.archetype and settings["show_archetype"] else ""
         left.addWidget(ShortLabel(f"#{p.jersey} · {POSITION_NAMES[p.position]}{arch} · Age {p.age} · "
-                                  f"{p.height_str}, {p.weight} lb"))
+                                  f"{p.height_str}, {p.weight} lb", "bandrole"))
         prospect = any(p is x for x in lg.draft_class)
         where = team.full_name if team else "Retired" if p.retired else "Draft prospect" if prospect else "Free agent"
         if p.draft:
@@ -273,7 +316,7 @@ class PlayerPage(DetailPage):
         side.setWidgetResizable(True)
         side.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         side.setWidget(self._facts())
-        side.setFixedWidth(272)
+        side.setFixedWidth(max(272, side.widget().minimumSizeHint().width() + 14))    # room for the scroll bar
         grid.addWidget(side, 0, 3, 3, 1)
         for c in range(3):
             grid.setColumnStretch(c, 1)
@@ -426,9 +469,10 @@ class PlayerPage(DetailPage):
         best = sorted(((p.ovr_at(pos), pos) for pos in POSITIONS if pos not in ("K", "P")
                        or pos == p.position), reverse=True)[:3]
         rows.append(("Also plays", ", ".join(f"{pos} {v}" for v, pos in best if pos != p.position), ""))
-        if p.awards or p.college_honour:
-            lines = ([f"College: {p.college_honour}"] if p.college_honour else []) + [f"{y} {a}" for y, a in p.awards[-12:]]
-            rows.append(("Honours", str(len(p.awards)) if p.awards else p.college_honour, "\n".join(lines)))
+        honour = p.college_honour if college.season_done(lg, p) else None
+        if p.awards or honour:
+            lines = ([f"College: {honour}"] if honour else []) + [f"{y} {a}" for y, a in p.awards[-12:]]
+            rows.append(("Honours", str(len(p.awards)) if p.awards else honour, "\n".join(lines)))
         colors = {"Morale": morale_color(p.morale)}
         for name, value, tip in rows:
             line = QHBoxLayout()
@@ -645,6 +689,88 @@ class PlayerPage(DetailPage):
             lay.addWidget(lbl)
         return w
 
+    def _college_tab(self):
+        """Where he played, season by season, and what the numbers say once you know the context."""
+        p, lg, user = self.p, self.lg, self.user
+        rows = college.shown_seasons(lg, p)
+        w = QWidget()
+        w.setObjectName("lines")
+        lay = QVBoxLayout(w)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(1)
+        box, blay = panel(f"College career · {p.college} ({college.conference(p.college)})")
+        cols, keys = COLLEGE_COLUMNS[college.GROUP[p.position]]
+        table = DataTable(["Year", "School", "Conf", "Record", "Finish", "SOS", "Role", "GP", "GS"] + cols,
+                          stretch=4, sortable=False)
+        table.header_tips = {"Conf": "His school's conference that season.", "Record": "His team's record.",
+                             "Role": "Starter, Rotation (shared the job), Backup, or Redshirt (practised, played "
+                                     "four games at most and kept a year of eligibility)."}
+
+        def stat_cells(st, gp):
+            return [college_value(k, st, gp) for k in keys]
+        out = []
+        for r in rows:
+            school = r["c"] + (f" (from {r['from']})" if r.get("from") else "")
+            fin = "Season under way" if r.get("live") else (r["post"] or "—")
+            rank = f" · #{r['rank']}" if r["rank"] else ""
+            out.append([r["y"], school, r["conf"], college.record(r) + rank, fin, r["sos"], r["role"], r["gp"],
+                        r["gs"]] + stat_cells(r["st"], r["gp"]))
+        if rows:
+            tot = college.totals(rows)
+            out.append([cell("Career", bold=True), "", "", "", "", "", "", tot["gp"], tot["gs"]]
+                       + stat_cells(tot, tot["gp"]))
+        table.set_rows(out)
+        table.setFixedHeight(min(len(out), 8) * 28 + 36)
+        blay.addWidget(table)
+        lay.addWidget(box)
+        bottom = QHBoxLayout()
+        bottom.setSpacing(1)
+        read, rlay = panel("Your scouts' read")
+        facts = []
+        done = college.season_done(lg, p)
+        word = college.production_word(p) if done else None
+        if word:
+            facts.append(("Production", f"{word}, against every {p.position} in his class", column_tip("Production")))
+        prospect = any(p is x for x in lg.draft_class)
+        if prospect and done and user is not None:
+            import staff as staff_mod
+            ctx, _d = college.context_read(lg, user, p, staff_mod.estimate(lg, user, p)[0])
+            if ctx:
+                facts.append(("In context", ctx, column_tip("In Context")))
+        elif not prospect:
+            facts.append(("Since then", "His pro career says more than his college numbers now", ""))
+        if not done:
+            facts.append(("This season", "Under way: the read comes when his college season ends", ""))
+        missed = college.games_missed(p)
+        cc = p.college_career or {}
+        hurt = "; ".join(f"{n} ({y}, {g} games)" for y, n, g in cc.get("injuries", []))
+        facts.append(("Games missed", f"{missed}" + (f": {hurt}" if hurt else ""), "Games he missed with injuries in college."))
+        if p.college_honour and done:
+            facts.append(("Honour", p.college_honour, ""))
+        grid = QGridLayout()
+        grid.setHorizontalSpacing(GAP * 2)
+        grid.setColumnStretch(1, 1)
+        for i, (name, value, tip) in enumerate(facts):
+            k, v = text_label(name, "sub"), text_label(value, "strong")
+            v.setWordWrap(True)
+            k.setToolTip(tip)
+            v.setToolTip(tip)
+            grid.addWidget(k, i, 0, Qt.AlignmentFlag.AlignTop)
+            grid.addWidget(v, i, 1)
+        rlay.addLayout(grid)
+        rlay.addStretch(1)
+        bottom.addWidget(read, 1)
+        ctxbox, clay = panel("Around his numbers")
+        notes = college.notes(lg, p)
+        for n in notes or ["Nothing unusual about where or how he played."]:
+            lbl = text_label("• " + n)
+            lbl.setWordWrap(True)
+            clay.addWidget(lbl)
+        clay.addStretch(1)
+        bottom.addWidget(ctxbox, 1)
+        lay.addLayout(bottom, 1)
+        return w
+
     def _log_tab(self):
         p = self.p
         w = QWidget()
@@ -844,7 +970,7 @@ class PlayerPage(DetailPage):
         lay.addWidget(rep, 3)
 
         side = Card("Position")
-        side.add(QLabel(f"Listed at <b>{POSITION_NAMES[p.position]}</b>: {p.ovr} OVR"))
+        side.add(QLabel(f"Listed at <b>{POSITION_NAMES[p.position]}</b>: {ovr_text(p.ovr)}"))
         if p.converted_from:
             st = QLabel(fit.conversion_status(p))
             st.setWordWrap(True)
@@ -988,7 +1114,7 @@ class TeamPage(DetailPage):
         col.addWidget(h_label(team.full_name, "bandname"))
         rec = lg.standings.get(team.abbr)
         col.addWidget(ShortLabel(f"{team.conference} {team.division} · Head coach {team.coach.name} · "
-                                 f"{team.coach.off_scheme} offense · {team.coach.def_scheme} defense", "bandnote"))
+                                 f"{team.coach.off_scheme} offense · {team.coach.def_scheme} defense", "bandrole"))
         band.top.addLayout(col, 1)
         if rec:
             band.fact("Record", rec.wlt())
@@ -1006,20 +1132,19 @@ class TeamPage(DetailPage):
 
     def _roster_tab(self):
         lg, team = self.lg, self.team
-        roster = DataTable(["Name", "Pos", "Age", "OVR", "Sch OVR", "POT", "Speed", "Trend", "Arch", "Salary", "Yrs",
-                            "Status"], stretch=0)
-        rows, keys = [], []
-        for p in sorted(team.roster, key=lambda x: (POSITIONS.index(x.position), -x.ca)):
-            seen = (p.scouted_ovr(lg.user_team.scouting if lg.user_team else 10)
-                    if team.abbr != lg.user_abbr else p.ovr)
-            rows.append([p.name, cell(p.position, POSITIONS.index(p.position)), p.age,
-                         ovr_cell(seen), fit_cell(p, team, seen),
-                         pot_cell(p, lg.user_team.scouting if lg.user_team else 10),
-                         speed_cell(p, lg.user_team), trend_cell(p, lg.year),
-                         p.archetype or "", cell(money(p.salary), p.salary),
-                         p.contract_years, p.injury["name"] if p.injury else ""])
-            keys.append(p.id)
-        roster.set_rows(rows, keys)
+        colset = ui_columns.ColumnSet("club", {"roster": CLUB_ROSTER_COLUMNS})
+        roster = DataTable(colset.columns("roster"), stretch=0)
+        players = sorted(team.roster, key=lambda x: (POSITIONS.index(x.position), -x.ca))
+
+        def fill():
+            cols, ctx = colset.columns("roster"), ui_columns.Context(lg)
+            if roster.columns != cols:
+                roster.set_columns(cols)
+            roster.set_rows([[ui_columns.make(c, p, ctx) for c in cols] for p in players], [p.id for p in players])
+        roster.remember("club.roster")
+        colset.connect(roster, lambda: "roster", fill)
+        ui_hover.attach(roster, self.main)
+        fill()
         roster.on_activate = self.main.open_player
         return roster
 

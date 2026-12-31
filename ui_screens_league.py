@@ -12,6 +12,8 @@ from PyQt6.QtWidgets import (QCheckBox, QComboBox, QFrame, QGridLayout, QHBoxLay
 
 import draft_classes
 import records
+import ui_columns
+import ui_hover
 import ui_stats
 from glossary import group_tips
 import weather
@@ -19,7 +21,6 @@ from ui_live import has_live_data
 from eras import TREND_KEYS
 from ratings import POSITIONS
 from season import playoff_pairs, playoff_round_name
-from contracts import market_value
 from settings import settings
 from stats import fantasy_like_value, summary_line, total_tackles
 from ui_screens_club import Screen, scrolled, story_row
@@ -27,8 +28,8 @@ from ui_theme import GAP, ROW, T, accent, result_color
 from ui_art import badge_icon, face_icon
 from ui_card import PlayerCard
 from ui_menu import ShortLabel, label, panel
-from ui_widgets import (ALIGN_CENTER, ALIGN_RIGHT, Card, DataTable, LineChart, TeamBadge, ovr_cell, fit_cell, pot_cell, speed_cell,
-                        trend_cell, team_cell, cell, clear_layout, filter_chips, h_label, money, personality)
+from ui_widgets import (ALIGN_CENTER, ALIGN_RIGHT, Card, DataTable, LineChart, TeamBadge, team_cell, cell,
+                        clear_layout, filter_chips, h_label, mine_color, money)
 
 
 # ── Schedule ──────────────────────────────────────────────────────────────────
@@ -96,7 +97,7 @@ class ScheduleScreen(Screen):
 
     def _club(self, abbr, bold=False, before="", mark=True):
         t, mine = self.lg.teams[abbr], mark and abbr == self.lg.user_abbr
-        return cell(before + t.full_name, bold=bold, color=accent() if mine else None, icon=badge_icon(t))
+        return cell(before + t.full_name, bold=bold, color=mine_color(mine), icon=badge_icon(t))
 
     def _fill_week(self):
         lg = self.lg
@@ -429,6 +430,7 @@ class GameCenterScreen(Screen):
                 table.set_rows(rows, keys)
                 table.fit_height()
                 table.on_activate = self.main.open_player
+                ui_hover.attach(table, self.main)
                 col.addWidget(table)
             col.addStretch(1)
             scroll.setWidget(inner)
@@ -621,7 +623,7 @@ class StandingsScreen(Screen):
         t = lg.teams[r.abbr]
         mine = r.abbr == lg.user_abbr
         name = (f"{seed}. " if seed else "") + t.full_name
-        return [cell(name, bold=mine, color=accent() if mine else None, icon=badge_icon(t)), r.w, r.l, r.t,
+        return [cell(name, bold=mine, color=mine_color(mine), icon=badge_icon(t)), r.w, r.l, r.t,
                 cell(f"{r.pct:.3f}".lstrip("0"), r.pct), r.pf, r.pa,
                 cell(f"{r.diff:+d}", r.diff, color=T("good") if r.diff > 0 else T("bad") if r.diff < 0 else None),
                 f"{r.div_w}-{r.div_l}" + (f"-{r.div_t}" if r.div_t else ""),
@@ -649,7 +651,7 @@ class StandingsScreen(Screen):
                               key=lambda r: r.sort_key(), reverse=True)
                 rows = [self._row(lg.standings[a], i + 1) for i, a in enumerate(seeds)]
                 rows += [self._row(r) for r in rest]
-                self._table(f"{conf}: the top {n} are in", rows, list(seeds) + [r.abbr for r in rest], 0, ci)
+                self._table(f"{conf}: the top {len(seeds)} are in", rows, list(seeds) + [r.abbr for r in rest], 0, ci)
             self.grid.setRowStretch(1, 1)
         else:
             recs = sorted(lg.standings.values(), key=lambda r: r.sort_key(), reverse=True)
@@ -662,6 +664,7 @@ class StandingsScreen(Screen):
         keep = [i for i, c in enumerate(self.COLS) if (c != "T" or ties) and (sortable or c not in ("Home", "Away"))]
         t = DataTable([title] + [self.COLS[i] for i in keep[1:]], stretch=0, sortable=sortable)
         t.header_tips = {title: "Double-click a club to open its page."}
+        t.spread = True
         t.optional = (("PF", "PA"), ("Conf",), ("Diff",), ("Div",))
         t.set_rows([[r[i] for i in keep] for r in rows], keys)
         t.keep_names(225)
@@ -714,6 +717,7 @@ class StatsScreen(Screen):
         self.outer.addLayout(bar)
         self.table = DataTable(["Player"], stretch=0)
         self.table.on_activate = self._activate
+        ui_hover.attach(self.table, main)
         self.outer.addWidget(self.table, 1)
         self._loading = False
 
@@ -809,7 +813,7 @@ class StatsScreen(Screen):
                 continue
             age = p.age - (lg.year - year)
             mine = abbr == lg.user_abbr
-            rows.append([cell(p.name, color=accent() if mine and settings["highlight_player_team"] else None,
+            rows.append([cell(p.name, color=mine_color(mine),
                               bold=mine), abbr, cell(p.position, POSITIONS.index(p.position)), age,
                          s["gp"]] + ui_stats.values(self.group, s, {"team_tgt": team_tgt[abbr]}))
             keys.append(p.id)
@@ -985,8 +989,12 @@ class PlayersScreen(Screen):
         self.outer.addLayout(bar)
         body = QHBoxLayout()
         body.setSpacing(1)
+        self.colset = ui_columns.ColumnSet("players", PLAYER_VIEWS)
         self.table = DataTable(PLAYER_VIEWS[self.view], stretch=0)
         self.table.on_activate = self.main.open_player
+        self.colset.connect(self.table, lambda: self.view, self.refresh)
+        ui_hover.attach(self.table, main)
+        bar.addWidget(ui_columns.columns_button(self.table))
         body.addWidget(self.table, 1)
         self.card = PlayerCard(main)
         self.card.follow(self.table)
@@ -1012,10 +1020,8 @@ class PlayersScreen(Screen):
         q = self.name.text().strip().lower()
         pos = self.pos.currentData()
         tf = self.team.currentData()
-        user = lg.user_team
-        scouting = user.scouting if user else 10
-        show, cap = settings["show_ca_number"], lg.salary_cap
-        cols = PLAYER_VIEWS[self.view]
+        cols = self.colset.columns(self.view)
+        ctx = ui_columns.Context(lg)
         if self.table.columns != cols:
             self.table.set_columns(cols)
         found = []
@@ -1030,28 +1036,13 @@ class PlayersScreen(Screen):
                 continue
             if tf and tf not in ("FA", "SHORT") and p.team != tf:
                 continue
-            ovr = p.scouted_ovr(scouting)
+            ovr = ctx.ovr(p)
             if p.age > self.age.value() or ovr < self.min_ca.value():
                 continue
             found.append((ovr, p))
         found.sort(key=lambda x: -x[0])
         del found[1500:]
-        rows = []
-        for ovr, p in found:
-            club = lg.teams.get(p.team) if p.team else None
-            role = p.best_role
-            made = {
-                "Name": lambda: p.name, "Pos": lambda: cell(p.position, POSITIONS.index(p.position)),
-                "Team": lambda: cell(p.team, icon=badge_icon(club)) if club else "FA", "Age": lambda: p.age,
-                "OVR": lambda: ovr_cell(ovr, show), "Sch OVR": lambda: fit_cell(p, club, ovr, show),
-                "Your Sch": lambda: fit_cell(p, user, ovr, show), "POT": lambda: pot_cell(p, scouting),
-                "Speed": lambda: speed_cell(p, user), "Trend": lambda: trend_cell(p, lg.year),
-                "Best Role": lambda: cell("{} {}".format(*role), role[1]), "Personality": lambda: personality(p),
-                "Salary": lambda: cell(money(p.salary) if p.contract else "—", p.salary),
-                "Yrs": lambda: p.contract_years, "Rep": lambda: p.reputation,
-                "Market Value": lambda: cell(money(market_value(p, cap)), market_value(p, cap)),
-            }
-            rows.append([made[c]() for c in cols])
+        rows = [[ui_columns.make(c, p, ctx) for c in cols] for _ovr, p in found]
         self.card.fill(rows, [p.id for _ovr, p in found])
         self.set_subtitle(f"{len(rows)} players match · double-click for the full profile")
 
@@ -1091,7 +1082,7 @@ class TeamsScreen(Screen):
             u = t.unit_ratings()
             r = lg.standings[t.abbr]
             mine = t.abbr == lg.user_abbr
-            rows.append([cell(t.full_name, bold=mine, color=accent() if mine else None, icon=badge_icon(t)), t.conference,
+            rows.append([cell(t.full_name, bold=mine, color=mine_color(mine), icon=badge_icon(t)), t.conference,
                          t.division, cell(r.wlt(), r.pct), team_cell(u["OVR"], "OVR", sc),
                          team_cell(u["OFF"], "OFF", sc), team_cell(u["DEF"], "DEF", sc),
                          cell(t.coach.name, icon=face_icon(t.coach, t, coach=True)), t.coach.off_scheme,
@@ -1113,7 +1104,7 @@ class TeamsScreen(Screen):
             o = fo.owner_traits(t.owner)
             mine = t.abbr == lg.user_abbr
             plan = t.plan or {}
-            rows.append([cell(t.full_name, bold=mine, color=accent() if mine else None, icon=badge_icon(t)),
+            rows.append([cell(t.full_name, bold=mine, color=mine_color(mine), icon=badge_icon(t)),
                          "—" if mine else fo.plan_of(t),
                          cell(coaching.heat_label(coaching.heat(t)), -coaching.heat(t), color=seat_color(t)),
                          cell(coaching.buy_label(coaching.buy_in(t)), coaching.buy_in(t),
@@ -1234,7 +1225,7 @@ class PlayoffsScreen(Screen):
         text = "Projected field if the season ended today" if projected else f"{lg.year} playoffs"
         if lg.phase == "playoffs" and not lg.champion:
             text += f" · next: {playoff_round_name(lg)}"
-        self.set_subtitle(f"{text} · {n} clubs from each conference")
+        self.set_subtitle(f"{text} · {max(map(len, lg.playoff_seeds.values())) if lg.playoff_seeds else n} clubs from each conference")
         if lg.champion:
             champ = lg.teams[lg.champion]
             box, lay = panel()
@@ -1269,7 +1260,7 @@ class PlayoffsScreen(Screen):
     def _round(self, title, slots, byes, seeds):
         box, lay = panel()
         lay.setSpacing(ROW)
-        lay.addWidget(ShortLabel(title, "sub"))
+        lay.addWidget(ShortLabel(title, "h3"))
         for a in byes:
             t = self.lg.teams[a]
             row = QHBoxLayout()

@@ -413,6 +413,21 @@ def _roll_power(o):
     return "GM-led"
 
 
+def rescale_personalities(lg, old, new):
+    """The front office variety setting changed in a running career: today's GMs move with it, as if they had
+    been made that way. Each keeps his archetype and what is his own beyond it."""
+    if old == new:
+        return
+    for g in [gm_of(t) for t in lg.teams.values()] + list(getattr(lg, "gm_pool", None) or []):
+        if g is None:
+            continue
+        src = GM_ARCHETYPES[g.archetype][1]
+        for k in TRAITS:
+            lean = src.get(k, 0.5) - 0.5
+            own = max(-0.2, min(0.2, g.traits.get(k, 0.5) - _clamp(0.5 + lean * old)))
+            g.traits[k] = round(_clamp(0.5 + lean * new + own), 3)
+
+
 def gm_of(team):
     return getattr(team, "gm", None)
 
@@ -989,8 +1004,23 @@ FIT_WEIGHT = 0.5
 FIT_TRADE = 0.025          # trade value per scheme OVR point, at full weight
 
 
-def scheme_weight(team):
-    return FIT_WEIGHT * (2.0 if getattr(team, "power", None) == "Coach-led" else 1.0)
+# An offense built on a running quarterback can't find one by accident: its club weighs a
+# quarterback's fit more than other fit, but never above his full scheme OVR edge, so a clearly
+# better passer still wins the job.
+MOBILE_QB_WEIGHT = 0.75
+
+
+def wants_mobile_qb(team):
+    """Does the head coach's offense run through the quarterback's legs (Spread Option, Pistol, Flexbone)?"""
+    scheme = scheme_ovr.scheme_for(team, "QB")
+    return "Dual Threat" in scheme_ovr.wanted_roles(scheme, "QB")[0]
+
+
+def scheme_weight(team, position=None):
+    w = FIT_WEIGHT * (2.0 if getattr(team, "power", None) == "Coach-led" else 1.0)
+    if position == "QB" and wants_mobile_qb(team):
+        w = max(w, MOBILE_QB_WEIGHT)
+    return w
 
 
 def fit_ca(team, p):
@@ -999,7 +1029,7 @@ def fit_ca(team, p):
     d = scheme_ovr.delta(p, team)
     if not d:
         return 0.0
-    return d * OVR_ANCHORS[p.position][1] / OVR_SPREAD * scheme_weight(team)
+    return d * OVR_ANCHORS[p.position][1] / OVR_SPREAD * scheme_weight(team, p.position)
 
 
 def player_mult(lg, team, p):
@@ -1044,7 +1074,7 @@ def player_mult(lg, team, p):
         m *= 1.06                          # on top of the raised need (trades.trade_value)
     if p.is_injured:
         m *= 1.0 + (g.t("risk") - 0.5) * 0.4
-    m *= max(0.80, 1.0 + FIT_TRADE * scheme_weight(team) * scheme_ovr.delta(p, team))
+    m *= max(0.80, 1.0 + FIT_TRADE * scheme_weight(team, p.position) * scheme_ovr.delta(p, team))
     import locker_room
     m *= locker_room.trade_mult(lg, team, p)         # character: leaders, disruptors, asked out
     if team.power == "Coach-led":

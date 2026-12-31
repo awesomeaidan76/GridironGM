@@ -3,7 +3,7 @@ ui_widgets.py — reusable widgets: sortable tables, cards, tiles, bars, charts.
 """
 import math
 
-from PyQt6.QtCore import Qt, QRectF, QPointF, QSize
+from PyQt6.QtCore import QEvent, Qt, QRectF, QPointF, QSize
 from PyQt6.QtGui import QColor, QFont, QFontMetrics, QLinearGradient, QPainter, QPen, QBrush, QPainterPath, QPolygonF
 from PyQt6.QtWidgets import (QAbstractItemView, QFrame, QHBoxLayout, QHeaderView, QLabel, QMenu,
                              QMessageBox, QPushButton, QSizePolicy, QStyledItemDelegate,
@@ -35,15 +35,33 @@ def cell(text, sort=None, color=None, bold=False, tip=None, align=None, chip=Non
             "bold": bold, "tip": tip, "align": align, "chip": RAINBOW if color == RAINBOW else chip, "icon": icon}
 
 
-def ovr_cell(v, show=True):
-    """A player's 1-99 rating cell (OVR, scouted estimate)."""
-    if not show:
+def ovr_text(v):
+    """A rating inside a line of text: "84 OVR", or its tier when the Display setting hides the numbers."""
+    from ratings import ovr_tier
+    return f"{v} OVR" if settings["show_ca_number"] else ovr_tier(v)
+
+
+def mine_color(mine):
+    """The color that marks the user's club in tables, or None (other clubs, or switched off in Settings)."""
+    return accent() if mine and settings["highlight_player_team"] else None
+
+
+def set_window_mode(win):
+    """A normal, maximized or full-screen window, as the Display setting asks."""
+    state = {"maximized": Qt.WindowState.WindowMaximized,
+             "full screen": Qt.WindowState.WindowFullScreen}.get(settings["window_mode"], Qt.WindowState.WindowNoState)
+    win.setWindowState(state)
+
+
+def ovr_cell(v, show=None):
+    """A player's 1-99 rating cell (OVR, scouted estimate). show: as a number; None asks the Display setting."""
+    if not (settings["show_ca_number"] if show is None else show):
         from ratings import ovr_tier
         return cell(ovr_tier(v), sort=v)
     return cell(v, sort=v, color=overall_color(v), bold=True, chip=overall_color(v))
 
 
-def fit_cell(p, team, base=None, show=True):
+def fit_cell(p, team, base=None, show=None):
     """
     Scheme OVR cell: his rating in a team's system (scheme_ovr.py), with how far it is from
     his OVR. base: the OVR shown beside it (the scouts' estimate for another club's player).
@@ -53,7 +71,7 @@ def fit_cell(p, team, base=None, show=True):
     v = scheme_ovr.scheme_ovr(p, team, b)
     d = v - b
     tip = scheme_ovr.explain(p, team) if team is not None else "A free agent: no system yet."
-    if not show:
+    if not (settings["show_ca_number"] if show is None else show):
         from ratings import ovr_tier
         return cell(ovr_tier(v), sort=v, tip=tip)
     text = f"{v} ({d:+d})" if d else f"{v}"
@@ -65,7 +83,13 @@ def pot_text(p, scouting=10):
 
 
 def pot_cell(p, scouting=10):
-    v = p.shown_pot(scouting)
+    return pot_value_cell(p.shown_pot(scouting))
+
+
+def pot_value_cell(v):
+    """A potential, or a dash when the Display setting hides the scouts' estimates."""
+    if not settings["show_pa_number"]:
+        return cell("—", 0, color=T("muted"), tip="Potential is hidden (Settings, Display).")
     return cell(v, sort=v, color=overall_color(v))
 
 
@@ -194,8 +218,9 @@ def divider():
     return f
 
 
-def confirm(parent, title, text):
-    if not settings["confirm_actions"]:
+def confirm(parent, title, text, always=False):
+    """Ask yes or no. The Game setting can skip it, except (always) where something is lost for good."""
+    if not always and not settings["confirm_actions"]:
         return True
     btn = QMessageBox.question(parent, title, text,
                                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
@@ -279,6 +304,7 @@ class SlimHeader(QHeaderView):
     """
     Column headers only as wide as their text. Qt keeps room for a sort arrow in every column;
     here only the sorted column gets it, which saves about 25 px a column on the wide tables.
+    It also tells the table when the user (not the program) drags a column edge.
     """
 
     ARROW = 26
@@ -288,6 +314,8 @@ class SlimHeader(QHeaderView):
         self._table = table
         self.setSectionsClickable(True)
         self._fm = None
+        self.pressed = False          # a mouse button is down on the header: resizes and moves are the user's
+        self.dragged = False
 
     def sectionSizeFromContents(self, section):
         size = super().sectionSizeFromContents(section)
@@ -304,12 +332,33 @@ class SlimHeader(QHeaderView):
             width += self.ARROW
         return QSize(width, size.height())
 
+    def mousePressEvent(self, event):
+        self.pressed, self.dragged = True, False
+        super().mousePressEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        super().mouseReleaseEvent(event)
+        self.pressed = False
+        if self.dragged:
+            self.dragged = False
+            self._table.user_resized()
+
+
+# Saved per table under "columns.<key>": {"order": [labels in the order shown], "hidden": [labels],
+# "widths": {label: pixels}}. Labels, not positions, so a table whose columns change keeps what fits.
+def _blank_layout():
+    return {"order": [], "hidden": [], "widths": {}}
+
 
 class DataTable(QTableWidget):
     """
     Read-only, sortable table. Fill it with set_rows(); each cell is either a
     plain value or a dict from cell(). keys[i] is attached to row i so that
     double-click and selection still work after the user re-sorts.
+
+    The user can drag a header to move a column, drag a column edge to widen it and right-click a header to
+    hide or show columns (or, where the screen offers one, open its column chooser). remember(key) keeps all
+    of that between sessions.
     """
 
     def __init__(self, columns, stretch=None, sortable=True, parent=None):
@@ -329,7 +378,9 @@ class DataTable(QTableWidget):
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         hh = self.horizontalHeader()
         hh.setHighlightSections(False)
-        hh.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
+        hh.setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
+        hh.setSectionsMovable(True)
+        hh.setMinimumSectionSize(28)
         hh.setDefaultAlignment(ALIGN_LEFT)
         if stretch is not None:
             hh.setSectionResizeMode(stretch, QHeaderView.ResizeMode.Stretch)
@@ -337,6 +388,7 @@ class DataTable(QTableWidget):
             hh.setStretchLastSection(True)
         self._stretch = stretch
         self._name_floor = 0          # width the stretched column needs to show its names in full
+        self._content = {}            # column -> width its header and cells need
         self._chips = ChipDelegate(self)
         self._chip_cols = set()
         self._fit_rows = None         # row count fit_height() sized this table for
@@ -345,40 +397,105 @@ class DataTable(QTableWidget):
         self._sortable = sortable
         self._user_sorted = False
         self._internal = False
+        self._laying_out = 0          # depth of moves and resizes made here, not by the user
+        self._layout = _blank_layout()
         hh.sortIndicatorChanged.connect(self._sort_changed)
+        hh.sectionResized.connect(self._section_resized)
+        hh.sectionMoved.connect(self._section_moved)
+        hh.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        hh.customContextMenuRequested.connect(self._header_menu)
         self.cellDoubleClicked.connect(self._double_clicked)
         self.on_activate = None
         self.on_context = None        # key -> [(label, fn)] for a right-click menu (None = separator)
+        self.on_choose_columns = None  # opens the screen's column chooser ("Choose columns..." on the header menu)
+        self.on_remove_column = None   # (label) -> the screen drops it from its own columns
+        self.on_columns_reset = None   # called after "Reset columns", for screens that pick their own columns
+        self.on_hover = None          # (key, global point) -> shows a card for the row's player; None hides it
+        self._hover_key = None
         self._state_key = None
         self._pending_sort = None
         self.setSortingEnabled(False)
+
+    @property
+    def spread(self):
+        """Share spare width between all columns instead of giving it to one: by default, unless the wide column
+        holds longer text (a play, a note), since a name leaves a wide empty band beside it."""
+        if self._spread_set is not None:
+            return self._spread_set
+        c = self._stretch
+        return c is None or (c < len(self.columns) and self.columns[c] in ("Name", "Player", "Team", "Coach"))
+
+    @spread.setter
+    def spread(self, value):
+        self._spread_set = value
+
+    _spread_set = None
 
     def set_columns(self, columns):
         """Show other columns (the next set_rows fills them)."""
         for i in range(self.columnCount()):
             self.setColumnHidden(i, False)        # `optional` may have hidden some of the old ones
+        hh = self.horizontalHeader()
+        sort = hh.sortIndicatorSection() if self._user_sorted else -1
+        if 0 <= sort < len(self.columns):         # keep sorting by the same column wherever it is now
+            self._pending_sort = [sort, _order_int(hh.sortIndicatorOrder()), self._label(sort)]
+            self._user_sorted = False
+        self._internal = True
+        self.setSortingEnabled(False)
+        hh.setSortIndicator(-1, Qt.SortOrder.AscendingOrder)
+        self._internal = False
+        self._laying_out += 1
+        for i in range(self.columnCount()):       # back to the program's order before the user's is laid over it
+            if hh.visualIndex(i) != i:
+                hh.moveSection(hh.visualIndex(i), i)
+        self._laying_out -= 1
         self.columns = list(columns)
+        self._content = {}
         self.setColumnCount(len(columns))
         self.setHorizontalHeaderLabels(list(columns))
+        if self._stretch is not None and self._stretch < len(columns) and not self.spread:
+            hh.setSectionResizeMode(self._stretch, QHeaderView.ResizeMode.Stretch)
+        self._apply_layout()
 
     def _sort_changed(self, section, order):
         if not self._internal:
             self._user_sorted = True
             if self._state_key:
-                ui_state.set(f"table.{self._state_key}", [int(section), _order_int(order)])
+                ui_state.set(f"table.{self._state_key}", [int(section), _order_int(order), self._label(section)])
+            if self.rowCount():
+                self._autosize()          # the sorted column's header now holds the arrow
+                self._fit_names()
 
     def remember(self, key):
-        """Keep this table's sort order between sessions under `key`."""
+        """Keep this table's sort order and column layout between sessions under `key`."""
         self._state_key = key
         st = ui_state.get(f"table.{key}")
-        if isinstance(st, list) and len(st) == 2:
+        if isinstance(st, list) and len(st) in (2, 3):
             self._pending_sort = st
             self._apply_pending_sort()
+        saved = ui_state.get(f"columns.{key}")
+        if isinstance(saved, dict):
+            lay = _blank_layout()
+            if isinstance(saved.get("order"), list):
+                lay["order"] = [str(x) for x in saved["order"]]
+            if isinstance(saved.get("hidden"), list):
+                lay["hidden"] = [str(x) for x in saved["hidden"]]
+            if isinstance(saved.get("widths"), dict):
+                lay["widths"] = {str(k): int(v) for k, v in saved["widths"].items()
+                                 if isinstance(v, (int, float)) and 20 <= v <= 2000}
+            self._layout = lay
+            self._apply_layout()
 
     def _apply_pending_sort(self):
         """Restore a remembered sort once the table has that column (some tables get columns later)."""
         st = self._pending_sort
-        if st is None or not 0 <= st[0] < self.columnCount():
+        if st is None:
+            return
+        if len(st) == 3:                      # by label: the columns may have changed since
+            if st[2] not in self.columns:
+                return
+            st = [self.columns.index(st[2]), st[1]]
+        if not 0 <= st[0] < self.columnCount():
             return
         self._pending_sort = None
         self._internal = True
@@ -386,6 +503,206 @@ class DataTable(QTableWidget):
             st[0], Qt.SortOrder.DescendingOrder if st[1] else Qt.SortOrder.AscendingOrder)
         self._internal = False
         self._user_sorted = True
+
+    # ── The user's column layout ──────────────────────────────────────────────
+
+    def _save_layout(self):
+        if self._state_key:
+            ui_state.set(f"columns.{self._state_key}", {"order": list(self._layout["order"]),
+                                                        "hidden": list(self._layout["hidden"]),
+                                                        "widths": dict(self._layout["widths"])})
+
+    def _label(self, c):
+        return self.columns[c] if 0 <= c < len(self.columns) else ""
+
+    def _apply_layout(self):
+        """Lay the user's column order and hidden columns over the table's own."""
+        hh = self.horizontalHeader()
+        n = self.columnCount()
+        self._laying_out += 1
+        order = self._layout["order"]
+        if order:
+            rank = {lab: i for i, lab in enumerate(order)}
+            ranked = [c for c in range(n) if self._label(c) in rank]
+            # The columns the user placed go, in his order, into the places those columns hold;
+            # columns he never placed stay where the table puts them
+            want = list(range(n))
+            for slot, c in zip(ranked, sorted(ranked, key=lambda c: rank[self._label(c)])):
+                want[slot] = c
+            for visual, c in enumerate(want):
+                if hh.visualIndex(c) != visual:
+                    hh.moveSection(hh.visualIndex(c), visual)
+        self._laying_out -= 1
+        self._apply_hidden()
+
+    def _apply_hidden(self):
+        hidden = set(self._layout["hidden"])
+        shown = [c for c in range(self.columnCount()) if self._label(c) not in hidden]
+        for c in range(self.columnCount()):
+            want = self._label(c) in hidden and bool(shown)     # never hide every column
+            if self.isColumnHidden(c) != want:
+                self.setColumnHidden(c, want)
+
+    def _section_moved(self, logical, old, new):
+        if self._laying_out:
+            return
+        hh = self.horizontalHeader()
+        now = [self._label(hh.logicalIndex(v)) for v in range(self.columnCount())]
+        self._layout["order"] = now + [lab for lab in self._layout["order"] if lab not in now]
+        self._save_layout()
+
+    def _section_resized(self, logical, old, new):
+        hh = self.horizontalHeader()
+        if self._laying_out or not getattr(hh, "pressed", False):
+            return
+        hh.dragged = True
+        lab = self._label(logical)
+        if lab:
+            self._layout["widths"][lab] = int(new)
+
+    def user_resized(self):
+        """The user let go of a column edge: keep the new widths and lay the other columns out again."""
+        self._save_layout()
+        self._fit_names()
+
+    def hide_column(self, label):
+        if label not in self._layout["hidden"]:
+            self._layout["hidden"].append(label)
+        self._apply_hidden()
+        self._save_layout()
+        self._fit_names()
+
+    def show_column(self, label):
+        self._layout["hidden"] = [h for h in self._layout["hidden"] if h != label]
+        self._apply_hidden()
+        self._save_layout()
+        self._autosize()
+        self._fit_names()
+
+    def reset_columns(self):
+        """Back to the table's own order, widths and columns."""
+        self._layout = _blank_layout()
+        self._save_layout()
+        hh = self.horizontalHeader()
+        self._laying_out += 1
+        for i in range(self.columnCount()):
+            if hh.visualIndex(i) != i:
+                hh.moveSection(hh.visualIndex(i), i)
+        self._laying_out -= 1
+        self._apply_hidden()
+        if self.on_columns_reset is not None:
+            self.on_columns_reset()
+        self._autosize()
+        self._fit_names()
+
+    def header_menu_actions(self, clicked=""):
+        """The header's right-click menu: [(label, fn or None for a separator, checked or None)]. A table with
+        a chooser offers that and hides the column clicked; the others list their columns to tick."""
+        if self.on_choose_columns is not None:
+            acts = [("Choose columns…", self.on_choose_columns, None)]
+            if clicked and self.on_remove_column is not None and len(self.columns) > 1:
+                acts.insert(0, (f"Hide {clicked}", lambda: self.on_remove_column(clicked), None))
+            return acts + [("Reset columns", self.reset_columns, None)]
+        acts = []
+        shown = [c for c in range(self.columnCount()) if not self.isColumnHidden(c)]
+        hh = self.horizontalHeader()
+        hidden = set(self._layout["hidden"])
+        for v in range(self.columnCount()):
+            c = hh.logicalIndex(v)
+            lab = self._label(c)
+            if not lab:
+                continue
+            on = lab not in hidden
+            if on and len(shown) <= 1:
+                continue
+            acts.append((lab, (lambda l=lab: self.hide_column(l)) if on else (lambda l=lab: self.show_column(l)), on))
+        acts.append((None, None, None))
+        acts.append(("Reset columns", self.reset_columns, None))
+        return acts
+
+    def _header_menu(self, pos):
+        menu = QMenu(self)
+        tip = menu.addAction("Drag a header to move it, drag its edge to widen it")
+        tip.setEnabled(False)
+        menu.addSeparator()
+        for label, fn, checked in self.header_menu_actions(self._label(self.horizontalHeader().logicalIndexAt(pos))):
+            if label is None:
+                menu.addSeparator()
+                continue
+            act = menu.addAction(label)
+            if checked is not None:
+                act.setCheckable(True)
+                act.setChecked(checked)
+            act.triggered.connect(lambda _c=False, f=fn: f())
+        menu.exec(self.horizontalHeader().mapToGlobal(pos))
+
+    def _autosize(self):
+        """Every column as wide as its header and cells, or as the user made it."""
+        hh = self.horizontalHeader()
+        widths = self._layout["widths"]
+        self._content = {}
+        self._laying_out += 1
+        for c in range(self.columnCount()):
+            if self.isColumnHidden(c):
+                continue
+            need = max(self.sizeHintForColumn(c), hh.sectionSizeHint(c))
+            self._content[c] = need
+            if hh.sectionResizeMode(c) == QHeaderView.ResizeMode.Stretch:
+                continue
+            if hh.stretchLastSection() and hh.visualIndex(c) == self._last_shown_visual():
+                continue
+            w = widths.get(self._label(c), need)
+            if self.columnWidth(c) != w:
+                hh.resizeSection(c, w)
+        self._laying_out -= 1
+
+    def _last_shown_visual(self):
+        hh = self.horizontalHeader()
+        shown = [hh.visualIndex(c) for c in range(self.columnCount()) if not self.isColumnHidden(c)]
+        return max(shown) if shown else -1
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        # The stylesheet's font is only known once the table is shown: measure again with it
+        if self.rowCount():
+            self._autosize()
+            self._fit_names()
+
+    def mouseMoveEvent(self, event):
+        super().mouseMoveEvent(event)
+        if self.on_hover is not None and self._hover_key is not None:
+            idx = self.indexAt(event.position().toPoint())
+            if not idx.isValid() or self.key_at(idx.row()) != self._hover_key or not self._hover_column(idx.column()):
+                self._end_hover()
+
+    def leaveEvent(self, event):
+        super().leaveEvent(event)
+        self._end_hover()
+
+    def hideEvent(self, event):
+        super().hideEvent(event)
+        self._end_hover()
+
+    def _end_hover(self):
+        if self._hover_key is not None:
+            self._hover_key = None
+            if self.on_hover is not None:
+                self.on_hover(None, None)
+
+    def _hover_column(self, c):
+        return self._label(c) in ("Name", "Player")
+
+    def viewportEvent(self, event):
+        # Hovering over a name opens the screen's card for that player, after the usual tooltip pause
+        if self.on_hover is not None and event.type() == QEvent.Type.ToolTip:
+            idx = self.indexAt(event.pos())
+            if idx.isValid() and self._hover_column(idx.column()):
+                key = self.key_at(idx.row())
+                if key is not None:
+                    self._hover_key = key
+                    self.on_hover(key, self.viewport().mapToGlobal(self.visualRect(idx).topRight()))
+                    return True
+        return super().viewportEvent(event)
 
     def _double_clicked(self, row, col):
         if self.on_activate is not None:
@@ -458,6 +775,7 @@ class DataTable(QTableWidget):
             if head is not None:
                 head.setTextAlignment(int(flag.value))
         self.model().blockSignals(False)
+        self._autosize()
         self._measure_names(rows)
         self._fit_names()
         # Keep the scroll position when the same table is refilled
@@ -490,15 +808,15 @@ class DataTable(QTableWidget):
     def _fit_names(self):
         """Stretch the name column while there is room; otherwise fix it at the width the names
         need and let the table scroll sideways."""
+        hh = self.horizontalHeader()
+        if self.optional and self._stretch is not None:
+            self._hide_optional(hh)
         if self.spread:
             self._spread()
             return
         c = self._stretch
         if c is None or not self._name_floor:
             return
-        hh = self.horizontalHeader()
-        if self.optional:
-            self._hide_optional(hh)
         others = sum(self.columnWidth(i) for i in range(self.columnCount())
                      if i != c and not self.isColumnHidden(i))
         if self.viewport().width() - others >= self._name_floor:
@@ -513,25 +831,47 @@ class DataTable(QTableWidget):
     # Groups of column headers that may be left out when space is short, first to go first
     optional = ()
 
-    spread = False                # share spare width between all columns instead of leaving it at the right
+    def _need(self, c):
+        """How wide column c must be: as the user set it, else what its header and cells need."""
+        lab = self._label(c)
+        if lab in self._layout["widths"]:
+            return self._layout["widths"][lab]
+        if c not in self._content:
+            self._content[c] = max(self.sizeHintForColumn(c), self.horizontalHeader().sectionSizeHint(c))
+        return self._content[c]
 
     def _spread(self):
-        """Every column gets what it needs plus an equal share of what is left. When there is not enough
-        room the last column takes the rest."""
-        hh, shown = self.horizontalHeader(), [i for i in range(self.columnCount()) if not self.isColumnHidden(i)]
-        if not shown or not self.rowCount():
+        """Every column gets what it needs plus an equal share of what is left (columns the user sized keep
+        his width). When there is not enough room the last column takes the rest."""
+        hh = self.horizontalHeader()
+        shown = sorted((i for i in range(self.columnCount()) if not self.isColumnHidden(i)), key=hh.visualIndex)
+        if not shown:
             return
+        self._laying_out += 1
         if hh.stretchLastSection():
             hh.setStretchLastSection(False)
-            hh.setSectionResizeMode(QHeaderView.ResizeMode.Fixed)
-        need = {i: max(self.sizeHintForColumn(i), hh.sectionSizeHint(i)) for i in shown}
+        if self._stretch is not None and self._stretch < self.columnCount() and \
+                hh.sectionResizeMode(self._stretch) != QHeaderView.ResizeMode.Interactive:
+            hh.setSectionResizeMode(self._stretch, QHeaderView.ResizeMode.Interactive)
+        need = {i: self._need(i) for i in shown}
+        if self._stretch in need:
+            need[self._stretch] = max(need[self._stretch], min(self._name_floor, NAME_MAX))
+        free = [i for i in shown if self._label(i) not in self._layout["widths"]] or shown
         spare = self.viewport().width() - sum(need.values())
-        each = max(0, spare) // len(shown)
+        each = max(0, spare) // len(free)
         for i in shown[:-1]:
-            hh.resizeSection(i, need[i] + each)
-        rest = self.viewport().width() - sum(need[i] + each for i in shown[:-1])
+            w = need[i] + (each if i in free else 0)
+            if self.columnWidth(i) != w:
+                hh.resizeSection(i, w)
+        rest = self.viewport().width() - sum(self.columnWidth(i) for i in shown[:-1])
         # A last column cut a little is fine; squeezed to nothing it is not, so then the table scrolls sideways
-        hh.resizeSection(shown[-1], rest if rest >= min(need[shown[-1]], 160) else need[shown[-1]])
+        last = shown[-1]
+        w = rest if rest >= min(need[last], 160) else need[last]
+        if self._label(last) in self._layout["widths"]:
+            w = max(w, need[last]) if rest > need[last] else need[last]
+        if self.columnWidth(last) != w:
+            hh.resizeSection(last, w)
+        self._laying_out -= 1
 
     def keep_names(self, width):
         """Leave out `optional` columns before the names get narrower than this."""
@@ -539,14 +879,22 @@ class DataTable(QTableWidget):
         self._fit_names()
 
     def _hide_optional(self, hh):
-        width = {i: max(self.sizeHintForColumn(i), hh.sectionSizeHint(i))
-                 for i in range(self.columnCount()) if i != self._stretch}
+        mine = set(self._layout["hidden"])
+        width = {i: self._need(i) for i in range(self.columnCount())
+                 if i != self._stretch and self._label(i) not in mine}
         spare = self.viewport().width() - self._name_floor - sum(width.values())
         for group in self.optional:
             hide = spare < 0
             for name in group:
+                if name not in self.columns or name in mine:
+                    continue
                 i = self.columns.index(name)
-                self.setColumnHidden(i, hide)
+                if self.isColumnHidden(i) != hide:
+                    self.setColumnHidden(i, hide)
+                    if not hide and self.columnWidth(i) != width[i]:
+                        self._laying_out += 1
+                        hh.resizeSection(i, width[i])
+                        self._laying_out -= 1
                 if hide:
                     spare += width[i]
 

@@ -170,6 +170,7 @@ people and personalities on top of a simulation that is now checked against 27 y
 | Search players, clubs, coaches, screens and glossary terms | Ctrl+K |
 | Back / Forward | Alt+Left / Alt+Right |
 | Shrink or widen the sidebar | Ctrl+B |
+| Full screen on or off | F11 |
 | Leave a player or club page | Escape |
 
 - The **Sim** menu jumps further ahead: to the trade deadline, the end of the season and more.
