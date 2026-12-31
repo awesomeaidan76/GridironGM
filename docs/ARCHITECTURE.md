@@ -388,6 +388,7 @@ attributes judged by what one club's system asks for:
   (`FIT_WEIGHT` 0.5, doubled at coach-led clubs). A club whose offense wants a running quarterback
   (`front_office.wants_mobile_qb`: Spread Option, Pistol, Flexbone) weighs a quarterback's fit at least
   `MOBILE_QB_WEIGHT` 0.75, still below his full edge, so a clearly better passer wins out.
+  Those clubs also start a new league with more runners at quarterback (`worldgen.MOBILE_QB_MIX`), about half.
 - UI: "Sch OVR" (his club's system) and "Your Sch" (the user's system) columns, and lines in the player profile.
 - Later systems (performance-based benching, reputation) should read `scheme_ovr.scheme_ovr` / `delta` as
   "how good the staff expect him to be here".

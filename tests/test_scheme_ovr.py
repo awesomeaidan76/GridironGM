@@ -100,6 +100,27 @@ def test_running_offenses_look_harder_for_mobile_quarterbacks():
         t.coach.off_scheme = keep
 
 
+def test_new_leagues_give_running_offenses_more_mobile_quarterbacks():
+    import worldgen
+    lg = league()
+    t = next(iter(lg.teams.values()))
+    keep = t.coach.off_scheme
+    usual = lg.archetype_weights["QB"]
+    before = dict(usual)
+
+    def share(w):
+        return (w["Dual Threat"] + w["Scrambler"]) / sum(w.values())
+    try:
+        t.coach.off_scheme = "Pro Style"
+        assert worldgen.quarterback_mix(t, usual) == usual
+        t.coach.off_scheme = "Spread Option"
+        assert share(usual) < share(worldgen.quarterback_mix(t, usual)) < 0.75
+        assert worldgen.quarterback_mix(t, None)
+        assert usual == before
+    finally:
+        t.coach.off_scheme = keep
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):
