@@ -639,7 +639,8 @@ class VacationSummaryDialog(BaseDialog):
         self.restore = QPushButton("Go Back to My Depth Chart")
         self.restore.setToolTip("Your depth chart and inactive list as they were when the sim started. "
                                 "Otherwise the staff's chart stays.")
-        self.restore.setVisible(bool(summary.get("saved")))
+        if not summary.get("saved"):           # never setVisible(True) before it has a parent: a flash window
+            self.restore.hide()
         self.restore.clicked.connect(self._restore)
         btns.addWidget(self.restore)
         btns.addStretch(1)

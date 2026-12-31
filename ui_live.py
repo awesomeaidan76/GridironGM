@@ -547,7 +547,8 @@ class LiveGameDialog(QDialog):
         diagrams = getattr(res, "diagrams", None) or []
         self.has_diagrams = len(diagrams) == self.n and any(diagrams)
         self.playview = PlayView()
-        self.playview.setVisible(self.has_diagrams)
+        if not self.has_diagrams:              # never setVisible(True) before it has a parent: a flash window
+            self.playview.hide()
         self.field = FieldWidget(self.home, self.away)
         if self.has_diagrams:
             left.addWidget(self.playview, 1)

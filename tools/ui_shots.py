@@ -1,6 +1,7 @@
 """
 Screen preview: renders every screen and the main dialogs to PNG files with the real PyQt6
-(no display needed), and reports names that are cut off and how long each screen takes to open.
+(no display needed), and reports names that are cut off, how long each screen takes to open and any
+stray widget that flashed open as its own little window (fails if there is one).
 
     python tools/ui_shots.py [out_dir] [--size 1440x900] [--theme dark|light] [--weeks 6] [--seed 3]
                              [--only home,roster] [--save league.pkl] [--font 14]
@@ -87,6 +88,32 @@ def cut_names(widget):
     return cut, total
 
 
+def stray_window_watch(app):
+    """Count widgets that open as their own little window for a moment (a parentless widget shown,
+    e.g. one taken out of a layout with setParent(None) while Qt still owed it a show). On Windows
+    these flash on screen as small boxes whenever a screen fills itself."""
+    from PyQt6.QtCore import QEvent, QObject, Qt
+    from PyQt6.QtWidgets import QDialog, QMainWindow, QMenu, QWidget
+
+    class Watch(QObject):
+        def __init__(self):
+            super().__init__()
+            self.seen = []
+
+        def eventFilter(self, obj, event):
+            if event.type() == QEvent.Type.Show and isinstance(obj, QWidget) and obj.isWindow() \
+                    and not isinstance(obj, (QMainWindow, QDialog, QMenu)) \
+                    and obj.windowType() not in (Qt.WindowType.Popup, Qt.WindowType.ToolTip) \
+                    and type(obj).__name__ != "QTipLabel":
+                text = obj.text()[:30] if hasattr(obj, "text") else ""
+                self.seen.append(f"{type(obj).__name__} {text!r}".strip())
+            return False
+
+    watch = Watch()
+    app.installEventFilter(watch)
+    return watch
+
+
 def main():
     args = parse_args()
     width, height = (int(v) for v in args.size.lower().split("x"))
@@ -112,6 +139,7 @@ def main():
     app = QApplication([])
     app.setStyle("Fusion")
     ui_main.apply_palette(app)
+    watch = stray_window_watch(app)
     only = {k for k in args.only.split(",") if k}
 
     def shoot(widget, name):
@@ -235,7 +263,10 @@ def main():
             shoot(dlg, "live")
             dlg.close()
     print(f"{len(os.listdir(args.out))} pictures in {args.out}; names cut off {all_cut}/{all_names}")
-    return 0
+    print(f"stray windows that flashed open: {len(watch.seen)}")
+    for name in sorted(set(watch.seen))[:20]:
+        print("   ", name)
+    return 1 if watch.seen else 0
 
 
 def user_result(lg, has_live_data):
