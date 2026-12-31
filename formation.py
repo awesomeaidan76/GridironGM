@@ -202,8 +202,13 @@ def notes(team, unit, men, players, behind):
         if p is not None and m[0] not in RETURN_SLOTS and p.position != packages.base_of(m[0]) \
                 and not fit.natural(p, m[0]):
             out.append(("learning", f"{p.name.split(' ', 1)[-1]} ({p.position})", f"is out of position at {m[1]}"))
-    young = [(p.shown_pot(team.scouting), p) for p in dict.fromkeys(players) if p is not None and p.age <= 25]
-    young = [(top, p) for top, p in young if top >= 84 and top - p.ovr >= 6]
-    for top, p in sorted(young, key=lambda t: -t[0])[:3]:
-        out.append(("rising", f"{p.name.split(' ', 1)[-1]} ({p.position})", f"{p.ovr} today, potential {top}"))
+    # Shown to the user only, so it reads the ratings on the screen: his number at the spot and his scouted potential
+    young = {}
+    for m, p in zip(men, players):
+        if p is not None and p.age <= 25 and m[0] not in RETURN_SLOTS:
+            now, top = rating_at(p, m[0]), p.pot_range_at(m[0], team.scouting)[1]
+            if top >= 84 and top - now >= 6:
+                young[p.id] = (top, now, p)
+    for top, now, p in sorted(young.values(), key=lambda t: -t[0])[:3]:
+        out.append(("rising", f"{p.name.split(' ', 1)[-1]} ({p.position})", f"{now} today, potential {top}"))
     return out
