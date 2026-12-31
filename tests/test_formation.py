@@ -41,3 +41,32 @@ def test_a_package_list_set_by_hand_picks_first():
     assert formation.lineup(team, men)[slot] is not best
     team.depth_overrides["SLOT"] = [best.id]
     assert formation.lineup(team, men)[slot] is best
+
+
+def test_backups_are_healthy_men_off_the_field():
+    lg = make_league()
+    for team in list(lg.teams.values())[:6]:
+        team.depth("WR")[3].injury = {"name": "Ankle sprain", "weeks": 3}
+        for unit in ("off", "def", "st"):
+            for name, _what, men in formation.formations(team, unit):
+                got = formation.lineup(team, men)
+                behind = formation.backups(team, men, got)
+                assert len(behind) == len(men)
+                flat = [p.id for b in behind for p in b]
+                assert len(flat) == len(set(flat)), (team.abbr, name)
+                assert not set(flat) & {p.id for p in got if p is not None}, (team.abbr, name)
+                assert all(len(b) <= 2 and not p.sidelined for b in behind for p in b), (team.abbr, name)
+        men = formation.FORMATIONS["off"][0][2]
+        got = formation.lineup(team, men)
+        qb = next(i for i, m in enumerate(men) if m[0] == "QB")
+        assert formation.backups(team, men, got)[qb][:1] == team.depth("QB")[1:2]
+
+
+def test_returners_shown_in_the_order_the_club_uses_them():
+    lg = make_league()
+    for team in list(lg.teams.values())[:8]:
+        for slot in ("KR", "PR"):
+            assert formation.return_order(team, slot)[0] is team.returner(slot)
+    order = formation.return_order(team, "KR")
+    team.depth_overrides["KR"] = [order[4].id]
+    assert formation.return_order(team, "KR")[0] is order[4] is team.returner("KR")
