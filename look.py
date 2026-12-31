@@ -16,6 +16,7 @@ The file holds only what differs from the game's own look:
 """
 import json
 import os
+import re
 import time
 
 from app_paths import HOME
@@ -119,13 +120,47 @@ def empty():
             "spacing": {}, "extra": ""}
 
 
-def _is_color(v):
+def _color(v):
+    """A color as #rrggbb (what every part of the game can read), or None."""
     if not isinstance(v, str) or not v.startswith("#") or len(v) not in (4, 7):
-        return False
+        return None
+    if len(v) == 4:
+        v = "#" + "".join(ch * 2 for ch in v[1:])
     try:
         int(v[1:], 16)
     except ValueError:
+        return None
+    return v.lower()
+
+
+def _dict(v):
+    return v if isinstance(v, dict) else {}
+
+
+_COMPOUND = r"(?:(?:[A-Za-z_][\w-]*|\*)(?:#-?[A-Za-z_][\w-]*|\.-?[A-Za-z_][\w-]*|::?[A-Za-z][A-Za-z-]*)*|(?:#-?[A-Za-z_][\w-]*|\.-?[A-Za-z_][\w-]*|::?[A-Za-z][A-Za-z-]*)+)"
+_SELECTOR = re.compile(rf"\s*{_COMPOUND}(?:\s*>\s*{_COMPOUND}|\s+{_COMPOUND})*\s*")
+_ATOM = r"(?:-?\d*\.?\d+(?:[a-z]+|%)?|-?[A-Za-z_][\w-]*|#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3})|\"[\w .,/:-]*\"|'[\w .,/:-]*')"
+_TOKEN = rf"(?:{_ATOM}|[a-z-]+\(\s*(?:{_ATOM}|[\w./:-]+)(?:\s*,\s*{_ATOM})*\s*\))"
+_DECL = re.compile(rf"\s*[a-z][a-z-]*\s*:\s*{_TOKEN}(?:\s*,\s*{_TOKEN}|\s+{_TOKEN})*\s*")
+
+
+def rules_ok(text):
+    """True when extra stylesheet rules are written plainly: `QLabel#h2, QPushButton:hover { name: value; ... }`.
+    Qt drops the WHOLE stylesheet over one mistake, so the game never uses rules that fail this check (the editor
+    says so). Strict on purpose: anything unusual is refused rather than risked."""
+    if not isinstance(text, str):
         return False
+    if text.count("/*") != text.count("*/"):
+        return False
+    text = re.sub(r"/\*.*?\*/", " ", text, flags=re.S)
+    rules = re.findall(r"([^{}]*)\{([^{}]*)\}", text)
+    if re.sub(r"[^{}]*\{[^{}]*\}", "", text).strip():
+        return False
+    for selectors, body in rules:
+        if not all(_SELECTOR.fullmatch(sel) for sel in selectors.split(",")):
+            return False
+        if not all(_DECL.fullmatch(decl) for decl in body.split(";") if decl.strip()):
+            return False
     return True
 
 
@@ -134,32 +169,35 @@ def clean(raw):
     out = empty()
     if not isinstance(raw, dict):
         return out
-    for key, st in (raw.get("styles") or {}).items():
+    for key, st in _dict(raw.get("styles")).items():
         if key not in ROLES or not isinstance(st, dict):
             continue
         good = {}
-        if isinstance(st.get("size"), (int, float)) and not isinstance(st.get("size"), bool):
+        if isinstance(st.get("size"), (int, float)) and not isinstance(st.get("size"), bool) \
+                and st["size"] == st["size"] and abs(st["size"]) < 1000:
             good["size"] = max(-6, min(30, int(st["size"])))
-        if st.get("weight") in WEIGHTS:
+        if not isinstance(st.get("weight"), bool) and st.get("weight") in WEIGHTS:
             good["weight"] = st["weight"]
         if isinstance(st.get("italic"), bool):
             good["italic"] = st["italic"]
         if st.get("font") in ("text", "display"):
             good["font"] = st["font"]
         c = st.get("color")
-        if isinstance(c, str) and (c in COLORS or _is_color(c)):
+        if isinstance(c, str) and c in COLORS:
             good["color"] = c
+        elif _color(c):
+            good["color"] = _color(c)
         if good:
             out["styles"][key] = good
     for theme in ("dark", "light"):
-        for k, v in ((raw.get("colors") or {}).get(theme) or {}).items():
-            if k in COLORS and _is_color(v):
-                out["colors"][theme][k] = v.lower()
+        for k, v in _dict(_dict(raw.get("colors")).get(theme)).items():
+            if k in COLORS and _color(v):
+                out["colors"][theme][k] = _color(v)
     for k in ("text", "display"):
-        v = (raw.get("fonts") or {}).get(k)
-        if isinstance(v, str) and len(v) < 80 and not any(ch in v for ch in "'\";{}"):
+        v = _dict(raw.get("fonts")).get(k)
+        if isinstance(v, str) and len(v) < 80 and not any(ch in v for ch in "'\";{}\\\n"):
             out["fonts"][k] = v.strip()
-    for k, v in (raw.get("spacing") or {}).items():
+    for k, v in _dict(raw.get("spacing")).items():
         if k in SPACING and isinstance(v, int) and not isinstance(v, bool):
             low, high = SPACING[k][1:3]
             out["spacing"][k] = max(low, min(high, v))
@@ -169,10 +207,11 @@ def clean(raw):
 
 
 def read(path=None):
+    """The look in a file; the game's own look when there is none or it can't be read, whatever is in it."""
     try:
         with open(path or LOOK_FILE, "r", encoding="utf-8") as f:
             return clean(json.load(f))
-    except (OSError, ValueError):
+    except Exception:                    # missing, half-written, not JSON, too deep, not text...
         return empty()
 
 
@@ -237,7 +276,9 @@ def spacing(key):
 
 
 def extra():
-    return current()["extra"]
+    """Extra stylesheet rules, only when written correctly (one mistake would undo the game's whole look)."""
+    text = current()["extra"]
+    return text if rules_ok(text) else ""
 
 
 def find_target():
@@ -248,9 +289,9 @@ def find_target():
     try:
         with open(FIND_FILE, "r", encoding="utf-8") as f:
             key = json.load(f).get("style")
-    except (OSError, ValueError, AttributeError):
+    except Exception:
         return None
-    return key if key in ROLES else None
+    return key if isinstance(key, str) and key in ROLES else None
 
 
 load()

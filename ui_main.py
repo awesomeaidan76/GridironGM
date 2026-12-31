@@ -89,7 +89,16 @@ _look_watch = {}
 
 def check_look(app):
     """Follow look.json, which the Look Editor (a separate program) saves: a saved change shows at once. The
-    editor's "Show me in the game" outlines one text style while the editor keeps asking. True when restyled."""
+    editor's "Show me in the game" outlines one text style while the editor keeps asking. True when restyled.
+    Nothing here may ever stop the game: a problem is written to the error log and the look is left as it was."""
+    try:
+        return _check_look(app)
+    except Exception:
+        log_error("Look check:\n" + traceback.format_exc())
+        return False
+
+
+def _check_look(app):
     found = look.find_target()
     if look.changed():
         _look_watch["find"] = found

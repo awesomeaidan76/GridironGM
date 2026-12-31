@@ -155,3 +155,49 @@ def test_game_restyles_when_the_look_is_saved():
     with open(look.FIND_FILE, "w", encoding="utf-8") as f:
         json.dump({"style": "h2"}, f)
     assert ui_main.check_look(app) and look.find_target() == "h2"
+
+
+def test_nothing_in_the_file_can_stop_the_game():
+    """Half-written, wrong types, odd numbers, deleted while the game runs: the game always keeps a working look."""
+    import ui_main
+    from PyQt6.QtWidgets import QApplication
+    app = QApplication.instance() or QApplication([])
+    bodies = ['{"styles": {"sub": {"weight": 7', "", "null", "[1, 2]", '"text"', "\x00\xff",
+              '{"styles": [1], "colors": [2], "fonts": "x", "spacing": null, "extra": 5}',
+              '{"styles": {"sub": {"size": 1e999, "weight": true, "italic": "yes", "color": ["x"]}}}',
+              '{"colors": {"dark": {"card": "#abc", "text": "#12345", "muted": 7}, "light": "x"}}',
+              '{"spacing": {"gap": -99, "pad": 1e9, "row": true}}', "[" * 5000 + "]" * 5000]
+    for i, body in enumerate(bodies):
+        with open(look.LOOK_FILE, "w", encoding="utf-8", errors="ignore") as f:
+            f.write(body)
+        t = time.time() + 10 + i
+        os.utime(look.LOOK_FILE, (t, t))
+        ui_main.check_look(app)
+        sheet = ui_theme.stylesheet()
+        assert "QLabel#h1" in sheet, body
+        for key in look.COLORS:
+            assert len(ui_theme.T(key)) == 7, (body, key)          # every color stays #rrggbb
+        ui_theme.club_tint("#123456")
+    assert look.clean({"colors": {"dark": {"card": "#ABC"}}})["colors"]["dark"]["card"] == "#aabbcc"
+    os.remove(look.LOOK_FILE)                                        # deleted while the game runs
+    ui_main.check_look(app)
+    assert look.current() == look.empty()
+    with open(look.FIND_FILE, "w", encoding="utf-8") as f:
+        f.write('{"style": ["h1"]}')
+    assert look.find_target() is None
+
+
+def test_extra_rules_with_a_mistake_are_never_used():
+    """Qt throws away the whole stylesheet over one mistake, so a rule that isn't plainly written is left out."""
+    good = ["QLabel#h2 { border-bottom: 1px solid #3a4452; padding-bottom: 2px; }",
+            "QWidget#screen > QLabel, QPushButton#ghost:hover { font-family: \"Segoe UI\", Arial; color: rgba(1,2,3,0.5) }",
+            "/* note */ QHeaderView::section { font-size: 12px }", ""]
+    bad = ["QLabel { color: ", "garbage", "QLabel#h2 { color: red; } }", "/* open", "QLabel { color red }",
+           "34 { }", ".-9 { }", ":- { }", "QLabel { color: % }", "QLabel { color: #12 }", "@import x;",
+           "QLabel { color: red } QLabel { background: url(x) y) }"]
+    for text in good:
+        assert look.rules_ok(text), text
+    for text in bad:
+        assert not look.rules_ok(text), text
+        look.use({"extra": text})
+        assert look.extra() == "" and text not in ui_theme.stylesheet()

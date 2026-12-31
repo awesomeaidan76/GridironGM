@@ -26,6 +26,17 @@ import ui_theme
 from settings import settings
 
 GAME_OWN = "The game's own"
+GAME_FILES = ("settings.json", "ui_state.json", "look_find.json")      # never written over by "Save a copy"
+
+
+def _is_look_file(path):
+    """Only a file the editor wrote may be replaced: JSON holding look parts and nothing else."""
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+    except Exception:
+        return False
+    return isinstance(data, dict) and "version" in data and set(data) <= set(look.empty())
 
 
 def _load_fonts():
@@ -428,6 +439,8 @@ class Editor(QMainWindow):
         self.extra_box = QPlainTextEdit()
         self.extra_box.textChanged.connect(lambda: self.set_extra(self.extra_box.toPlainText()))
         lay.addWidget(self.extra_box, 1)
+        self.extra_note = _lbl("", "sub", True)
+        lay.addWidget(self.extra_note)
         return w
 
     # ── Changes ─────────────────────────────────────────────────────────────
@@ -507,7 +520,19 @@ class Editor(QMainWindow):
         self._remember()
         self.data["extra"] = text
         self.restyle()
+        self._show_extra_note()
         self._show_status()
+
+    def _show_extra_note(self):
+        text = self.data["extra"]
+        if not text.strip():
+            self.extra_note.setText("")
+        elif look.rules_ok(text):
+            self.extra_note.setText("These rules are written correctly and the game uses them.")
+        else:
+            self.extra_note.setText("NOT USED: something here isn't written the expected way (each rule is "
+                                    "selector { name: value; }). The game ignores all of these rules until it is "
+                                    "fixed, so one mistake can never undo the rest of the look.")
 
     def set_theme(self, theme):
         self.theme = theme
@@ -550,9 +575,15 @@ class Editor(QMainWindow):
     def save_copy(self):
         path, _ = QFileDialog.getSaveFileName(self, "Save a copy of this look", os.path.join(look.HOME, "my look.json"),
                                               "Look files (*.json)")
-        if path:
-            look.write(self.data, path)
-            self.status.setText(f"Copy saved: {path}")
+        if not path:
+            return
+        if not path.lower().endswith(".json") or os.path.basename(path).lower() in GAME_FILES \
+                or (os.path.exists(path) and not _is_look_file(path)):
+            QMessageBox.warning(self, "Look Editor", "That file belongs to the game or isn't a look file, so it was "
+                                "left alone. Pick a new name ending in .json.")
+            return
+        look.write(self.data, path)
+        self.status.setText(f"Copy saved: {path}")
 
     # ── "Show me in the game" ───────────────────────────────────────────────
 
@@ -670,6 +701,7 @@ class Editor(QMainWindow):
                 box.setValue(self.data["spacing"].get(k, look.SPACING[k][0]))
             if self.extra_box.toPlainText() != self.data["extra"]:
                 self.extra_box.setPlainText(self.data["extra"])
+            self._show_extra_note()
         finally:
             self._quiet = False
         self._show_status()
