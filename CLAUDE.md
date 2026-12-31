@@ -87,6 +87,9 @@ stay UI-free (see `docs/ARCHITECTURE.md`).
   `--fit ...` to refit `ratings.OVR_ANCHORS`; tests `python -m pytest tests/test_rating_scale.py`.
 - What skills read by position, and how different players of the same overall are (display scale in `skill_scale.py`,
   never read by the sim; screens use `Player.skill()`, never `attrs`): `python -m pytest tests/test_skill_scale.py`.
+- Career years, interceptions and season-record news (`season_form.py`, `records.season_record_news`):
+  `python -m pytest tests/test_season_form.py` (~20 s). Aim: league averages within a few percent of the NFL's, big seasons
+  a little above it. Leagues differ a lot, so judge big seasons on 48+ seasons.
 - Scheme overalls (fit spread by position, starting jobs fit decides, starters' fit by season, production vs fit):
   `python tools/scheme_probe.py [seasons] [seed]` (~25 s a season); tests `python -m pytest tests/test_scheme_ovr.py`.
 - Offensive system identity (pass rate, depth, personnel, shotgun, QB runs, motion per system): `python tools/schemes.py`.

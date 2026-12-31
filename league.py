@@ -177,6 +177,8 @@ class League:
         self.awards_this_season = {}
         # Competition committee
         self.rules = {"coverage": 0, "qb_protection": 0, "holding": 0, "kickoff": 0, "dynamic_kickoff": 0}
+        self.season_marks = {}     # single-season records before this year (records.py)
+        self.career_year_news = {} # players the papers already wrote about (season_form.py)
         self.rule_history = []     # [(year, key, step, text)]
         self.qb_injury_history = []
         # Roster rules

@@ -157,11 +157,14 @@ def contest_pass(e, m, base, time_req, stunt=0.0, rng=random):
             b = bl[0]
             bv = e(b, "pass_block") * 0.55 + e(b, "awareness") * 0.25 + e(b, "strength") * 0.20
         margin = rv - bv + stunt
-        p = _sig(base + margin / 15.0 + time_req)
+        p = _sig(base + margin / RUSH_SKILL + time_req + RUSH_POS.get(r.position, 0.0))
         out.append((p, margin))
     return out
 
 
+RUSH_SKILL = 14.0       # points between rusher and blocker per step of the odds: how far the best stand out
+# Outside rushers have the shorter way to the quarterback: they make most of the sacks, tackles inside push the pocket
+RUSH_POS = {"EDGE": 0.03, "DT": -0.35}
 BEAT_FACTOR = 2.6       # a rusher "beats his block" far more often than he gets home
 
 

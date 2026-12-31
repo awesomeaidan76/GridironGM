@@ -102,6 +102,59 @@ def season_records(lg, n=10, include_current=True):
     return {k: sorted(v, key=lambda r: -r[0])[:n] for k, v in rows.items()}
 
 
+# The season records the papers follow
+NEWS_CATEGORIES = [k for k, _ in CATEGORIES[:9] if k not in ("pass_cmp", "scrim")] + ["sacks", "def_int"]
+CHASE_WEEKS = 3             # how many weeks before the end the papers start counting down
+
+
+def season_marks(lg):
+    """{key: (value, name, team, year)}: the single-season records as they stood before this season."""
+    m = lg.season_marks
+    if m.get("before") == lg.year:
+        return m["marks"]
+    new = m.get("before") is None
+    marks = dict(m.get("marks") or {})
+    for p in _people(lg):
+        years = p.career if new else [y for y in (m["before"],) if y in p.career]
+        for y in years:
+            if y >= lg.year:
+                continue
+            s = p.career[y]
+            for k in NEWS_CATEGORIES:
+                v = _value(s["stats"], k)
+                if v > 0 and v > marks.get(k, (0,))[0]:
+                    marks[k] = (v, p.name, s["team"], y)
+    lg.season_marks = {"before": lg.year, "marks": marks, "broken": [], "chased": []}
+    return marks
+
+
+def season_record_news(lg):
+    """After each week: single-season records that fell, and in the last weeks a man closing in on one."""
+    marks = season_marks(lg)
+    if not marks:
+        return                                  # a league's first season has nothing to beat
+    seen, words = lg.season_marks, dict(CATEGORIES)
+    left = len(lg.schedule) - lg.week - 1
+    for k in NEWS_CATEGORIES:
+        if k not in marks:
+            continue
+        old, name, team, year = marks[k]
+        best = max((p for t in lg.teams.values() for p in t.roster), key=lambda p: _value(p.season_stats, k))
+        v = _value(best.season_stats, k)
+        what = words[k].lower().replace(" td", " touchdowns").replace("td", "touchdowns")
+        if v > old and (k, best.id) not in seen["broken"]:
+            seen["broken"].append((k, best.id))
+            lg.add_news("Performance", f"RECORD: {best.name} ({best.position}, {best.team}) has {v:,g} {what}, the most "
+                                       f"in a season in league history. The old record was {old:,g} by {name} ({team}, {year}).", best.team)
+        elif v <= old and 0 < left <= CHASE_WEEKS and k not in seen["chased"] and best.season_stats["gp"] \
+                and v + left * v / best.season_stats["gp"] > old:
+            seen["chased"].append(k)
+            games = f"{left} game{'s' if left > 1 else ''} to go"
+            text = f"has tied the season record for {what}: {v:,g}, with {games}." if v == old else \
+                f"is chasing the season record for {what}: {v:,g} so far, {old:,g} to match, {games}."
+            lg.add_news("Performance", f"{best.name} ({best.position}, {best.team}) {text}", best.team)
+
+
 def career_totals(p, include_current=True, lg=None):
     tot = Counter()
     for s in p.career.values():

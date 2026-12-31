@@ -400,6 +400,7 @@ class Player:
     converted_from = None   # while converting to a new position: the one his frame was built for
     base_weight = None      # his weight when that conversion started (conditioning limit)
     position_history = None # [(season, old, new)] permanent position changes
+    season_form = None      # (year, attribute points, career year?): the season he is having (season_form.py)
     train_pos = None        # a second position he practises during the week
     load = 0.0              # workload carried over from recent games (substitutions.update_load)
     last_season_snaps = 0   # offensive + defensive snaps last season (development's playing time)

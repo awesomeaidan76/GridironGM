@@ -240,6 +240,10 @@ RATING_DESC = [
      "very different men: a slow receiver with great routes and hands and a burner who rounds off his breaks can both "
      "be a 90, so look at the skills and not only at the number. A player who changes position moves to the new "
      "position's scale as he learns it."),
+    ("Career year", "Now and then everything comes together: for one season a man plays well above his ratings. It can be a "
+     "star who goes after a record or a steady starter nobody had heard of. Nobody can see it coming, his ratings don't "
+     "show it, and the next spring he is himself again, so think twice before paying for one great season. The papers "
+     "write that he is \"having the season of his life\" once his numbers are among the league's best."),
     ("Development", "Each offseason a player grows, holds or declines depending on age, potential, work ethic, "
                     "coaching, playing time, production, injuries, scheme fit, mentors and some luck. Playing "
                     "time counts his starts or his share of the snaps, whichever is more, so a rotation player "

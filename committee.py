@@ -24,6 +24,11 @@ RULES = {
     "dynamic_kickoff": ("Dynamic kickoff", 0, 2),
 }
 
+# When the committee thinks the game has gone dull or out of hand: points and net yards a pass, average of three
+# seasons (the NFL has run from 20.2 to 24.8 points a team a game since 1999)
+STARVED_PPG, STARVED_NYA = 20.8, 5.65
+RUNAWAY_PPG = 25.0
+
 DESCRIBE = {
     ("coverage", 1): "restricts contact on receivers beyond five yards; illegal contact "
                      "will be enforced strictly",
@@ -93,17 +98,17 @@ def review(lg):
     qb_inj = _avg(lg.qb_injury_history[-3:])          # long QB injuries per team-season
     candidates = []
     # Offense starved: open up the passing game
-    if (ppg < 19.8 or nya < 5.5) and rules["coverage"] < RULES["coverage"][2]:
-        candidates.append(("coverage", 1, 0.55 + (19.8 - ppg) * 0.15))
-    if ppg < 20.3 and rules["holding"] < RULES["holding"][2]:
+    if (ppg < STARVED_PPG or nya < STARVED_NYA) and rules["coverage"] < RULES["coverage"][2]:
+        candidates.append(("coverage", 1, 0.60 + (STARVED_PPG - ppg) * 0.15))
+    if ppg < STARVED_PPG - 0.4 and rules["holding"] < RULES["holding"][2]:
         candidates.append(("holding", 1, 0.25))
     # Quarterbacks getting hurt
     if qb_inj > 0.45 and rules["qb_protection"] < RULES["qb_protection"][2]:
         candidates.append(("qb_protection", 1, 0.35 + (qb_inj - 0.45)))
     # Scoring out of hand: some latitude goes back to defenses (rarer)
-    if ppg > 26.0 and rules["coverage"] > RULES["coverage"][1]:
-        candidates.append(("coverage", -1, 0.20 + (ppg - 26.0) * 0.08))
-    if ppg > 26.5 and rules["holding"] > RULES["holding"][1]:
+    if ppg > RUNAWAY_PPG and rules["coverage"] > RULES["coverage"][1]:
+        candidates.append(("coverage", -1, 0.20 + (ppg - RUNAWAY_PPG) * 0.08))
+    if ppg > RUNAWAY_PPG + 0.5 and rules["holding"] > RULES["holding"][1]:
         candidates.append(("holding", -1, 0.15))
     # Player-safety housekeeping now and then
     if rules["kickoff"] < 1 and random.random() < 0.04:
