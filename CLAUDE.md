@@ -5,6 +5,12 @@ simulation will later be ported to C# inside Unity, so the sim must
 stay UI-free (see `docs/ARCHITECTURE.md`).
 
 ## Running and testing
+- Every quick test file at once, each in its own process: `python tools/run_tests.py` (`--all` adds the slow files,
+  `--ui` the click-through, words pick files: `python tools/run_tests.py revenue tenders`).
+  `tests/conftest.py` starts every test from default settings (never the player's settings.json) and the same random seed;
+  GitHub > Actions > Tests runs `--all --ui` on every pull request.
+- Saved leagues for each part of the year (week 6, re-signing, draft, free agency, training camp), BUF as the user:
+  `python tools/make_test_leagues.py [folder] [--seed N]` (~35 s, writes `tests/leagues/*.gsav`, not committed: ~7 MB each).
 - Play: `python main.py` (Windows users run `Play.bat`, which makes a venv and installs PyQt6).
 - UI smoke test (no display needed, uses the strict fake PyQt6 in `tests/fakeqt`):
   `python tools/ui_test.py` — clicks through every screen over two seasons. Must pass before committing.
