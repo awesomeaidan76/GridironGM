@@ -1004,7 +1004,7 @@ class LiveGameDialog(QDialog):
                                        ("def", dfn, name, f"{d.get('front', '')} front{blitz}"
                                         + (f" · {twist}" if twist else ""))):
             card, who, big, small = self.call[side]
-            card.setStyleSheet(f"QFrame#decision {{ background: {T('bg2')}; border: none; border-radius: 3px; "
+            card.setStyleSheet(f"QFrame#decision {{ background: {T('bg2')}; border: none; border-radius: 0; "
                                f"border-left: 4px solid {team.colors[0]}; }}")
             who.setText(f"{team.abbr} {'offense' if side == 'off' else 'defense'}")
             big.set_text(play)
@@ -1056,7 +1056,7 @@ class LiveGameDialog(QDialog):
         for side, team, rows in (("off", off, men), ("def", dfn, them)):
             for i, (cell, pos, name) in enumerate(self.lineup[side]):
                 spot, man = rows[i] if i < len(rows) else ("", None)
-                cell.setStyleSheet(f"QFrame#decision {{ background: {T('bg2')}; border: none; border-radius: 3px; "
+                cell.setStyleSheet(f"QFrame#decision {{ background: {T('bg2')}; border: none; border-radius: 0; "
                                    f"border-left: 3px solid {team.colors[0]}; }}")
                 shown = man[2] if man and len(man) > 2 else spot
                 pos.set_text(f"{shown} {man[0]}" if man else shown)
@@ -1214,7 +1214,7 @@ class LiveGameDialog(QDialog):
             f"{res.away if home_ball else res.home} {100 - yl}"
         self.sit_lbl.setText(f"{dn} & {'Goal' if goal else togo} · {spot}")
         side = self.home if home_ball else self.away
-        self.sit_lbl.setStyleSheet(f"background: {club_tint(side.colors[0])}; border-radius: 3px; padding: 1px 8px;")
+        self.sit_lbl.setStyleSheet(f"background: {club_tint(side.colors[0])}; border-radius: 2px; padding: 1px 8px;")
         absolute = yl if home_ball else 100 - yl
         first = (yl + togo) if home_ball else 100 - (yl + togo)
         start = None

@@ -178,7 +178,7 @@ def decision_card(main, item):
     card = QFrame()
     card.setObjectName("decision")
     color = T(PRIORITY_COLORS[item["priority"]])
-    card.setStyleSheet(f"QFrame#decision {{ background: {T('bg2')}; border: none; border-radius: 3px; "
+    card.setStyleSheet(f"QFrame#decision {{ background: {T('bg2')}; border: none; border-radius: 0; "
                        f"border-left: 3px solid {color}; }}")
     col = QVBoxLayout(card)
     col.setContentsMargins(10, 6, 8, 7)

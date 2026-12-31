@@ -52,8 +52,8 @@ from it and call its commands.
 **The look.** `ui_theme.py` holds every color, the spacing constants (`PAGE`, `ROW`, `GAP`, `PAD`) and the
 stylesheet; screens never write their own color or gap numbers. Two palettes, dark (default) and light, share
 the same keys. All text is at least 4.5:1 against the panels (`tests/test_theme.py`). Fonts are bundled in
-`assets/fonts` (Gridiron Text, built from Inter with equal-width digits, for reading; Gridiron Display, built
-from Plus Jakarta Sans, for titles; both under the Open Font License) and small icons in `assets/icons`.
+`assets/fonts` (Gridiron Text, built from Archivo with equal-width Libre Franklin digits, for reading; Gridiron Display, the
+same design set wider, for titles; built by `tools/make_fonts.py`, under the Open Font License) and small icons in `assets/icons`.
 Tables go through `ui_widgets.DataTable`: name columns are never narrower than their longest name (the table
 scrolls sideways instead), headers line up with the values under them, and overall ratings are drawn as colored
 chips. `settings.LOOK_VERSION` moves people who never changed the old look to the new one and leaves their own

@@ -193,7 +193,7 @@ class ClubHero(QFrame):
                 m = label(r, align=ALIGN_CENTER)
                 m.setFixedSize(24, 24)
                 fill = {"W": T("go"), "L": "#b3423d"}.get(r, "#5b6675")
-                m.setStyleSheet(f"background: {fill}; color: #ffffff; border-radius: 4px; font-weight: 700;")
+                m.setStyleSheet(f"background: {fill}; color: #ffffff; border-radius: 2px; font-weight: 700;")
                 marks.addWidget(m)
             marks.addStretch(1)
             col.addLayout(marks)

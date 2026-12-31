@@ -78,7 +78,7 @@ class DropPicture(QLabel):
         self.setFixedSize(size, size)
         self.setAlignment(ALIGN_CENTER)
         self.setAcceptDrops(True)
-        self.setStyleSheet(f"border: 1px dashed {T('muted')}; border-radius: 6px; background: {T('bg2')};")
+        self.setStyleSheet(f"border: 1px dashed {T('muted')}; border-radius: 2px; background: {T('bg2')};")
 
     @staticmethod
     def _file(event):
@@ -262,7 +262,7 @@ class CustomizeDialog(QDialog):
             q = QPushButton()
             q.setFixedSize(38, 24)
             q.setStyleSheet(f"background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 {a}, stop:0.5 {a}, "
-                            f"stop:0.51 {b}, stop:1 {b}); border: 1px solid {T('border')}; border-radius: 4px;")
+                            f"stop:0.51 {b}, stop:1 {b}); border: 1px solid {T('border')}; border-radius: 2px;")
             q.setAccessibleName(f"Colors {a} and {b}")
             q.clicked.connect(lambda _c=False, c=(a, b): self._set_colors(c))
             row.addWidget(q)
@@ -415,7 +415,7 @@ class CustomizeDialog(QDialog):
         a, b = look["colors"]
         self.logo_pic.setPixmap(self._badge(abbr, 88))
         for swatch, color in zip(self.swatches, (a, b)):
-            swatch.setStyleSheet(f"background: {color}; border: 1px solid {T('border')}; border-radius: 4px;")
+            swatch.setStyleSheet(f"background: {color}; border: 1px solid {T('border')}; border-radius: 2px;")
         ok, text = color_note((a, b))
         self.color_lbl.setText(text)
         self.color_lbl.setStyleSheet(f"color: {T('good' if ok else 'warn')};")
