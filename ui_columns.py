@@ -75,6 +75,8 @@ def status_of(lg, p):
         status, col = f"{inj_mod.stage(p)}: {p.recovery['name'].lower()}", T("warn")
     if p.ir:
         return "IR" + (f" · {status}" if status else ""), T("bad")
+    if p.waived:
+        return "On waivers", T("warn")
     if p.ps:
         return "Practice squad", T("muted")
     if not status and p.id in lg.expiring:

@@ -15,6 +15,7 @@ import revenue
 import roster_rules as rr
 import negotiation as nego
 import tenders
+import waivers
 import menu_summary
 import ui_columns
 import ui_hover
@@ -135,6 +136,8 @@ def run_inbox_action(main, item, action):
     lg = main.lg
     if action in inbox.GO:
         main.goto(inbox.GO[action])
+        if item["kind"] == "wire":
+            main.screens["fa"].show_kind("waivers")
         if action == "go_inactives":
             main.screens["depth"].show_game_day()
         return
@@ -164,7 +167,7 @@ def run_inbox_action(main, item, action):
     main.refresh_all()
 
 
-KIND_NAMES = {"system": "Coach",
+KIND_NAMES = {"system": "Coach", "raid": "Practice squad", "wire": "Waivers",
               "offer": "Trade offer", "holdout": "Holdout", "expiring": "Contract", "extension": "Contract",
               "ir": "Injury", "depth": "Depth chart", "roster": "Roster", "cap": "Salary cap", "draft": "Draft"}
 
@@ -367,8 +370,10 @@ class RosterScreen(Screen):
                 return
             if not confirm(self, "Practice squad",
                            f"Move {p.name} to the practice squad? His contract becomes a one-year "
-                           f"practice-squad deal ({money(rr.ps_salary(self.lg.salary_cap))}) and other "
-                           f"teams may sign him away."):
+                           f"practice-squad deal ({money(rr.ps_salary(self.lg.salary_cap))})"
+                           + (". He goes through waivers first: another club can claim him before the next game"
+                              if waivers.subject(self.lg, p) else "")
+                           + ". During the season other clubs can sign him to their active roster."):
                 return
             ok, msg = rr.move_to_ps(self.lg, self.user, p)
         info(self, "Practice squad", msg)

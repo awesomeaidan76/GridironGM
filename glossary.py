@@ -488,6 +488,16 @@ STATS_DESC = [
 ]
 
 GAMEDAY_DESC = [
+    ("Waivers", "Where young players go when their club cuts them. From training camp's final cuts until the season ends, a "
+     "player with fewer than four seasons who is released, or moved to the practice squad, can be claimed by any club before "
+     "the next game. After the trade deadline that goes for older players too. If several clubs claim him the worst one gets "
+     "him: last season's draft order for the first three weeks, the standings after that. The new club takes over his "
+     "contract. If nobody claims him he is a free agent, or joins his club's practice squad. Put in claims under Free "
+     "Agency > Waivers."),
+    ("Signing off a practice squad", "Another club's practice-squad player can be signed during the season, but only to your "
+     "active roster, where he must stay three weeks, and not in the week you play his club. His club can keep him by "
+     "promoting him. When a club wants one of yours, the Inbox asks you before the next game: promote him or let him go. "
+     "Active GMs and gamblers do it most, loyal and cautious ones least."),
     ("Home atmosphere", "How hard a stadium is for visitors, 0-100: Deafening (85+), Very loud, Loud, Lively, Subdued "
      "and Quiet (under 25). Every stadium has its own tradition, but the crowd follows the club: seasons of winning, "
      "playoff runs and a title make it louder, losing seasons quieten it, and a long run slowly changes the "
@@ -963,7 +973,8 @@ COLUMN_DESC = {
     "Market": "What he would command on the open market each season.",
     "Market Value": "What he would command on the open market each season.",
     "Value / Cost": "Market value divided by salary. Above 1.0x he is a bargain; below 0.8x he is overpaid.",
-    "Asking": "What he is asking for per season.",
+    "Asking": "What he is asking for per season. On waivers: the contract you would take over. On another club's practice "
+              "squad: what he costs on your active roster.",
     "Rights": "Free, or the club that holds the rights to a restricted player. It may match your offer sheet and keep "
               "him; if it doesn't, you give up your next draft pick in the round shown.",
     "Interest": "How keen he is on your club (Keen, Open or Reluctant): whether you contend, whether he "

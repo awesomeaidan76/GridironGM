@@ -1251,6 +1251,17 @@ Rules and prices only; what CPU clubs want is in `front_office.py` (constants ne
   his salary when the option season starts. `negotiation.yearly` gives the cap hit of each season.
 - `tools/cap_probe.py` counts all of this over seasons.
 
+### Waivers and other clubs' practice squads: `waivers.py`
+
+- `Player.waived` marks a man on the wire. Released players with under four seasons (everyone after the trade deadline) stay in
+  `lg.free_agents` with it set, so nobody can sign them: CPU code picks from `free_agency.pool(lg)`, never `lg.free_agents`.
+  Men moved to a practice squad carry it too and leave only if claimed.
+- `waivers.run(lg)` settles everything before each week's games (and before the playoffs): the user's unanswered `lg.ps_bids`, claims in
+  `claim_order`, then practice squads. On cut day squads form after the claims (`lg.ps_build`).
+- CPU wants come from `front_office.waiver_gain` (ability and scouted growth over the last man at the position) against
+  `CLAIM_GAIN`, `SEASON_GAIN` and `RAID_GAIN`, shifted by the GM's activity, risk and loyalty. `keeps_ps`: promote him or lose him.
+- Offseason releases never touch waivers.
+
 ### Home crowds, rest and travel: `crowd.py`
 
 - `Team.crowd` (0-100, shown on the club's page and Staff screen) moves 35% of the way each offseason toward tradition + fan

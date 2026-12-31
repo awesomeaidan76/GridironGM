@@ -916,6 +916,39 @@ def main():
     rs._toggle_ps()
     assert not young.ps, "promotion failed"
     step("ir and practice squad")
+    # Waivers and other clubs' practice squads: a claim, taking it back, a signing, and a rival who wants one of ours
+    if lg.phase == "regular":
+        import waivers
+        import free_agency as fa_mod
+        other = next(t for t in lg.teams.values() if t is not team and t.abbr != waivers._next_opponent(lg, team.abbr))
+        cut = next(p for p in other.roster if p.years_pro <= 2 and not p.ps and not p.ir and p.contract)
+        fa_mod.release(lg, other, cut)
+        assert cut.waived
+        win.open_player(cut.id)
+        win.screens["player"]._wire()
+        fs = win.screens["fa"]
+        assert fs.kind == "waivers" and fs.table.selected_key() == cut.id
+        fs._offer()
+        assert waivers.claim_of(lg, cut), "claim not placed"
+        fs.refresh()
+        assert select_key(fs.table, cut.id)
+        fs._offer()
+        assert not waivers.claim_of(lg, cut), "claim not withdrawn"
+        man = next(p for p in rr.practice_squad(other) if not p.waived)
+        fs.show_kind("ps", man.id)
+        fs._offer()
+        assert not man.ps, "neither signed nor kept"
+        mine = next((p for p in rr.practice_squad(team) if not p.waived), None)
+        if mine is not None:
+            lg.ps_bids = [{"pid": mine.id, "from": other.abbr}]
+            win.goto("inbox")
+            win.goto("home")
+            import inbox
+            item = next(i for i in inbox.action_items(lg) if i["kind"] == "raid")
+            inbox.act(lg, item, "ps_let")
+            assert not lg.ps_bids
+        fs.show_kind("free")
+        step("waivers and practice squads")
     win.goto("trades")
     tr.partner.setCurrentIndex(6)
     tr._clear()

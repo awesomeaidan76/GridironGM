@@ -33,6 +33,7 @@ import season_form
 import locker_room
 import coaching
 import tenders
+import waivers
 import revenue
 import crowd
 from coach import hire_from_tree, generate_coach
@@ -124,10 +125,7 @@ def start_new_season(lg, first=False):
                 lg.add_news("Roster", f"Final cuts: released {', '.join(p.name for p in cut)} "
                                       f"to get down to {settings['roster_size']}.", user.abbr)
             fa.ai_fill_minimums(lg, user)
-        for team in lg.teams.values():
-            if team.abbr != lg.user_abbr or settings["auto_roster_moves"]:
-                rr.ai_build_practice_squad(lg, team)
-        fa.trim_free_agent_pool(lg)
+        lg.ps_build = True              # practice squads form when the cut-day waivers are settled (waivers.run)
 
     if lg.cap_year is None:
         lg.cap_year = lg.year
@@ -239,6 +237,7 @@ def play_week(lg):
     if lg.phase != "regular" or lg.week >= len(lg.schedule):
         return []
     results = []
+    waivers.run(lg)                     # claims and offers for practice-squad players, before the games
     fo.game_week_prep(lg, [a for g in lg.schedule[lg.week] for a in g])
     for home, away in lg.schedule[lg.week]:
         res = simulate_game(lg.teams[home], lg.teams[away], week=lg.week + 1, season=lg.year,
@@ -459,6 +458,7 @@ def _performance_news(lg, results):
 # ── Playoffs ──────────────────────────────────────────────────────────────────
 
 def begin_playoffs(lg):
+    waivers.run(lg)
     n = settings["playoff_teams"]
     lg.phase = "playoffs"
     lg.playoff_round = 0
@@ -1213,6 +1213,12 @@ def sim_stop_reason(lg, snap):
     elif settings["sim_stop_offer"] and len(getattr(lg, "trade_offers", []) or []) > snap["offers"]:
         o = lg.trade_offers[-1]
         return f"Stopped: {lg.teams[o['from']].full_name} have made you a trade offer (see Trades)."
+    if lg.ps_bids and settings["sim_stop_offer"] and not vacation.active(lg):
+        b = lg.ps_bids[0]
+        p = lg.find_player(b["pid"])
+        if p is not None:
+            return (f"Stopped: the {lg.teams[b['from']].name} want to sign {p.position} {p.name} off your practice "
+                    "squad (see Inbox).")
     if settings["sim_stop_injury"]:
         for p in team.roster:
             if p.id in snap["starters"] and p.injury and p.injury.get("weeks", 0) >= 3:

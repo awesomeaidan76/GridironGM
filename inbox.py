@@ -4,7 +4,7 @@ the news feed. No UI code; screens read `action_items(lg)` and call
 `act(lg, item, action)` for the actions that can be taken inline.
 
 Each item is a plain dict:
-    kind      'offer', 'sheet', 'option', 'tag', 'system', 'holdout', 'expiring', 'extension', 'ir', 'depth', 'roster', 'cap', 'draft'
+    kind      'offer', 'raid', 'wire', 'sheet', 'option', 'tag', 'system', 'holdout', 'expiring', 'extension', 'ir', 'depth', 'roster', 'cap', 'draft'
     priority  1 = act now (something happens automatically if you don't), 2 = soon, 3 = worth a look
     title     one line
     detail    one or two sentences of context
@@ -18,6 +18,7 @@ import market
 import roster_rules as rr
 import tenders
 import trades
+import waivers
 from contracts import fmt_money
 from settings import settings
 
@@ -67,6 +68,18 @@ def action_items(lg):
             + ("Expires this week." if left <= 0 else f"Open for {left + 1} more weeks."),
             [("accept_offer", "Accept"), ("decline_offer", "Decline"), ("go_trades", "Trades")],
             offer=o))
+
+    # Clubs that want a man off the practice squad
+    for b in lg.ps_bids:
+        p = lg.find_player(b["pid"])
+        if p is None or p.team != team.abbr or not p.ps:
+            continue
+        full = fa.active_count(team) >= settings["roster_size"]
+        out.append(_item(
+            "raid", 1, f"The {lg.teams[b['from']].name} want {p.position} {p.name} off your practice squad",
+            f"Promote him before the next game to keep him ({p.ovr} OVR, {p.age}), or he signs with them."
+            + (" Your active roster is full: make room first." if full else ""),
+            [("ps_keep", "Promote Him"), ("ps_let", "Let Him Go"), ("go_roster", "Roster")], pid=p.id, offer=b))
 
     # Rivals' offer sheets to your restricted players
     for s in lg.offer_sheets:
@@ -203,6 +216,15 @@ def action_items(lg):
                 "Game Day tab, or let the head coach pick.",
                 [("go_inactives", "Game Day")]))
 
+    # The waiver wire on cut day
+    if ph == "regular" and lg.ps_build and waivers.wire(lg):
+        n = sum(1 for p in waivers.wire(lg) if p.waived["from"] != team.abbr)
+        out.append(_item(
+            "wire", 3, f"{n} players on waivers after the final cuts",
+            "Young players the other clubs cut or want on their practice squads. Claim any of them before the first game: "
+            "the worst club that wants a player gets him.",
+            [("go_fa", "Free Agency")]))
+
     # Roster limit
     if ph in ("preseason",) + IN_SEASON:
         over = fa.active_count(team) - settings["roster_size"]
@@ -257,6 +279,8 @@ def act(lg, item, action):
     if action in ("match_sheet", "let_go"):
         left, msg = tenders.answer(lg, item["offer"], action == "match_sheet")
         return item["offer"] not in lg.offer_sheets, msg
+    if action in ("ps_keep", "ps_let"):
+        return waivers.answer_bid(lg, item["offer"], action == "ps_keep")
     if ":" in action:
         return tenders.run(lg, lg.user_team, p, action)
     return False, f"Unknown action {action}"
