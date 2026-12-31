@@ -18,13 +18,14 @@ sys.path.insert(0, os.path.join(HERE, "tests", "fakeqt"))
 from PyQt6 import _core, _impls  # noqa: E402  (fake)
 from PyQt6.QtWidgets import QApplication, QPushButton  # noqa: E402
 
+import settings as settings_mod  # noqa: E402
+settings_mod.SETTINGS_FILE = os.path.join(HERE, "tools", "_test_settings.json")
+settings_mod.settings._data = dict(settings_mod.DEFAULTS)     # never the player's own sliders
 import ui_main  # noqa: E402
 
 ERRORS = []
 ui_main.log_error = lambda text: ERRORS.append(text)
 
-import settings as settings_mod  # noqa: E402
-settings_mod.SETTINGS_FILE = os.path.join(HERE, "tools", "_test_settings.json")
 settings_mod.settings.set("autosave", False)
 import ui_state  # noqa: E402
 ui_state.STATE_FILE = os.path.join(HERE, "tools", "_test_ui_state.json")
