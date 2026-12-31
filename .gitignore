@@ -12,3 +12,4 @@ graphics/
 build/
 dist/
 check/
+tests/leagues/
