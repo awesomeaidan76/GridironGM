@@ -1346,6 +1346,40 @@ STATS_DESC += [
      "receivers can average 70 yards, one with 60 to 80 every week and the other with 20 or 140."),
 ]
 
+# College careers (the draft board's College production view and the College tab of a player's page)
+for _k, _v in {
+    "School": "Where he played that season. A transfer shows the school he left.",
+    "Finish": "How his team's season ended: a conference title, a bowl game, the 12-team playoff, a national title.",
+    "Car": "Carries (rushing attempts). College counts sacks as quarterback runs, so a pocket passer's rushing "
+           "yards can be low or below zero.",
+    "FG%": "Share of field goal attempts made.",
+    "Long": "His longest made field goal.",
+    "SOS": "Strength of schedule that season: where his team's opponents ranked among all the programs (1 = the "
+           "toughest). Numbers against a weak schedule are worth less.",
+    "Last Season": "His most recent college season in a line. During the NFL season it fills in week by week.",
+    "Production": "How his college numbers compare with every prospect at his position in this class, read straight "
+                  "off the box score: Dominant (top 5%), Big, Solid, Modest or Little. It does not adjust for "
+                  "competition, team-mates or the offense he played in.",
+    "In Context": "Your scouts' read of his production once the competition, the help around him, his role and his "
+                  "offense are taken into account, against what they see on film: Better than film, Matches film "
+                  "or Worse than film. Better scouts read it better.",
+}.items():
+    COLUMN_DESC.setdefault(_k, _v)
+
+RATING_DESC += [
+    ("College careers", "Every prospect played college football: a school in a conference, seasons as a starter, "
+     "a backup or a redshirt, team records, injuries and transfers. His numbers come from how good he was then and "
+     "from everything around him: the strength of his schedule (an FCS star faces much weaker players), his "
+     "offensive line, quarterback or receivers, and how much his offense threw. So production is evidence, not a "
+     "rating: a 1,500-yard receiver against weak competition can be a lesser pro than a 1,000-yard one in the SEC, "
+     "and the best cover men are thrown at less, so they have fewer interceptions. Programmes rise and fall over the "
+     "years and change offenses when coaches change."),
+    ("Reading production", "Clubs read college numbers two ways. Old-school front offices take the box score at "
+     "face value; analytics-minded ones put it back in context. Either way it only nudges what their scouts saw on "
+     "film, and more for skill players than for linemen or kickers. Games missed with injuries in college are a real "
+     "hint about how durable a player is, and clubs mark a prospect down for them. The media's big board likes big "
+     "numbers, and college awards go to the best seasons on paper, which is not always the best pro."),
+]
 
 # Columns the player tables' column chooser can add (ui_columns.py)
 COLUMN_DESC.update({

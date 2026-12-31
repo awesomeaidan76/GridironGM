@@ -382,11 +382,12 @@ def prospect_hype(lg, ranked):
         media = vis(p.position) * max(0.0, MEDIA_TOP - MEDIA_STEP * ((p.proj_rank or 999) - 1))
         p.reputation = int(max(p.reputation, min(60, media + r.gauss(0, 3))))
         p.college_honour = None
-    # College production follows talent loosely: the best college players are not always the best pros
+    # Awards follow college production, which follows talent loosely: the best college players are not always the best pros
+    import college as college_mod
     pool = [p for p in ranked if p.proj_rank and p.proj_rank <= 160]
 
-    def college(p):
-        return COLLEGE_POS.get(p.position, 0.05) * math.exp((p.pot_grade - 75) / 7.0 + r.gauss(0, 1.0))
+    def college(p):        # the best seasons on paper (college.py), not the best pros
+        return COLLEGE_POS.get(p.position, 0.05) * college_mod.honour_score(p, r)
     weighted = sorted(pool, key=college, reverse=True)
     stars = weighted[:r.randint(*COLLEGE_STARS)]
     for i, p in enumerate(stars):

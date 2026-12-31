@@ -7,6 +7,7 @@ from PyQt6.QtWidgets import (QComboBox, QHBoxLayout, QLabel, QListWidget, QListW
                              QPushButton, QVBoxLayout, QWidget)
 
 import draft as draft_mod
+import college
 import draft_classes
 import roster_rules as rr
 import staff as staff_mod
@@ -31,18 +32,52 @@ from ui_widgets import (DataTable, MeterBar, ovr_cell, fit_cell, speed_cell, cel
 DRAFT_VIEWS = {
     "board": ["Rank", "Name", "Pos", "Age", "Proj", "OVR est", "POT est", "Speed", "Your Sch", "Hype", "Scouted", "College"],
     "combine": ["Rank", "Name", "Pos", "Age", "OVR est", "40yd", "Bench", "Vert", "Archetype", "Personality", "Region"],
+    "college": ["Rank", "Name", "Pos", "Age", "OVR est", "College", "Conf", "Record", "GP", "Last Season", "Production",
+                "In Context"],
 }
 
+
+COLLEGE_COLS = ("Conf", "Record", "GP", "Last Season", "Production", "In Context")
 
 # Everything your scouts can tell about a prospect, for the column chooser
 DRAFT_COLUMNS = [(c, "Board") for c in ("Rank", "Name", "Pos", "Age", "College", "Region", "Proj", "Hype")] + \
                 [(c, "Scouting") for c in ("OVR est", "POT est", "Your Sch", "Speed", "Scouted", "Archetype",
                                            "Personality")] + \
-                [(c, "Combine") for c in ("Ht", "Wt", "40yd", "Bench", "Vert")]
+                [(c, "Combine") for c in ("Ht", "Wt", "40yd", "Bench", "Vert")] + \
+                [(c, "College") for c in COLLEGE_COLS]
 
 # Left out first when the window is narrow; the card beside the board shows them all
 DRAFT_OPTIONAL = {"board": (("College",), ("Scouted",), ("Hype",), ("Speed",), ("Proj",), ("Your Sch",)),
-                  "combine": (("Region",), ("Personality",), ("Archetype",))}
+                  "combine": (("Region",), ("Personality",), ("Archetype",)),
+                  "college": (("Record",), ("Conf",), ("GP",), ("In Context",))}
+
+
+def college_cells(lg, user, p):
+    """The college production view's cells for one prospect: what he did, and your scouts' read of it."""
+    rows = college.shown_seasons(lg, p)
+    last = next((r for r in reversed(rows) if r["role"] != "Redshirt" and r["gp"]), rows[-1] if rows else None)
+    if last is None:
+        return {k: "—" for k in ("conf", "record", "gp", "last", "prod", "context")}
+    tot = college.totals(rows)
+    word = college.production_word(p) if college.season_done(lg, p) else None
+    pct = p.college_career.get("pct", 0.5)
+    est_ca = staff_mod.estimate(lg, user, p)[0]
+    read, diff = college.context_read(lg, user, p, est_ca) if college.season_done(lg, p) else (None, 0.0)
+    live = " (so far)" if last.get("live") else ""
+    return {
+        "conf": college.conference(p.college),
+        "record": cell(college.record(last), last["w"] - last["l"],
+                       tip=("So far this season" if live else last["post"] or None)),
+        "gp": cell(f"{tot['gp']} ({tot['gs']} GS)", tot["gp"]),
+        "last": cell(college.line(p.position, last["st"], short=True) if last["st"] else last["role"],
+                     college.per_game(p.position, last),
+                     tip=f"{last['y']}{live}: " + college.line(p.position, last["st"])),
+        "prod": cell(word or "—", pct if word else 0, tip=None if word else "Read when his college season ends",
+                     color=None if not word else T("good") if pct >= 0.8 else T("bad") if pct < 0.2 else None),
+        "context": cell(read or "—", diff, tip=None if read else "Read when his college season ends",
+                        color=T("good") if read and read.startswith("Better") else
+                        T("bad") if read and read.startswith("Worse") else None),
+    }
 
 
 class DraftScreen(Screen):
@@ -54,7 +89,8 @@ class DraftScreen(Screen):
         self.filter = get()
         tops.addWidget(chips)
         tops.addStretch(1)
-        views, get_view = filter_chips([("board", "Board"), ("combine", "Combine and character")], self._set_view,
+        views, get_view = filter_chips([("board", "Board"), ("college", "College production"),
+                                        ("combine", "Combine and character")], self._set_view,
                                        state_key="draft_view")
         self.view = get_view()
         tops.addWidget(views)
@@ -145,6 +181,7 @@ class DraftScreen(Screen):
         user = self.user
         cls = lg.draft_class
         staff_mod.ensure_league(lg)
+        college.ensure_class(lg)
         if not cls:
             self.set_subtitle("The next draft class appears when the new season starts.")
         else:
@@ -170,6 +207,8 @@ class DraftScreen(Screen):
             ovr, pot, known = prospect_view(lg, user, p)
             c = combine(lg, p)
             on = p.id in focus
+            cc = college_cells(lg, user, p) if any(k in COLLEGE_COLS for k in cols) else {}
+            honour = p.college_honour if college.season_done(lg, p) else None
             made = {
                 "Rank": lambda: cell(p.proj_rank, p.proj_rank),
                 "Name": lambda: cell(p.name, bold=on, color=accent() if on else None, icon=face_icon(p),
@@ -178,12 +217,14 @@ class DraftScreen(Screen):
                 "Proj": lambda: cell(f"R{p.proj_round}" if p.proj_round and p.proj_round <= 7 else "UDFA", p.proj_rank),
                 "OVR est": lambda: ovr_cell(ovr), "POT est": lambda: pot, "Speed": lambda: speed_cell(p, user),
                 "Your Sch": lambda: fit_cell(p, user, ovr), "Scouted": lambda: known, "College": lambda: p.college,
-                "Hype": lambda: cell(p.reputation, p.reputation, bold=bool(p.college_honour), tip=p.college_honour),
+                "Hype": lambda: cell(p.reputation, p.reputation, bold=bool(honour), tip=honour),
                 "Region": lambda: staff_mod.college_region(p.college),
                 "40yd": lambda: cell(f"{c['forty']:.2f}" if c.get("forty") else "—", c.get("forty", 99)),
                 "Bench": lambda: cell(c.get("bench", "—"), c.get("bench", 0)),
                 "Vert": lambda: cell(f"{c['vertical']:.1f}" if c.get("vertical") else "—", c.get("vertical", 0)),
                 "Archetype": lambda: p.archetype or "", "Personality": lambda: personality(p),
+                "Conf": lambda: cc["conf"], "Record": lambda: cc["record"], "GP": lambda: cc["gp"],
+                "Last Season": lambda: cc["last"], "Production": lambda: cc["prod"], "In Context": lambda: cc["context"],
                 "Ht": lambda: cell(p.height_str, p.height), "Wt": lambda: p.weight,
             }
             rows.append([made[k]() for k in cols])

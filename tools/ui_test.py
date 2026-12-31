@@ -633,8 +633,9 @@ def main():
     for r in range(3):
         drs.table.selectRow(r)
         drs._focus()
-    for view in ("combine", "board"):
+    for view in ("combine", "college", "board"):
         drs._set_view(view)
+        drs.table.selectRow(0)
     step("scouting focus")
     fin = win.screens["finances"]
     win.goto("finances")
@@ -646,7 +647,7 @@ def main():
     exercise_cap_planner(win, "preseason")
 
     # Profiles & team dialogs
-    some = [lg.user_team.roster[0], lg.free_agents[0], lg.team_list()[3].roster[2]]
+    some = [lg.user_team.roster[0], lg.free_agents[0], lg.team_list()[3].roster[2]] + lg.draft_class[:1]
     for p in some:
         win.goto("players")
         win.open_player(p.id)

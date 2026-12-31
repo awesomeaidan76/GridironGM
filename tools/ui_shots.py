@@ -212,6 +212,22 @@ def main():
         shoot(win, "player")
         win.open_player(max((p for p in lg.user_team.roster if p.position == "QB"), key=lambda p: p.ovr).id)
         shoot(win, "player_qb")
+    if wanted("college") and lg.draft_class:
+        # College careers: the draft board's production view, a prospect's College tab and a veteran's
+        win.goto("draft")
+        drs = win.screens["draft"]
+        drs._set_view("college")
+        drs.table.selectRow(0)
+        shoot(win, "college_board")
+        drs._set_view("board")
+        top = min(lg.draft_class, key=lambda p: p.proj_rank)
+        for name, p in (("college_prospect", top), ("college_veteran", max(lg.user_team.roster, key=lambda p: p.ovr))):
+            win.open_player(p.id)
+            t0 = time.perf_counter()
+            win.screens["player"].open_tab("_college_tab")
+            app.processEvents()
+            print(f"{name:16} {(time.perf_counter() - t0) * 1000:5.0f} ms")
+            shoot(win, name)
     if wanted("depth"):
         # The depth chart's other units and a two-back set
         win.goto("depth")
