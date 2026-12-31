@@ -110,6 +110,13 @@ def _phi(z):
     return 0.5 * (1.0 + math.erf(z / math.sqrt(2.0)))
 
 
+def _diag_people(qb, ol, front, lbs, cbs, ss):
+    """Who else is on the field for the match view: the passer, the line and the defense (no random numbers)."""
+    tag = lambda ps: [(p.jersey, _short(p.name), p.position) for p in ps if p is not None]
+    return {"qbn": tag([qb])[0] if qb is not None else None, "oln": tag(ol),
+            "dfn": {"DL": tag(front), "LB": tag(lbs), "CB": tag(cbs), "S": tag(ss)}}
+
+
 def _short(name):
     parts = name.split(" ", 1)
     return f"{parts[0][0]}. {parts[1]}" if len(parts) == 2 else name
@@ -2684,7 +2691,8 @@ class GameSim:
             self.cur_diag = {"form": form_name, "play": play["name"], "pers": pers,
                              "mirror": random.random() < 0.5,
                              "routes": {s: route_of.get(p.id, "block") for s, p in slot_of.items()},
-                             "names": {s: (p.jersey, _short(p.name)) for s, p in slot_of.items()},
+                             "names": {s: (p.jersey, _short(p.name), p.position) for s, p in slot_of.items()},
+                             **_diag_people(qb, off.ol, dts + edges, lbs, cbs, ss),
                              "cov": coverage, "front": dc["front"], "blitz": blitz, "dcall": dc["name"],
                              "n_lb": len(lbs), "n_cb": len(cbs), "n_s": len(ss), "pa": pa}
         # Pre-snap motion: the man in motion beats a press jam and shows the quarterback man or zone;
@@ -3509,7 +3517,8 @@ class GameSim:
         if self.diagrams:
             self.cur_diag = {"form": run_form,
                              "pers": pers, "mirror": False, "routes": {},
-                             "names": {s: (p.jersey, _short(p.name)) for s, p in slot_of.items()},
+                             "names": {s: (p.jersey, _short(p.name), p.position) for s, p in slot_of.items()},
+                             **_diag_people(qb, off.ol, dts + edges, lbs, cbs, ss),
                              "cov": dc["cov"], "front": dc["front"], "blitz": dc["blitz"],
                              "dcall": dc["name"], "n_lb": len(lbs), "n_cb": len(cbs), "n_s": len(ss),
                              "dir": random.choice([-1, 1])}

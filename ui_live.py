@@ -144,13 +144,97 @@ class FieldWidget(QWidget):
         p.end()
 
 
+SLOT_POSITION = {"X": "WR", "Z": "WR", "SL": "WR", "SL2": "WR", "TE": "TE", "TE2": "TE", "TE3": "TE",
+                 "RB": "RB", "FB": "FB"}
+
+
+def slot_position(slot, d):
+    """The position a formation spot is filled by, as the man on it is listed (a fullback spot in
+    20 personnel is a second back)."""
+    man = (d.get("names") or {}).get(slot)
+    if man and len(man) > 2:
+        return man[2]
+    if slot == "FB" and str(d.get("pers", "")) == "20":
+        return "RB"
+    return SLOT_POSITION.get(slot, slot[:2])
+
+
+def match_side(d, text):
+    """The diagram on the side of the field the play-by-play names (the engine draws a side at random)."""
+    import playbook as pb
+    side = re.search(r"\b(?:pass|rush)\b.*?\b(left|right)\b(?= to | for |,|$| incomplete| \(keep\))", text)
+    if not side:
+        return d
+    sign = -1 if side.group(1) == "left" else 1
+    if d.get("run"):
+        return dict(d, dir=-sign if "(keep)" in text else sign)      # a kept option goes away from the back
+    slot, form = d.get("target"), pb.FORMATIONS.get(d.get("form"))
+    if not form or slot not in form["slots"]:
+        return d
+    mir = -1 if d.get("mirror") else 1
+    x, y = form["slots"][slot]
+    route = d.get("routes", {}).get(slot)
+
+    def caught(x0):
+        pts = pb.route_points((x0, y), route) if route and route != "block" else []
+        return PlayView._point_at_depth(None, pts or [(x0, y)], d.get("air", 5))[0] * sign
+
+    if x == 0:                                   # a back straight behind the passer can go out either side
+        return dict(d, aim=max((0.01, -0.01), key=caught))
+    return dict(d, mirror=not d.get("mirror")) if caught(x * mir) < -1 else d
+
+
+def defense_men(d):
+    """Where the defense lines up, one spot a man: [(label, x, y, jersey number)].
+
+    The playbook's alignment places the secondary. Up front it assumes three linemen or four, so the
+    front is laid out here from the men on the field: edge players outside, linebackers walked up when
+    the front needs them. Older saves have no names and use the playbook's spots as they are."""
+    import playbook as pb
+    spots = pb.defense_alignment(d.get("front", "4-3"), d.get("n_lb", 2), d.get("n_cb", 2), d.get("n_s", 2),
+                                 d.get("cov", "Cover 3"))
+    short = {"EDGE": "ED", "DT": "DL"}
+    names = d.get("dfn")
+    if not names:
+        return [(short.get(r, r), x, y, "") for r, x, y in spots]
+    line, backers = list(names["DL"]), list(names["LB"])
+    three = any(r == "EDGE" for r, _x, _y in spots)
+    xs = sorted(x for r, x, _y in spots if r in ("DL", "EDGE"))
+    out = []
+    need = max(0, (5 if three and len(line) < 4 else 4) - len(line))
+    walked, backers = backers[len(backers) - need:] if need else [], backers[:len(backers) - need]
+    n = len(line) + len(walked)
+    if n != len(xs):                             # a man fewer or more than the drawn front: even it out
+        wide = xs[-1]
+        xs = [-wide + 2 * wide * i / (n - 1) for i in range(n)] if n > 1 else [0.0]
+    ends = walked + [m for m in line if m[2] == "EDGE"]
+    inside = [m for m in line if m[2] != "EDGE"]
+    men = ends[:1] + inside + ends[1:2] if len(ends) < 3 else ends[:1] + inside + ends[2:] + ends[1:2]
+    for x, m in zip(xs, men):
+        out.append(("ED" if m in ends else "DL", x, 1.1, m[0]))
+    lb_x = {1: [0], 2: [-3, 3], 3: [-4.5, 0, 4.5], 4: [-6, -2, 2, 6]}.get(len(backers))
+    for i, m in enumerate(backers):
+        out.append(("LB", lb_x[i] if lb_x else 3.0 * (i - (len(backers) - 1) / 2), 5, m[0]))
+    for unit in ("CB", "S"):
+        places = [(x, y) for r, x, y in spots if r == unit]
+        for i, m in enumerate(names[unit]):
+            x, y = places[i] if i < len(places) else (6.0 * (i - len(places)), 10)
+            out.append((unit, x, y, m[0]))
+    deepest = 110 - d.get("los", 25) - 1.5       # nobody lines up past the end line
+    return [(r, x, min(y, deepest), n) for r, x, y, n in out]
+
+
 class PlayView(QWidget):
     """
-    The current play drawn on a zoomed slice of the field: the formation,
-    every route or block, the defensive shell, the ball's path and the result.
-    The offense moves up the screen.
+    The current play drawn on the field: the formation, every route or block,
+    the defensive shell, the ball's path and the result. The offense moves up
+    the screen. One yard is the same length across and up the field, and the
+    camera frames the players in the play, so the men are drawn to the scale
+    of the field (a man is about a yard and a half wide on his token).
     """
-    BACK, DOWN = 11.0, 30.0          # yards shown behind / beyond the line of scrimmage
+    SIDELINE = 26.65                 # half the width of the field, in yards
+    BACK = 11.0                      # most yards ever shown behind the line of scrimmage
+    MIN_DEPTH = 25.0                 # fewest yards ever shown, from behind the backs to past the safeties
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -158,12 +242,15 @@ class PlayView(QWidget):
         self.off = self.dfn = None
         self.t = 1.0
         self.seconds = PACE[4] * DRAWN          # how long the play takes to unfold
+        self.view = (24.0, -9.0)                # half width and back edge of the camera's frame at the snap
+        self.scale, self.y0 = 20.0, -9.0
         self.setMinimumHeight(300)
         self.anim = QTimer(self)
         self.anim.timeout.connect(self._frame)
 
     def set_play(self, diag, off_team, def_team, animate=True):
         self.diag, self.off, self.dfn = diag, off_team, def_team
+        self.view = self._framing(diag)
         self.t = 0.0 if animate else 1.0
         if animate:
             self.anim.start(FRAME)
@@ -181,11 +268,34 @@ class PlayView(QWidget):
         self.update()
 
     # geometry
-    def _pt(self, x, y):
+    @staticmethod
+    def _framing(d):
+        """The camera's frame at the snap: every man as he lines up, sideline to sideline if the
+        widest of them needs it, and a few yards behind the deepest back."""
+        import playbook as pb
+        if not d:
+            return (24.0, -9.0)
+        form = pb.FORMATIONS.get(d.get("form"), pb.FORMATIONS["Gun Doubles"])
+        pts = list(form["slots"].values()) + [(0.0, form["qb"])] + list(pb.OL.values())
+        pts += [(x, y) for _r, x, y, _n in defense_men(d)]
+        half = max(15.0, min(PlayView.SIDELINE + 0.8, max(abs(x) for x, _y in pts) + 2.6))
+        back = max(-PlayView.BACK, min(y for _x, y in pts) - 2.6)
+        return half, back
+
+    def _fit(self, ball_y=None):
+        """Yards to pixels, the same scale both ways. The camera holds the formation and moves
+        up the field with the ball once it gets past the top third of the picture."""
+        half, back = self.view
         w, h = self.width(), self.height()
-        sx = w / 56.0
-        sy = h / (self.BACK + self.DOWN)
-        return QPointF(w / 2.0 + x * sx, h - (y + self.BACK) * sy)
+        self.scale = max(4.0, min(w / (2 * half), h / self.MIN_DEPTH))
+        seen = h / self.scale
+        self.y0 = back
+        if ball_y is not None:
+            self.y0 = max(back, ball_y - 0.66 * seen)
+        self.top = self.y0 + seen                 # the farthest yard on screen
+
+    def _pt(self, x, y):
+        return QPointF(self.width() / 2.0 + x * self.scale, self.height() - (y - self.y0) * self.scale)
 
     def _path_upto(self, pts, frac):
         """Points along a polyline up to a fraction of its length."""
@@ -216,59 +326,151 @@ class PlayView(QWidget):
                 return (x1 + (x2 - x1) * k, depth)
         return pts[-1] if pts else (0.0, depth)
 
+    @staticmethod
+    def _cut(pts, end):
+        """A route as far as the catch."""
+        for i in range(len(pts) - 1):
+            low, high = sorted((pts[i][1], pts[i + 1][1]))
+            if low <= end[1] <= high:
+                return pts[:i + 1] + [end]
+        return pts
+
+    def _track(self, d, slots, qb_xy, far):
+        """Where the ball goes, in yards: the carrier's path or the throw and the run after the catch."""
+        import playbook as pb
+        t, out = self.t, {"run": None, "throw": None, "yac": None, "ball": None, "man": None}
+        target, carrier, routes = d.get("target"), d.get("carrier"), d.get("routes", {})
+        if d.get("run"):
+            start = qb_xy if carrier == "QB" else slots.get(carrier, (0.0, -7.0))
+            path = pb.RUN_PATHS.get(d["run"], pb.RUN_PATHS["inside zone"])
+            dr = d.get("dir", 1)
+            pts = [(start[0] + dx * dr, start[1] + dy) for dx, dy in path]
+            last = pts[-1]
+            pts[-1] = (last[0], max(min(d.get("yards", 0), far), -6))   # the path ends at the actual gain
+            out["run"] = self._path_upto(pts, t)
+            out["ball"] = out["man"] = out["run"][-1]
+            return out
+        if target and target in slots and routes.get(target) not in (None, "block"):
+            pts = pb.route_points(slots[target], routes[target])
+            catch = self._point_at_depth(pts, d.get("air", 5))
+            if not d.get("sack"):                # he runs his route and gets to the ball as it does
+                out["man"] = self._path_upto(self._cut(pts, catch), min(1.0, t / 0.85))[-1]
+            if t > 0.55 and not d.get("sack"):
+                k = min(1.0, (t - 0.55) / 0.3)
+                bx = qb_xy[0] + (catch[0] - qb_xy[0]) * k
+                by = qb_xy[1] + (catch[1] - qb_xy[1]) * k
+                out["throw"] = (qb_xy, (bx, by))
+                out["ball"] = (bx, by)
+                if k >= 1.0 and not d.get("inc") and not d.get("to"):
+                    end = (catch[0], max(catch[1], min(d.get("yards", 0), far)))
+                    yac = self._path_upto([catch, end], min(1.0, (t - 0.85) / 0.15))
+                    out["yac"] = (yac[0], yac[-1])
+                    out["ball"] = out["man"] = yac[-1]
+        if d.get("sack"):
+            out["ball"] = (qb_xy[0], qb_xy[1] - 2 * t)
+        return out
+
     def paintEvent(self, event):
         import playbook as pb
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        w, h = self.width(), self.height()
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QBrush(QColor(T("turf"))))
-        p.drawRect(QRectF(0, 0, w, h))
         d = self.diag
+        track = None
+        if d is not None:
+            form = pb.FORMATIONS.get(d.get("form"), pb.FORMATIONS["Gun Doubles"])
+            mir = -1 if d.get("mirror") else 1
+            slots = {k: (x * mir, y) for k, (x, y) in form["slots"].items()}
+            if d.get("aim") and d.get("target") in slots:
+                slots[d["target"]] = (d["aim"], slots[d["target"]][1])
+            qb_xy = (0.0, min(form["qb"], -2.6))     # under center: clear of the center's token
+            if "RB" in slots and abs(slots["RB"][0]) < 2.1 and abs(slots["RB"][1] - qb_xy[1]) < 1.7:
+                slots["RB"] = (2.1 if slots["RB"][0] > 0 else -2.1, slots["RB"][1])     # beside the passer
+            mo = d.get("motion")
+            snap_slots = dict(slots)
+            if mo and mo.get("slot") in slots and self.t >= 0.3:
+                snap_slots[mo["slot"]] = pb.motion_points(slots[mo["slot"]], mo.get("kind"))[1]
+                mx, my = snap_slots[mo["slot"]]
+                if abs(mx) < 6.2 and my > -2.2:
+                    snap_slots[mo["slot"]] = (mx, -2.2)      # behind the line, not on top of a lineman
+            far = 110 - d.get("los", 25) - 1      # never past the back of the end zone
+            track = self._track(d, snap_slots, qb_xy, far)
+        self._fit(track["ball"][1] if track and track["ball"] else None)
+        w, h, s = self.width(), self.height(), self.scale
         los = d.get("los", 25) if d else 25
-        big_f = QFont(display_name())
-        big_f.setPixelSize(26)
-        big_f.setBold(True)
-        # Yard lines every 5 (absolute field lines relative to the line of scrimmage)
-        for yd in range(-10, 35):
+        side = self.SIDELINE
+        left, right = self._pt(-side, 0).x(), self._pt(side, 0).x()
+        # Out of bounds, then the field between the sidelines in 10-yard stripes
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QBrush(QColor(T("turf")).darker(135)))
+        p.drawRect(QRectF(0, 0, w, h))
+        p.setBrush(QBrush(QColor(T("turf"))))
+        p.drawRect(QRectF(left, 0, right - left, h))
+        lo, hi = int(self.y0) - 1, int(self.top) + 2
+        for yd in range(lo, hi):
+            absolute = los + yd
+            if absolute % 10 == 0 and 0 <= absolute < 100:
+                top, bottom = self._pt(0, yd + 5).y(), self._pt(0, yd).y()
+                p.fillRect(QRectF(left, top, right - left, bottom - top), QColor(T("turf_alt")))
+        # End zone past the goal line, and out of bounds past the end line
+        def end_zone(team):
+            c = QColor(team.colors[0]) if team else QColor(255, 255, 255)
+            c.setAlpha(90)
+            return c
+
+        if -los > self.y0:                            # the offense's own
+            gy = self._pt(0, -los).y()
+            p.fillRect(QRectF(left, gy, right - left, h - gy), end_zone(self.off))
+        goal = 100 - los
+        end_y = -1.0                                  # the end line's height on screen (off the top: -1)
+        if goal < self.top:
+            gy = self._pt(0, goal).y()
+            end_y = self._pt(0, goal + 10).y()
+            p.fillRect(QRectF(left, max(0.0, end_y), right - left, gy - max(0.0, end_y)), end_zone(self.dfn))
+            if end_y > 0:
+                p.fillRect(QRectF(0, 0, w, end_y), QColor(T("turf")).darker(135))
+        # Yard lines every 5, numbers every 10 on both sides
+        num_f = QFont(display_name())
+        num_f.setPixelSize(max(12, int(s * 1.9)))
+        num_f.setBold(True)
+        p.setFont(num_f)
+        for yd in range(lo, hi):
             absolute = los + yd
             if absolute % 5 != 0 or not 0 <= absolute <= 100:
                 continue
-            a, b = self._pt(-28, yd), self._pt(28, yd)
-            if absolute % 10 == 0 and yd > -10:
-                p.fillRect(QRectF(0, self._pt(0, yd + 5).y(), w, a.y() - self._pt(0, yd + 5).y()),
-                           QColor(T("turf_alt")))
-            p.setPen(QPen(QColor(255, 255, 255, 140 if absolute % 10 == 0 else 70)))
+            a, b = self._pt(-side, yd), self._pt(side, yd)
+            p.setPen(QPen(QColor(255, 255, 255, 220 if absolute in (0, 100) else 140 if absolute % 10 == 0 else 80),
+                          3 if absolute in (0, 100) else 1.4))
             p.drawLine(a, b)
             if absolute % 10 == 0 and 0 < absolute < 100:
                 num = absolute if absolute <= 50 else 100 - absolute
-                p.setFont(big_f)
-                for left in (14, w - 74):
-                    p.drawText(QRectF(left, a.y() - 30, 60, 28), int(ALIGN_CENTER.value), str(num))
-        # Goal line / end zone
-        if los + self.DOWN >= 100:
-            gy = self._pt(0, 100 - los).y()
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(QBrush(QColor(255, 255, 255, 35)))
-            p.drawRect(QRectF(0, 0, w, gy))
-        # Hashes
-        p.setPen(QPen(QColor(255, 255, 255, 90)))
-        for yd in range(-10, 31):
-            for hx in (-3.1, 3.1):
+                p.setPen(QColor(255, 255, 255, 120))
+                for x in (-side + 9, side - 9):
+                    c = self._pt(x, yd)
+                    p.drawText(QRectF(c.x() - 2.2 * s, c.y() - 2.4 * s, 4.4 * s, 2.2 * s),
+                               int(ALIGN_CENTER.value), str(num))
+        # Hashes and sideline marks every yard, then the sidelines
+        p.setPen(QPen(QColor(255, 255, 255, 95), 1.2))
+        for yd in range(lo, hi):
+            if not 0 < los + yd < 100:
+                continue
+            for hx in (-3.08, 3.08, -side + 0.4, side - 0.4):
                 c = self._pt(hx, yd)
-                p.drawLine(QPointF(c.x() - 3, c.y()), QPointF(c.x() + 3, c.y()))
-        # Line of scrimmage & line to gain
+                p.drawLine(QPointF(c.x() - 0.33 * s, c.y()), QPointF(c.x() + 0.33 * s, c.y()))
+        p.setPen(QPen(QColor(255, 255, 255, 230), max(2.0, s * 0.18)))
+        top_y = max(0.0, end_y)
+        p.drawLine(QPointF(left, top_y), QPointF(left, h))
+        p.drawLine(QPointF(right, top_y), QPointF(right, h))
+        if end_y > 0:
+            p.drawLine(QPointF(left, end_y), QPointF(right, end_y))
+        # Line of scrimmage
         p.setPen(QPen(QColor("#4ea8ff"), 2))
-        p.drawLine(self._pt(-28, 0), self._pt(28, 0))
+        p.drawLine(self._pt(-side, 0), self._pt(side, 0))
         if d is None:
             p.setPen(QColor(255, 255, 255, 200))
+            p.setFont(QFont())
             p.drawText(QRectF(0, 0, w, h), int(ALIGN_CENTER.value), "Play diagrams appear here")
             p.end()
             return
-        form = pb.FORMATIONS.get(d.get("form"), pb.FORMATIONS["Gun Doubles"])
-        mir = -1 if d.get("mirror") else 1
-        slots = {k: (x * mir, y) for k, (x, y) in form["slots"].items()}
-        qb_xy = (0.0, form["qb"])
         off_col, def_col = QColor("#1f6feb"), QColor("#d1242f")
         if self.off and self.dfn:
             off_col = QColor(self.off.colors[0])
@@ -277,8 +479,6 @@ class PlayView(QWidget):
 
         # Defense
         cov = d.get("cov", "Cover 3")
-        n_cb, n_s, n_lb = d.get("n_cb", 2), d.get("n_s", 2), d.get("n_lb", 2)
-        spots = pb.defense_alignment(d.get("front", "4-3"), n_lb, n_cb, n_s, cov)
         man, deep = pb.COVERAGES.get(cov, (False, 2, ""))[:2]
         if not man and self.t > 0.15:
             zc = QColor(def_col)
@@ -290,40 +490,40 @@ class PlayView(QWidget):
                 widths = [(-26, -9), (-9, 9), (9, 26)]
             elif cov in ("Cover 4", "Cover 6", "Prevent"):
                 widths = [(-26, -13), (-13, 0), (0, 13), (13, 26)]
+            p.save()
+            p.setClipRect(QRectF(0, top_y, w, h - top_y))      # zones end at the end line
             for x1, x2 in widths:
                 a, b = self._pt(x1 + 0.5, 30), self._pt(x2 - 0.5, 14)
                 p.drawRoundedRect(QRectF(a, b), 8, 8)
-        big = max(8.0, min(13.0, w / 62.0))         # half the size of a man on the field
-        f = QFont()
-        f.setPixelSize(int(big * 0.95))
-        f.setBold(True)
-        p.setFont(f)
+            p.restore()
+        big = max(9.0, min(30.0, s * 0.78))      # a token is about a yard and a half across
+        tag_f = QFont()
+        tag_f.setPixelSize(max(9, int(big * 0.78)))
+        tag_f.setBold(True)
+        num_f = QFont()
+        num_f.setPixelSize(max(8, int(big * 0.62)))
+        num_f.setBold(True)
 
         t = self.t
         target = d.get("target")
         carrier = d.get("carrier")
         routes = d.get("routes", {})
-        # Offensive line
-        p.setPen(QPen(QColor("#ffffff"), 1.5))
-        p.setBrush(QBrush(off_col))
-        for x, y in pb.OL.values():
-            c = self._pt(x, y)
-            p.drawEllipse(c, big * 0.8, big * 0.8)
-            if d.get("run"):
+        # Offensive line blocks
+        if d.get("run"):
+            p.setPen(QPen(QColor("#ffffff"), 1.5))
+            for x, y in pb.OL.values():
                 tip = self._pt(x + 0.8 * d.get("dir", 1), y + 2.2 * min(1.0, t * 2))
-                p.drawLine(c, tip)
+                p.drawLine(self._pt(x, y), tip)
         # Pre-snap motion (dashed), then the man runs his route from where he was at the snap
-        mo = d.get("motion")
         if mo and mo.get("slot") in slots:
-            mpts, at_snap = pb.motion_points(slots[mo["slot"]], mo.get("kind"))
+            mpts, _at_snap = pb.motion_points(slots[mo["slot"]], mo.get("kind"))
             show = self._path_upto(mpts, min(1.0, t * 3.0))
             pen = QPen(QColor("#9fd3ff"), 1.6)
             pen.setStyle(Qt.PenStyle.DashLine)
             p.setPen(pen)
             for i in range(len(show) - 1):
                 p.drawLine(self._pt(*show[i]), self._pt(*show[i + 1]))
-            if t >= 0.3:
-                slots[mo["slot"]] = at_snap
+        slots = snap_slots
         # Routes
         for slot, xy in slots.items():
             rt = routes.get(slot)
@@ -340,72 +540,84 @@ class PlayView(QWidget):
                 p.drawLine(self._pt(*show[i]), self._pt(*show[i + 1]))
             if t >= 0.7:
                 self._arrow(p, pts[-2], pts[-1], pen.color())
-        # Run path
-        if d.get("run"):
-            start = qb_xy if carrier == "QB" else slots.get(carrier, (0.0, -7.0))
-            path = pb.RUN_PATHS.get(d["run"], pb.RUN_PATHS["inside zone"])
-            dr = d.get("dir", 1)
-            pts = [(start[0] + dx * dr, start[1] + dy) for dx, dy in path]
-            # Stretch the end of the path to the actual gain
-            gain = d.get("yards", 0)
-            last = pts[-1]
-            pts[-1] = (last[0], max(min(gain, self.DOWN - 1), -6))
-            show = self._path_upto(pts, t)
-            p.setPen(QPen(QColor("#f5d90a"), 3))
-            for i in range(len(show) - 1):
-                p.drawLine(self._pt(*show[i]), self._pt(*show[i + 1]))
-            ball = show[-1]
-        else:
-            ball = None
-            if target and target in slots and routes.get(target) not in (None, "block"):
-                pts = pb.route_points(slots[target], routes[target])
-                catch = self._point_at_depth(pts, d.get("air", 5))
-                if t > 0.55 and not d.get("sack"):
-                    k = min(1.0, (t - 0.55) / 0.3)
-                    bx = qb_xy[0] + (catch[0] - qb_xy[0]) * k
-                    by = qb_xy[1] + (catch[1] - qb_xy[1]) * k
-                    pen = QPen(QColor(255, 255, 255, 220), 1.5)
-                    pen.setStyle(Qt.PenStyle.DashLine)
-                    p.setPen(pen)
-                    p.drawLine(self._pt(*qb_xy), self._pt(bx, by))
-                    ball = (bx, by)
-                    if k >= 1.0 and not d.get("inc") and not d.get("to"):
-                        end = (catch[0], max(catch[1], min(d.get("yards", 0), self.DOWN - 1)))
-                        yac = self._path_upto([catch, end], min(1.0, (t - 0.85) / 0.15))
-                        p.setPen(QPen(QColor("#f5d90a"), 3))
-                        p.drawLine(self._pt(*yac[0]), self._pt(*yac[-1]))
-                        ball = yac[-1]
-            if d.get("sack"):
-                ball = (qb_xy[0], qb_xy[1] - 2 * t)
-        for role, x, y in spots:
+        # The ball: the carrier's path, or the throw and the run after the catch
+        ball = track["ball"]
+        gold = QPen(QColor("#f5d90a"), 3)
+        if track["run"]:
+            p.setPen(gold)
+            run = track["run"]
+            for i in range(len(run) - 1):
+                p.drawLine(self._pt(*run[i]), self._pt(*run[i + 1]))
+        if track["throw"]:
+            pen = QPen(QColor(255, 255, 255, 220), 1.5)
+            pen.setStyle(Qt.PenStyle.DashLine)
+            p.setPen(pen)
+            p.drawLine(self._pt(*track["throw"][0]), self._pt(*track["throw"][1]))
+        if track["yac"]:
+            p.setPen(gold)
+            p.drawLine(self._pt(*track["yac"][0]), self._pt(*track["yac"][1]))
+        # The defense: squares, with their position and number
+        for role, x, y, num in defense_men(d):
             c = self._pt(x, y)
             p.setPen(QPen(QColor("#10141a"), 1.5))
             p.setBrush(QBrush(def_col))
             p.drawRoundedRect(QRectF(c.x() - big, c.y() - big * 0.9, 2 * big, 1.8 * big), 3, 3)
             p.setPen(QColor(on_color(def_col)))
+            p.setFont(tag_f)
             p.drawText(QRectF(c.x() - big, c.y() - big, 2 * big, 2 * big), int(ALIGN_CENTER.value),
-                       {"EDGE": "ED"}.get(role, role))
-        # Skill players and QB
+                       role)
+            self._number(p, c, big, num, num_f, above=True)
+        # The offense: circles, with their position and number
         names = d.get("names", {})
-        f.setPixelSize(int(big))
-        p.setFont(f)
-        for slot, xy in list(slots.items()) + [("QB", qb_xy)]:
+        line = d.get("oln") or []
+        mover = carrier if d.get("run") else target
+        if track["man"] and mover == "QB":
+            qb_xy = track["man"]
+        elif track["man"] and mover in slots:
+            slots[mover] = track["man"]
+        men = [(pos, xy, (line[i][0] if i < len(line) else "")) for i, (pos, xy) in enumerate(pb.OL.items())]
+        men += [(slot_position(slot, d), xy, (names.get(slot) or ("",))[0]) for slot, xy in slots.items()]
+        men.append(("QB", qb_xy, (d.get("qbn") or ("",))[0]))
+        for pos, xy, num in men:
             c = self._pt(*xy)
             p.setPen(QPen(ring, 2))
             p.setBrush(QBrush(off_col))
             p.drawEllipse(c, big, big)
-            num = names.get(slot, ("", ""))[0]
             p.setPen(QColor(on_color(off_col)))
-            p.drawText(QRectF(c.x() - big, c.y() - big, 2 * big, 2 * big), int(ALIGN_CENTER.value), str(num or slot[:2]))
+            p.setFont(tag_f)
+            p.drawText(QRectF(c.x() - big, c.y() - big, 2 * big, 2 * big), int(ALIGN_CENTER.value), pos)
+            self._number(p, c, big, num, num_f, above=False)
         # Ball
         if ball is not None:
             c = self._pt(*ball)
+            if track["man"] == ball:             # tucked at his side, his position still readable
+                c = QPointF(c.x() + big * 0.95, c.y() - big * 0.45)
             p.setPen(QPen(QColor("#ffffff"), 1))
             p.setBrush(QBrush(QColor("#7a4a22")))
-            p.drawEllipse(c, 5, 3.5)
+            p.drawEllipse(c, max(5.0, s * 0.42), max(3.5, s * 0.28))
             if t >= 1.0:
-                self._callout(p, d, c, names.get(carrier if d.get("run") else target))
+                who = names.get(carrier if d.get("run") else target)
+                if d.get("run") and carrier == "QB" and d.get("qbn"):
+                    who = d["qbn"][:2]
+                self._callout(p, d, c, who)
         p.end()
+
+    @staticmethod
+    def _number(p, c, big, num, font, above):
+        """A man's jersey number on a small dark tag under his token (over it for the defense)."""
+        if num in (None, ""):
+            return
+        p.setFont(font)
+        text = str(num)
+        wide = QFontMetrics(font).horizontalAdvance(text) + 6
+        tall = font.pixelSize() + 3
+        y = c.y() - big - tall + 1 if above else c.y() + big - 1
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QBrush(QColor(16, 20, 26, 205)))
+        box = QRectF(c.x() - wide / 2, y, wide, tall)
+        p.drawRoundedRect(box, 2, 2)
+        p.setPen(QColor("#ffffff"))
+        p.drawText(box, int(ALIGN_CENTER.value), text)
 
     def _callout(self, p, d, at, who):
         """The man who had the ball and how the yards came, beside the end of the play."""
@@ -552,6 +764,7 @@ class LiveGameDialog(QDialog):
         self.field = FieldWidget(self.home, self.away)
         if self.has_diagrams:
             left.addWidget(self.playview, 1)
+            left.addWidget(self._lineup())
         else:                                # a CPU game without diagrams: the whole field instead
             self.field.setMinimumHeight(240)
             left.addWidget(self.field, 1)
@@ -579,7 +792,11 @@ class LiveGameDialog(QDialog):
     # ── Helpers ──────────────────────────────────────────────────────────────
 
     def resizeEvent(self, event):
-        self.side.setFixedWidth(min(390, self.width() * 29 // 100))
+        side = min(410, self.width() * 29 // 100)
+        self.side.setFixedWidth(side)
+        # A broadcast picture, wider than tall: about 25 yards up the field at the scale that fits
+        # the field's width, and the room under it goes to who is on the field
+        self.playview.setMaximumHeight(max(300, (self.width() - side) * 52 // 100))
         super().resizeEvent(event)
 
     def _board(self):
@@ -783,6 +1000,61 @@ class LiveGameDialog(QDialog):
             big.set_text(play)
             small.set_text(line)
 
+    def _lineup(self):
+        """Who is on the field for this snap: the offense and the defense, eleven a side."""
+        box, lay = panel("On the field", margins=(12, 7, 12, 8))
+        self.lineup_form = label("", "muted")
+        lay.itemAt(0).layout().addWidget(self.lineup_form)
+        grid = QGridLayout()
+        grid.setHorizontalSpacing(3)
+        grid.setVerticalSpacing(3)
+        self.lineup = {}
+        for r, side in enumerate(("off", "def")):
+            cells = []
+            for c in range(11):
+                cell = QFrame()
+                cell.setObjectName("decision")
+                col = QVBoxLayout(cell)
+                col.setContentsMargins(6, 2, 4, 3)
+                col.setSpacing(0)
+                pos, name = ShortLabel("", "muted"), ShortLabel("", "strong")
+                col.addWidget(pos)
+                col.addWidget(name)
+                grid.addWidget(cell, r, c)
+                cells.append((cell, pos, name))
+            self.lineup[side] = cells
+        for c in range(11):
+            grid.setColumnStretch(c, 1)
+        lay.addLayout(grid)
+        return box
+
+    def _show_lineup(self, d, off, dfn):
+        import playbook as pb
+        form = pb.FORMATIONS.get(d.get("form"), pb.FORMATIONS["Gun Doubles"])
+        mir = -1 if d.get("mirror") else 1
+        names = d.get("names", {})
+        backs = [s for s in form["slots"] if s in ("RB", "FB")]
+        wide = sorted((s for s in form["slots"] if s not in backs), key=lambda s: form["slots"][s][0] * mir)
+        men = [("QB", d.get("qbn"))]
+        men += [(slot_position(s, d), names.get(s)) for s in backs + wide]
+        line = d.get("oln") or []
+        men += [(pos, line[i] if i < len(line) else None) for i, pos in enumerate(pb.OL)]
+        them = []
+        for unit in ("DL", "LB", "CB", "S"):
+            them += [(man[2] if len(man) > 2 else unit, man) for man in (d.get("dfn") or {}).get(unit, [])]
+        self.lineup_form.setText(f"{d.get('pers', '')} personnel" if d.get("pers") else "")
+        for side, team, rows in (("off", off, men), ("def", dfn, them)):
+            for i, (cell, pos, name) in enumerate(self.lineup[side]):
+                spot, man = rows[i] if i < len(rows) else ("", None)
+                cell.setStyleSheet(f"QFrame#decision {{ background: {T('bg2')}; border: none; border-radius: 3px; "
+                                   f"border-left: 3px solid {team.colors[0]}; }}")
+                shown = man[2] if man and len(man) > 2 else spot
+                pos.set_text(f"{shown} {man[0]}" if man else shown)
+                full = man[1] if man else ""
+                if self.width() < 1400:
+                    full = full.partition(". ")[2] or full        # narrow window: the surname alone
+                name.set_text(full if man else ("—" if spot else ""))
+
     def _drive(self):
         box, lay = panel("This drive")
         self.drive_lbl = label("", "muted")
@@ -955,12 +1227,13 @@ class LiveGameDialog(QDialog):
         diags = getattr(res, "diagrams", None) or []
         diag = diags[j] if j < len(diags) else None
         if diag:
-            self._show_play(diag, sit)
+            self._show_play(match_side(diag, text), sit)
 
     def _show_play(self, diag, situation):
         off, dfn = (self.home, self.away) if diag.get("home") else (self.away, self.home)
         self.playview.set_play(diag, off, dfn, animate=not self.game_over)
         self._show_calls(diag, off, dfn, situation)
+        self._show_lineup(diag, off, dfn)
 
     def _add_row(self, play):
         """The newest play goes on top, marked until the next one."""
