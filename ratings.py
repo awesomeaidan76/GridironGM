@@ -358,6 +358,16 @@ OVR_ANCHORS = {
     "EDGE": (136.5, 16.3), "LB": (128.8, 14.7), "CB": (128.3, 16.1), "S": (125.1, 14.8),
     "K": (126.2, 16.4), "P": (122.7, 17.5),
 }
+
+# The same anchors as first measured, on new leagues. Everything tuned on how players perform and on how much
+# talent enters the league reads these: play_grade_from_ca, the draft's sleepers and the talent pipelines
+# (eras._scarcity). Refitting OVR_ANCHORS changes how players are rated, never how they play or who enters.
+FIELD_ANCHORS = {
+    "QB": (146.1, 16.1), "RB": (128.5, 15.1), "FB": (101.5, 17.2), "WR": (130.2, 16.5),
+    "TE": (128.5, 14.7), "OT": (136.4, 15.6), "IOL": (127.9, 14.7), "DT": (130.2, 15.3),
+    "EDGE": (136.5, 16.3), "LB": (128.8, 14.7), "CB": (128.3, 16.1), "S": (125.1, 14.8),
+    "K": (126.2, 16.4), "P": (122.7, 17.5),
+}
 UNIT_ANCHORS = {
     "QB": (146.1, 16.1), "RB": (128.5, 15.1), "WR": (130.2, 8.7), "TE": (128.5, 14.7),
     "OL": (131.3, 9.0), "DL": (133.6, 8.6), "LB": (121.0, 8.9), "DB": (127.0, 8.1),
@@ -453,7 +463,7 @@ def play_grade_from_ca(ca, position):
     how good a player is on the field: target shares, expected game grades, the odds of a star's drop.
     Raising how the best are rated must not change what happens in games.
     """
-    mu, sd = OVR_ANCHORS.get(position, (130.0, 16.0))
+    mu, sd = FIELD_ANCHORS.get(position, (130.0, 16.0))
     return int(round(max(1.0, min(99.0, _soft_top(OVR_MID + OVR_SPREAD * (ca - mu) / sd)))))
 
 
