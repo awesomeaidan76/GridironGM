@@ -462,9 +462,14 @@ CONTRACT_DESC = [
      "dislike being tagged. He can still sign a long deal until training camp opens; after that he plays on the tag."),
     ("Transition tag", "A cheaper tag, at the average of the ten highest salaries at his position. Other clubs may sign him "
      "to an offer sheet. His club can match it, but gets no pick if it lets him go."),
+    ("Free agency", "The open market, before the draft. It runs in five rounds: the first two days, the first two weeks and "
+     "April. Clubs put their offers in when a round starts, and each player picks the best one for him when it ends: money, "
+     "guarantees, years, a contender and a starting job all count. If nobody offers enough he waits, but his asking price "
+     "drops every round. Your own offer is weighed against the others. If a rival beats it by a little, his agent calls and "
+     "you get one chance to raise. After the draft the players still left sign for less."),
     ("Offer sheet", "A contract a restricted or transition-tagged player signs with another club. His own club can match it "
      "and keep him on those terms, or let him go and take the pick his tender was worth. They come in the first two signing "
-     "waves of free agency and are rare, because most are matched. You need your own pick in that round to make one."),
+     "rounds of free agency and are rare, because most are matched. You need your own pick in that round to make one."),
     ("Fifth-year option", "After a first-round pick's third season his club can add a fifth year to his deal. The price is "
      "guaranteed and depends on what he has done: the franchise tag price after two All-Pro seasons, the transition tag "
      "price after one, and otherwise an average of the 3rd to 20th best salaries at his position for a regular, or the 3rd "
@@ -1008,6 +1013,11 @@ COLUMN_DESC = {
     "Value / Cost": "Market value divided by salary. Above 1.0x he is a bargain; below 0.8x he is overpaid.",
     "Asking": "What he is asking for per season. On waivers: the contract you would take over. On another club's practice "
               "squad: what he costs on your active roster.",
+    "Rivals": "How many other clubs have an offer in this round, and about what the best one pays a year.",
+    "Your Offer": "What you have offered him a year. He decides when the round ends. Outbid means a rival has gone higher "
+                  "and his agent has called: raise it before the round ends or he signs there.",
+    "Signed With": "The club he signed with.",
+    "Deal": "Years and pay a season.",
     "Rights": "Free, or the club that holds the rights to a restricted player. It may match your offer sheet and keep "
               "him; if it doesn't, you give up your next draft pick in the round shown.",
     "Interest": "How keen he is on your club (Keen, Open or Reluctant): whether you contend, whether he "

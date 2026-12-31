@@ -24,8 +24,8 @@ import worldgen  # noqa: E402
 
 STOPS = [("in-season", lambda lg: lg.phase == "regular" and lg.week >= 6),
          ("resign", lambda lg: lg.phase == "resign"),
-         ("draft", lambda lg: lg.phase == "draft"),
          ("free-agency", lambda lg: lg.phase == "free_agency"),
+         ("draft", lambda lg: lg.phase == "draft"),
          ("preseason", lambda lg: lg.phase == "preseason")]
 
 

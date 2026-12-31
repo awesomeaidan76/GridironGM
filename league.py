@@ -174,7 +174,10 @@ class League:
         self.season_trends = {}    # year -> league averages
         self.next_player_id = 1
         self.expiring = []         # player ids with expiring deals (re-sign window)
-        self.fa_wave = 0
+        self.fa_wave = 0           # rounds of free agency done
+        self.bids = {}             # offers on the table (bidding.py)
+        self.market_year = None    # the season whose market has opened
+        self.market_log = []       # signings of the last round
         self.awards_this_season = {}
         # Competition committee
         self.rules = {"coverage": 0, "qb_protection": 0, "holding": 0, "kickoff": 0, "dynamic_kickoff": 0}

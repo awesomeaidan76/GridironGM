@@ -13,6 +13,7 @@ import homework
 import roster_rules as rr
 import staff as staff_mod
 import tenders
+import bidding
 import free_agency as fa
 import front_office
 import trades
@@ -354,8 +355,9 @@ class DraftScreen(Screen):
 
 # ── Free agency ───────────────────────────────────────────────────────────────
 
-FA_COLUMNS = ["Name", "Pos", "Age", "OVR", "Your Sch", "POT", "Speed", "Trend", "Asking", "Market Value", "Interest", "Rights",
-              "Personality", "Archetype"]
+FA_COLUMNS = ["Name", "Pos", "Age", "OVR", "Your Sch", "POT", "Speed", "Trend", "Asking", "Rivals", "Your Offer",
+              "Market Value", "Interest", "Rights", "Personality", "Archetype"]
+SIGNED_COLUMNS = ["Name", "Pos", "Age", "OVR", "Signed With", "Deal"]
 
 
 def _asking(p, ctx):
@@ -391,7 +393,22 @@ def _rights(p, ctx):
                     + (f"; if it doesn't, it gets your next round {rnd} pick." if rnd else ", or lose him for nothing."))
 
 
-FA_OWN = {"Asking": _asking, "Interest": _interest, "Rights": _rights}
+def _rivals(p, ctx):
+    """How many CPU clubs have an offer in, and about what the best one pays."""
+    n, about = bidding.interest(ctx.lg, p)
+    return cell(f"{n} · {money(about)}", about, color=T("warn") if n >= 3 else None) if n else cell("", 0)
+
+
+def _your_offer(p, ctx):
+    b = bidding.user_offer(ctx.lg, p)
+    if not b:
+        return cell("", 0)
+    beat = bidding.beaten(ctx.lg, p)
+    return cell(money(b["apy"]) + (" · outbid" if beat else ""), b["apy"], color=T("bad" if beat else "info"),
+                tip=f"About {money(beat)} a year would win him." if beat else "He decides when the round ends.")
+
+
+FA_OWN = {"Asking": _asking, "Rivals": _rivals, "Your Offer": _your_offer, "Interest": _interest, "Rights": _rights}
 
 
 class FreeAgencyScreen(Screen):
@@ -420,20 +437,29 @@ class FreeAgencyScreen(Screen):
         tops.addWidget(chips)
         self.note = ShortLabel("", "muted")
         tops.addWidget(self.note, 1)
-        self.wave_btn = QPushButton("Run Next Signing Wave")
+        self.wave_btn = QPushButton("End the Round")
         self.wave_btn.clicked.connect(self._wave)
         tops.addWidget(self.wave_btn)
         self.outer.addLayout(tops)
         body = QHBoxLayout()
         body.setSpacing(1)
         self.colset = ui_columns.ColumnSet("fa", {"market": FA_COLUMNS},
-                                           extra=[("Asking", "Contract"), ("Interest", "Contract"), ("Rights", "Contract")])
+                                           extra=[("Asking", "Contract"), ("Rivals", "Contract"),
+                                                  ("Your Offer", "Contract"), ("Interest", "Contract"), ("Rights", "Contract")])
         self.table = DataTable(FA_COLUMNS, stretch=0)
         self.colset.connect(self.table, lambda: "market", self.refresh)
         ui_hover.attach(self.table, main, self._rating)
         tops.addWidget(ui_columns.columns_button(self.table))
         self.table.on_activate = self.main.open_player
-        body.addWidget(self.table, 1)
+        left = QVBoxLayout()
+        left.setSpacing(1)
+        left.addWidget(self.table, 3)
+        self.signed_box, lay = panel("Signed in the last round")
+        self.signed = DataTable(SIGNED_COLUMNS, stretch=0)
+        self.signed.on_activate = self.main.open_player
+        lay.addWidget(self.signed)
+        left.addWidget(self.signed_box, 1)
+        body.addLayout(left, 1)
         self.card = PlayerCard(main, "Click a free agent to see him here.")
         self.card.rating = self._rating
         offer = QPushButton("Make Offer…")
@@ -446,6 +472,9 @@ class FreeAgencyScreen(Screen):
         self.drop = QComboBox()
         self.card.extra.addWidget(self.drop)
         self.card.extra.addWidget(offer)
+        self.pull = QPushButton("Withdraw Offer")
+        self.pull.clicked.connect(self._withdraw)
+        self.card.extra.addWidget(self.pull)
         self.card.follow(self.table)
         body.addWidget(self.card)
         self.outer.addLayout(body, 1)
@@ -471,8 +500,10 @@ class FreeAgencyScreen(Screen):
     def _card_changed(self, p):
         self.offer_btn.setEnabled(p is not None and not (p.waived and p.waived["from"] == self.lg.user_abbr))
         claimed = p is not None and self.kind == "waivers" and waivers.claim_of(self.lg, p) is not None
-        self.offer_btn.setText({"free": "Make Offer…", "ps": "Sign to Active Roster"}.get(
+        mine = p is not None and bidding.user_offer(self.lg, p) is not None
+        self.offer_btn.setText({"free": "Change Offer…" if mine else "Make Offer…", "ps": "Sign to Active Roster"}.get(
             self.kind, "Withdraw Claim" if claimed else "Put In a Claim"))
+        self.pull.setVisible(mine)
 
     def _fill_drop(self):
         """Who makes way for a claimed or signed player when the active roster is full: the last men first."""
@@ -509,11 +540,14 @@ class FreeAgencyScreen(Screen):
         self._fill_drop()
         rows, keys = [], []
         cols = self.colset.columns("market")
+        running = bidding.is_open(lg)
+        if not self.colset.chosen("market") and not running:
+            cols = [c for c in cols if c not in ("Rivals", "Your Offer")]
         if self.table.columns != cols:
             self.table.set_columns(cols)
         # The card shows these too; columns the user picked himself are never left out for lack of room
         self.table.optional = () if self.colset.chosen("market") else \
-            (("Archetype",), ("Personality",), ("Speed", "Trend"))
+            (("Archetype",), ("Personality",), ("Speed", "Trend"), ("Market Value",))
         ctx = ui_columns.Context(lg, faces=True, rating=self._rating)
         market = self._market()
         seen = {p.id: self._rating(p) for p in market}
@@ -526,10 +560,12 @@ class FreeAgencyScreen(Screen):
                 break
         self.card.fill(rows, keys)
         self.wave_btn.setVisible(lg.phase == "free_agency")
-        self.wave_btn.setEnabled(lg.phase == "free_agency" and lg.fa_wave < 4)
-        if lg.phase == "free_agency":
-            self.note.set_text("Rival teams sign players in waves. Each wave you let pass, the best "
-                              "free agents may be gone — but asking prices also drop over time.")
+        self.wave_btn.setEnabled(running)
+        self.wave_btn.setText(f"End {bidding.round_name(lg)}" if running else "End the Round")
+        if running:
+            self.note.set_text("Players choose when the round ends. If you're outbid, you can raise once.")
+        elif lg.phase == "free_agency":
+            self.note.set_text("The market has gone quiet. The players left will sign for less after the draft.")
         elif self.kind == "waivers":
             self.note.set_text("" if lg.phase == "preseason" else
                                f"Number {waivers.claim_order(lg).index(team.abbr) + 1} in line. Claims are settled before the next game.")
@@ -537,9 +573,34 @@ class FreeAgencyScreen(Screen):
             self.note.set_text("He must stay on your active roster for three weeks. His club can promote him to keep him.")
         else:
             self.note.set_text("Unsigned free agents can be added at any time to cover injuries.")
-        wave = f" · signing wave {lg.fa_wave}/4" if lg.phase == "free_agency" else ""
+        offers = bidding.user_offers(lg)
+        wave = f" · {bidding.round_name(lg)}, round {lg.fa_wave + 1} of {bidding.LAST_ROUND}" if running else ""
+        if offers:
+            wave += f" · {len(offers)} open offer{'s' if len(offers) > 1 else ''} for {money(bidding.promised(lg))} a year"
+        self._fill_signed()
         what = {"free": "free agents", "waivers": "players on waivers", "ps": "players on other practice squads"}[self.kind]
         self.set_subtitle(f"{len(market)} {what} · roster {fa.active_count(team)}/{fa.roster_limit(lg)}{wave}")
+
+    def _fill_signed(self):
+        lg = self.lg
+        log = lg.market_log if lg.phase == "free_agency" else []
+        self.signed_box.setVisible(bool(log))
+        rows, keys = [], []
+        for pid, pos, name, club, apy, years in sorted(log, key=lambda x: -x[4]):
+            p = lg.find_player(pid)
+            if p is None:
+                continue
+            ovr = self._rating(p)
+            rows.append([name, pos, p.age, ovr_cell(ovr), lg.teams[club].full_name,
+                         cell(f"{years} yr, {money(apy)} a year", apy)])
+            keys.append(pid)
+        self.signed.set_rows(rows, keys)
+
+    def _withdraw(self):
+        p = self.lg.find_player(self.table.selected_key())
+        if p is not None and bidding.user_offer(self.lg, p):
+            bidding.withdraw(self.lg, p)
+            self.main.refresh_all()
 
     def _offer(self):
         pid = self.table.selected_key()
@@ -580,9 +641,9 @@ class FreeAgencyScreen(Screen):
         self.main.refresh_all()
 
     def _wave(self):
-        from season import fa_next_wave
-        n = fa_next_wave(self.lg)
-        self.main.status(f"Signing wave {self.lg.fa_wave}: {n} players signed elsewhere.")
+        n = bidding.next_round(self.lg)
+        self.main.status(f"{n} players signed. " + (f"{bidding.round_name(self.lg)} begins." if bidding.is_open(self.lg)
+                                                   else "The market has gone quiet until the draft."))
         self.main.refresh_all()
 
 

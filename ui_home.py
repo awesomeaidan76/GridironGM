@@ -178,8 +178,8 @@ class HomeScreen(Screen):
             text = f"Your remaining picks: {picks}. Continuing drafts any you have not used automatically."
             to = ("draft", "Draft room ›")
         elif ph == "free_agency":
-            text = (f"You have {money(team.cap_space(lg.salary_cap))} of cap space. Make offers before rival clubs sign "
-                    f"the best players.")
+            text = (f"You have {money(team.cap_space(lg.salary_cap))} of cap space. Rival clubs have their offers in: make "
+                    f"yours, then end the round to see who signs where. The draft comes next.")
             to = ("fa", "Free agents ›")
         elif ph == "preseason":
             over = fa.active_count(team) - settings["roster_size"]

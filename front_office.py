@@ -1201,6 +1201,132 @@ def cap_plan(lg, team, leaving=()):
     return soft, hard
 
 
+# ── The open market ──────────────────────────────────────────────────────────
+
+BIDS = (8, 7, 6, 5, 5)       # most offers a club puts in, by round
+DEALS = (4, 3, 3, 3, 3)      # ...and most players it signs
+OPENING_BID = 0.92           # first offer against the most it would pay
+TASTE = 6.0                  # how much clubs' views of the same free agent differ (CA points)
+CUT_ROUND, CUT_EDGE = 2, 8   # from this round on a starter this much (CA) worse than a free agent can be cut for him
+LEFT_OVER = (78, 12, 0.3)    # a player this good (grade) who beats a starter by this much (CA) counts as this big a need
+REBUILDING = ("Rebuild", "Tank", "Youth Movement", "Cap Reset")
+BACKUP_ROUND = 3             # from this round on clubs also shop for the first man off the bench...
+BACKUP_PAY = 0.028           # ...at no more than this share of the cap
+
+
+def spoken_for(lg, team):
+    """Cap room a club won't spend on free agents: its draft class, if still to come, and a few cheap bodies."""
+    from contracts import min_salary
+    from settings import settings
+    pool = rookie_pool(lg, team) if lg.phase == "free_agency" and lg.draft_class else 0
+    return pool + min_salary(lg.salary_cap) * 4 + cap_reserve(lg, team) / max(1.0, settings["ai_fa_aggression"])
+
+
+def market_offers(lg, team, rng=random):
+    """
+    A CPU club's offers for this round of free agency, [(player, offer)], according to its front office: how much
+    the plan and owner let it spend, whether the GM chases stars or bargains, whether a rebuilding club looks at
+    anyone over 28, and whether an analytics GM passes on mid-priced veterans to protect compensatory picks.
+    """
+    import bidding
+    import free_agency as fa
+    import revenue
+    from contracts import deal_length
+    from settings import settings
+    g = gm_of(team)
+    mode = plan_of(team)
+    rnd = min(lg.fa_wave, len(BIDS) - 1)
+    aggr = settings["ai_fa_aggression"]
+    eager = max(1.0, aggr)           # above 1 clubs also pay more, save less room and settle for smaller upgrades
+    spend = spend_factor(team) * wealth(lg, team)
+    if revenue.floor_gap(lg, team):
+        spend = max(spend, 1.0)      # it has to spend: the league's floor is a four-year count
+    hungry = min(1.4, 0.55 + spend * 0.45) * eager
+    most, deals = max(1, round(BIDS[rnd] * hungry)), max(1, round(DEALS[rnd] * hungry))
+    room = team.cap_space(lg.salary_cap) - spoken_for(lg, team) - bidding.held(lg, team.abbr)
+    street = fa.pool(lg)
+    wants = dict(needs(team))
+    if rnd >= 1:
+        for p in street:                 # still there? A big upgrade on your starter is a need
+            if p.grade >= LEFT_OVER[0] and wants.get(p.position, 0) < LEFT_OVER[2]:
+                have = sorted((x.ca for x in team.players_at(p.position)), reverse=True)
+                jobs = STARTERS.get(p.position, 1)
+                if len(have) < jobs or p.ca >= have[jobs - 1] + LEFT_OVER[1]:
+                    wants[p.position] = LEFT_OVER[2]
+    ranked = sorted(wants.items(), key=lambda kv: -kv[1])
+    # Star-chasers (and clubs out to land a star) look at the best names first, whatever the depth chart says
+    if g is not None and (g.t("stars") >= 0.72 or "Land a star" in focus_of(team)) and rnd <= 1 and spend >= 0.9:
+        top = sorted({p.position for p in street if p.grade >= 82}, key=lambda pos: -wants.get(pos, 0))[:2]
+        ranked = [(pos, max(wants.get(pos, 0), 0.12)) for pos in top] + [kv for kv in ranked if kv[0] not in top]
+    out, cut = [], False
+    for pos, need in ranked:
+        if len(out) >= most:
+            break
+        have = sorted(team.players_at(pos), key=lambda x: -x.ca)
+        jobs = STARTERS.get(pos, 1)
+        backup = need < 0.10 / aggr or (rnd >= BACKUP_ROUND and rng.random() < 0.5)
+        if backup and rnd < BACKUP_ROUND and lg.phase == "free_agency":
+            continue
+        place = jobs - 1 + (1 if backup else 0)
+        bar = have[place].ca if len(have) > place else 0
+        pool = [p for p in street if p.position == pos and p.ca > bar + 3 / eager]
+        if mode in REBUILDING:
+            pool = [p for p in pool if p.age <= (33 if pos in ("QB", "K", "P") else 28) or p.grade < 72]
+        if pos == "QB" and "Develop the young QB" in focus_of(team):
+            pool = [p for p in pool if p.age < 27 or p.grade < 70]            # nobody to block the kid
+        if g is not None and g.t("analytics") >= 0.7 and rnd <= 1:
+            # protect compensatory picks: skip mid-priced veterans who left another club
+            pool = [p for p in pool if not (p.fa_origin and p.fa_origin[0] != team.abbr
+                                            and 72 <= p.grade < 82 and rng.random() < 0.6)]
+        if not pool or rng.random() > (0.80 + (activity(team) - 0.5) * 0.4) * aggr:
+            continue
+        thrifty = g is not None and g.t("cap_disc") >= 0.75 and g.t("stars") < 0.45
+
+        def liking(p):
+            v = fa.player_value(p) + fit_ca(team, p) + rng.gauss(0, TASTE)
+            return v - fa.asking(lg, p) / lg.salary_cap * 400 if thrifty else v
+        tried = 0
+        for p in sorted(sorted(pool, key=lambda p: -p.ca)[:14], key=liking, reverse=True):
+            if tried >= 2 or len(out) >= most:
+                break
+            price = fa.asking(lg, p) * rng.uniform(0.95, 1.12) * (1.0 + need * 0.05) * (1 + 0.2 * (eager - 1))
+            if g is not None:
+                price *= 1.0 + (g.t("stars") - 0.5) * 0.12 - (g.t("cap_disc") - 0.5) * 0.10
+            starts = len(have) < jobs or p.ca > have[jobs - 1].ca
+            if not starts:
+                price = min(price, lg.salary_cap * BACKUP_PAY)
+            old = push = None
+            share = spend * eager
+            if starts and p.grade >= LEFT_OVER[0]:
+                share = max(share, 0.8)          # careful clubs still find the money for a star
+            if price > room * min(1.0, share):
+                # no room as things stand, but a clearly better player can take an expensive starter's place, and
+                # late in the market a deal can be restructured for him
+                if cut or not starts or rnd < CUT_ROUND:
+                    continue
+                cut = True                          # one such move at a time
+                if len(have) >= jobs and p.ca >= have[jobs - 1].ca + CUT_EDGE:
+                    old = have[jobs - 1]
+                    saves = old.salary - fa.release_cost(lg, team, old, june1=True)[0]
+                    if old.tender or old.on_rookie_deal or price > max(0, room) + saves:
+                        old = None
+                if old is None:
+                    if lg.phase != "draft" or p.grade < LEFT_OVER[0] - 3 or mode in REBUILDING:
+                        continue
+                    push = next((x for freed, x, _amount in _restructures(lg, team) if freed + room >= price), None)
+                    if push is None:
+                        continue
+            b = bidding.offer(team.abbr, p, price * OPENING_BID, deal_length(p, lg.salary_cap), top=price)
+            b["most"] = deals
+            if old is not None:
+                b["cut"] = old.id
+            if push is not None:
+                b["push"] = push.id
+            out.append((p, b))
+            tried += 1
+    return out
+
+
 # ── Cap moves: restructures and cap cuts ─────────────────────────────────────
 
 ROOM_WANTED = 0.10        # share of the cap a club trying to win now wants free before it re-signs its own
@@ -1220,6 +1346,11 @@ def _restructures(lg, team):
             n = min(nego.RESTRUCTURE_YEARS, p.contract["years"])
             out.append((x * (1.0 - 1.0 / n), p, x))
     return sorted(out, key=lambda o: -o[0])
+
+
+def push_for(lg, team, pid):
+    """(room, player, amount) of the restructure a club has in mind for this player's deal, or None."""
+    return next((r for r in _restructures(lg, team) if r[1].id == pid), None)
 
 
 def restructure(lg, team, p, amount):
@@ -2170,7 +2301,7 @@ def injury_cover(lg, team):
         m = cover_margin(team, inj, kid)
         star = p.ca >= 140
         if best is not None and gain >= m:
-            salary = max(min_salary(lg.salary_cap), int(fa.asking(lg, best) * 0.6))
+            salary = max(min_salary(lg.salary_cap), int(fa.asking(lg, best) * 0.9))
             if team.cap_space(lg.salary_cap) < salary:
                 continue
             if fa.active_count(team) >= settings["roster_size"]:

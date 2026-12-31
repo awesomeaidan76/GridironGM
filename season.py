@@ -6,8 +6,8 @@ Phases, in order:
   playoffs     one round per Continue
   season_end   awards are out; retirements are announced on Continue
   resign       re-sign your expiring players (AI teams decide on Continue)
-  draft        pick when you're on the clock
-  free_agency  sign free agents; AI teams sign in waves on Continue
+  free_agency  the open market: clubs bid for free agents over five rounds (bidding.py)
+  draft        pick when you're on the clock; afterwards the last free agents find jobs
   preseason    training camp & development; Continue starts the new season
 """
 import math
@@ -24,6 +24,7 @@ import roster_rules as rr
 import eras
 import front_office as fo
 import identity
+import bidding
 import free_agency as fa
 import position_fit as fit
 import substitutions as sub
@@ -47,7 +48,7 @@ from settings import settings
 from stats import merge, fantasy_like_value, summary_line
 from team import TACTIC_SLIDERS
 
-PHASES = ["regular", "playoffs", "season_end", "resign", "draft", "free_agency", "preseason"]
+PHASES = ["regular", "playoffs", "season_end", "resign", "free_agency", "draft", "preseason"]
 
 PHASE_TITLES = {
     "regular": "Regular Season", "playoffs": "Playoffs", "season_end": "Season Review",
@@ -64,9 +65,9 @@ def continue_label(lg):
         return f"Play {playoff_round_name(lg)}"
     return {
         "season_end": "Continue to Re-signing",
-        "resign": "Continue to the Draft",
+        "resign": "Open Free Agency",
         "draft": "Finish the Draft",
-        "free_agency": "Continue to Training Camp",
+        "free_agency": "Continue to the Draft",
         "preseason": f"Start the {lg.year + 1} Season",
     }[ph]
 
@@ -1073,15 +1074,33 @@ def finalize_resign(lg):
     lg.expiring = []
 
 
-def fa_next_wave(lg):
-    if lg.phase != "free_agency":
-        return 0
-    tenders.settle_sheets(lg)
-    lg.fa_wave += 1
-    tenders.sheet_wave(lg)
+def _open_draft(lg):
+    lg.phase = "draft"
     import market
-    market.offseason(lg, "free_agency")
-    return fa.ai_free_agency_wave(lg, max_signings={1: 5, 2: 4}.get(lg.fa_wave, 3))
+    market.offseason(lg, "draft")
+    homework.draft_day(lg)
+    import draft_classes
+    known = draft_classes.named_after(lg, lg.year + 1)
+    lg.add_news("Draft", f"The {lg.year + 1} draft is about to begin"
+                         + (f": {draft_classes._mid(known)}, as scouts call it." if known else "."))
+
+
+def _open_camp(lg):
+    """The last free agents find jobs, then training camp."""
+    for team in lg.teams.values():
+        if team.abbr != lg.user_abbr:
+            fo.get_under_cap(lg, team)              # the draft class has to fit too
+    bidding.late_market(lg)
+    for team in lg.teams.values():
+        if team.abbr != lg.user_abbr:
+            fa.ai_fill_minimums(lg, team)
+    tenders.camp_opens(lg)
+    lg.phase = "preseason"
+    lg.negotiations = {}
+    held = nego.start_holdouts(lg)
+    mine = [p for t, p in held if t.abbr == lg.user_abbr]
+    return "Training camp opens" + (" — " + ", ".join(p.name for p in mine) + " is holding out for a new contract."
+                                    if mine else ".")
 
 
 # ── The Continue button ───────────────────────────────────────────────────────
@@ -1111,39 +1130,23 @@ def _advance(lg):
         return f"{len(retired)} players retired. Re-signing window is open."
     if ph == "resign":
         finalize_resign(lg)
-        lg.phase = "draft"
-        import market
-        market.offseason(lg, "draft")
-        homework.draft_day(lg)
-        import draft_classes
-        known = draft_classes.named_after(lg, lg.year + 1)
-        lg.add_news("Draft", f"The {lg.year + 1} draft is about to begin"
-                             + (f": {draft_classes._mid(known)}, as scouts call it." if known else "."))
-        return "Re-signing window closed. Draft day!"
+        lg.phase = "free_agency"
+        bidding.open_market(lg)
+        return "Re-signing window closed. Free agency is open."
+    if ph == "free_agency":
+        while bidding.is_open(lg):
+            bidding.next_round(lg)
+        if bidding.draft_done(lg):                  # a save from when the draft came first
+            return "Free agency winds down. " + _open_camp(lg)
+        _open_draft(lg)
+        return "Free agency winds down. Draft day!"
     if ph == "draft":
         draft_mod.finish_draft(lg)
-        lg.phase = "free_agency"
-        lg.fa_wave = 0
-        for team in lg.teams.values():
-            if team.abbr != lg.user_abbr:
-                fo.get_under_cap(lg, team)          # the draft class has to fit too
-        fa_next_wave(lg)
-        return "Draft complete. Free agency is open."
-    if ph == "free_agency":
-        while lg.fa_wave < 4:
-            fa_next_wave(lg)
-        for team in lg.teams.values():
-            if team.abbr != lg.user_abbr:
-                fa.ai_fill_minimums(lg, team)
-        tenders.camp_opens(lg)
-        lg.phase = "preseason"
-        lg.negotiations = {}
-        held = nego.start_holdouts(lg)
-        mine = [p for t, p in held if t.abbr == lg.user_abbr]
-        if mine:
-            return ("Free agency winds down. Training camp opens — " +
-                    ", ".join(p.name for p in mine) + " is holding out for a new contract.")
-        return "Free agency winds down. Training camp opens."
+        if lg.market_year != lg.year:               # ...or one made on that draft day: the market comes now
+            lg.phase = "free_agency"
+            bidding.open_market(lg)
+            return "Draft complete. Free agency is open."
+        return "Draft complete. " + _open_camp(lg)
     if ph == "preseason":
         start_new_season(lg)
         return f"The {lg.year} season begins."

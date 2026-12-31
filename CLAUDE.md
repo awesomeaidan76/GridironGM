@@ -118,6 +118,10 @@ stay UI-free (see `docs/ARCHITECTURE.md`).
 - Contract rules (tags, restricted free agents, offer sheets, fifth-year options, payrolls against the cap): `python tools/cap_probe.py
   [seasons] [seed]` (~30 s a season; run seeds in parallel); tests `python -m pytest tests/test_tenders.py`. Pictures of the tag
   window: `tools/ui_shots.py OUT --save LEAGUE_IN_THE_RESIGNING_WINDOW.pkl --only keep`.
+- Free agency (rounds of bidding before the draft, `bidding.py`; what CPU clubs offer: `front_office.market_offers`): who reaches
+  the market, prices against value, deal lengths against the NFL's, good players left unsigned or underpaid: `python
+  tools/market_probe.py [seasons] [seed] [--save f.pkl]` (~20 s a season; run seeds in parallel), then `--report f1.pkl f2.pkl`; tests
+  `python -m pytest tests/test_bidding.py`. A change to what CPU clubs spend must be checked on 1,000-yard receivers in 12+ leagues.
 - League revenue and the cap it sets (`revenue.py`), rollover, restructures, post-June 1 releases, spending floor: `python
   tools/cap_probe.py --caps [seasons]` (the cap alone, seconds); tests `python -m pytest tests/test_revenue.py`. The cap year turns over
   when a season ends (`revenue.close_year`); compare payrolls with `Team.cap_limit(cap)`, never the bare cap.
