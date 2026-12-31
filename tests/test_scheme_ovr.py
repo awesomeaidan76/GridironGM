@@ -89,7 +89,7 @@ def test_running_offenses_look_harder_for_mobile_quarterbacks():
     try:
         for s in OFFENSIVE_SCHEMES:
             t.coach.off_scheme = s
-            assert fo.wants_mobile_qb(t) == (s in ("Spread Option", "Pistol", "Flexbone")), s
+            assert fo.wants_mobile_qb(t) == (s in ("Spread Option", "Pistol", "Flexbone", "Veer and Shoot")), s
         t.coach.off_scheme = "Spread Option"
         assert fo.FIT_WEIGHT < fo.scheme_weight(t, "QB") < 1.0
         assert fo.scheme_weight(t, "WR") == fo.FIT_WEIGHT      # quarterbacks only
