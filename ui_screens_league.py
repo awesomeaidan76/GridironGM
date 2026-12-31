@@ -247,6 +247,118 @@ class CompareRow(QFrame):
         lay.addLayout(bar)
 
 
+def box_tables(main, g, open_players=True):
+    """Both clubs' player box scores side by side. `g` is a GameResult, or anything with its player_stats,
+    player_meta, home and away (the match view passes the box score as it stood at a play)."""
+    lg = main.lg
+    w = QWidget()
+    lay = QHBoxLayout(w)
+    lay.setContentsMargins(0, ROW, 0, 0)
+    lay.setSpacing(1)
+    for abbr in (g.away, g.home):
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        inner = QWidget()
+        col = QVBoxLayout(inner)
+        col.setContentsMargins(0, 0, 4, 0)
+        col.setSpacing(1)
+        lines = [(pid, line) for pid, line in g.player_stats.items() if g.player_meta[pid][2] == abbr]
+        for group, key in BOX_GROUPS:
+            if group == "Defense":
+                sel = [(pid, l) for pid, l in lines if total_tackles(l) + l["sacks"] + l["def_int"] + l["pd"] > 0]
+                sel.sort(key=lambda x: -(total_tackles(x[1]) + x[1]["sacks"] * 3 + x[1]["def_int"] * 4))
+            elif group == "Returns":
+                sel = [(pid, l) for pid, l in lines if l["kr"] + l["pr"] > 0]
+            elif group == "Grades":
+                sel = [(pid, l) for pid, l in lines if l["grade_n"]]
+                sel.sort(key=lambda x: -(x[1]["grade_pts"] / x[1]["grade_n"]))
+            elif group == "Snaps":
+                sel = [(pid, l) for pid, l in lines if l["off_snaps"] + l["def_snaps"] > 0]
+                sel.sort(key=lambda x: (POSITIONS.index(g.player_meta[x[0]][1]),
+                                        -(x[1]["off_snaps"] + x[1]["def_snaps"])))
+            else:
+                sel = [(pid, l) for pid, l in lines if l[key] > 0]
+                sk = {"Passing": "pass_att", "Rushing": "rush_yds", "Receiving": "rec_yds"}.get(group, key)
+                sel.sort(key=lambda x: -x[1][sk])
+            if not sel:
+                continue
+            head = QHBoxLayout()
+            head.setContentsMargins(6, 6, 0, 2)
+            head.addWidget(label(f"{lg.teams[abbr].name} {group.lower()}", "h3"))
+            col.addLayout(head)
+            table = DataTable(["Player"] + ui_stats.columns(group), stretch=0)
+            table.header_tips = group_tips(group)
+            rows, keys = [], []
+            for pid, l in sel:
+                name, pos, _, num = g.player_meta[pid]
+                man = lg.find_player(pid)
+                icon = face_icon(man, lg.teams[abbr]) if man else None
+                rows.append([cell(f"{name} ({pos})", icon=icon)] + ui_stats.values(group, l))
+                keys.append(pid)
+            table.set_rows(rows, keys)
+            table.fit_height()
+            if open_players:
+                table.on_activate = main.open_player
+            ui_hover.attach(table, main)
+            col.addWidget(table)
+        col.addStretch(1)
+        scroll.setWidget(inner)
+        lay.addWidget(scroll, 1)
+    return w
+
+
+def team_stats_page(g):
+    """Both clubs' team totals, row by row."""
+    a, h = g.team_stats[g.away], g.team_stats[g.home]
+    def pct(n, d):
+        return f"{n}/{d}" + (f" ({100 * n / d:.0f}%)" if d else "")
+
+    def top(s):
+        v = int(s["top"])
+        return f"{v // 60}:{v % 60:02d}"
+    rows = [
+        ["First downs", a["first_downs"], h["first_downs"]],
+        ["Total yards", a["total_yds"], h["total_yds"]],
+        ["Passing yards (net)", a["pass_yds"] - a["sack_yds"], h["pass_yds"] - h["sack_yds"]],
+        ["Comp / Att", f"{a['pass_cmp']}/{a['pass_att']}", f"{h['pass_cmp']}/{h['pass_att']}"],
+        ["Sacks – yards", f"{a['sacked']}-{a['sack_yds']}", f"{h['sacked']}-{h['sack_yds']}"],
+        ["Rushing yards", a["rush_yds"], h["rush_yds"]],
+        ["Rushing attempts", a["rush_att"], h["rush_att"]],
+        ["Yards per play", f"{a['total_yds'] / max(1, a['pass_att'] + a['sacked'] + a['rush_att']):.1f}",
+         f"{h['total_yds'] / max(1, h['pass_att'] + h['sacked'] + h['rush_att']):.1f}"],
+        ["3rd down", pct(a["third_conv"], a["third_att"]), pct(h["third_conv"], h["third_att"])],
+        ["4th down", pct(a["fourth_conv"], a["fourth_att"]), pct(h["fourth_conv"], h["fourth_att"])],
+        ["Red zone TD", pct(a["rz_td"], a["rz_trips"]), pct(h["rz_td"], h["rz_trips"])],
+        ["Turnovers", a["turnovers"], h["turnovers"]],
+        ["Penalties – yards", f"{a['penalties']}-{a['pen_yds']}", f"{h['penalties']}-{h['pen_yds']}"],
+        ["Punts", a["punts"], h["punts"]],
+        ["Time of possession", top(a), top(h)],
+    ]
+    if a["epa_plays"] and h["epa_plays"]:
+        rows[9:9] = [
+            ["EPA per play", f"{a['epa'] / a['epa_plays']:+.2f}", f"{h['epa'] / h['epa_plays']:+.2f}"],
+            ["Success rate", pct(a["succ"], a["epa_plays"]), pct(h["succ"], h["epa_plays"])],
+            ["Pressured dropbacks", pct(a["pressured"], a["dropbacks"]), pct(h["pressured"], h["dropbacks"])],
+        ]
+    box = QWidget()
+    box.setObjectName("lines")
+    grid = QGridLayout(box)
+    grid.setContentsMargins(0, 0, 0, 0)
+    grid.setSpacing(1)
+    half = (len(rows) + 1) // 2
+    for i, (name, av, hv) in enumerate(rows):
+        grid.addWidget(CompareRow(name, g.away, av, g.home, hv), i % half, i // half)
+    scroll = QScrollArea()
+    scroll.setWidgetResizable(True)
+    page = QWidget()
+    lay = QVBoxLayout(page)
+    lay.setContentsMargins(0, ROW, 0, 0)
+    lay.addWidget(box)
+    lay.addStretch(1)
+    scroll.setWidget(page)
+    return scroll
+
+
 class GameCenterScreen(Screen):
 
     def __init__(self, main):
@@ -382,110 +494,10 @@ class GameCenterScreen(Screen):
         return col
 
     def _box(self, g):
-        lg = self.lg
-        w = QWidget()
-        lay = QHBoxLayout(w)
-        lay.setContentsMargins(0, ROW, 0, 0)
-        lay.setSpacing(1)
-        for abbr in (g.away, g.home):
-            scroll = QScrollArea()
-            scroll.setWidgetResizable(True)
-            inner = QWidget()
-            col = QVBoxLayout(inner)
-            col.setContentsMargins(0, 0, 4, 0)
-            col.setSpacing(1)
-            lines = [(pid, line) for pid, line in g.player_stats.items() if g.player_meta[pid][2] == abbr]
-            for group, key in BOX_GROUPS:
-                if group == "Defense":
-                    sel = [(pid, l) for pid, l in lines if total_tackles(l) + l["sacks"] + l["def_int"] + l["pd"] > 0]
-                    sel.sort(key=lambda x: -(total_tackles(x[1]) + x[1]["sacks"] * 3 + x[1]["def_int"] * 4))
-                elif group == "Returns":
-                    sel = [(pid, l) for pid, l in lines if l["kr"] + l["pr"] > 0]
-                elif group == "Grades":
-                    sel = [(pid, l) for pid, l in lines if l["grade_n"]]
-                    sel.sort(key=lambda x: -(x[1]["grade_pts"] / x[1]["grade_n"]))
-                elif group == "Snaps":
-                    sel = [(pid, l) for pid, l in lines if l["off_snaps"] + l["def_snaps"] > 0]
-                    sel.sort(key=lambda x: (POSITIONS.index(g.player_meta[x[0]][1]),
-                                            -(x[1]["off_snaps"] + x[1]["def_snaps"])))
-                else:
-                    sel = [(pid, l) for pid, l in lines if l[key] > 0]
-                    sk = {"Passing": "pass_att", "Rushing": "rush_yds", "Receiving": "rec_yds"}.get(group, key)
-                    sel.sort(key=lambda x: -x[1][sk])
-                if not sel:
-                    continue
-                head = QHBoxLayout()
-                head.setContentsMargins(6, 6, 0, 2)
-                head.addWidget(label(f"{lg.teams[abbr].name} {group.lower()}", "h3"))
-                col.addLayout(head)
-                table = DataTable(["Player"] + ui_stats.columns(group), stretch=0)
-                table.header_tips = group_tips(group)
-                rows, keys = [], []
-                for pid, l in sel:
-                    name, pos, _, num = g.player_meta[pid]
-                    man = lg.find_player(pid)
-                    icon = face_icon(man, lg.teams[abbr]) if man else None
-                    rows.append([cell(f"{name} ({pos})", icon=icon)] + ui_stats.values(group, l))
-                    keys.append(pid)
-                table.set_rows(rows, keys)
-                table.fit_height()
-                table.on_activate = self.main.open_player
-                ui_hover.attach(table, self.main)
-                col.addWidget(table)
-            col.addStretch(1)
-            scroll.setWidget(inner)
-            lay.addWidget(scroll, 1)
-        return w
+        return box_tables(self.main, g)
 
     def _team_stats(self, g):
-        a, h = g.team_stats[g.away], g.team_stats[g.home]
-        def pct(n, d):
-            return f"{n}/{d}" + (f" ({100 * n / d:.0f}%)" if d else "")
-
-        def top(s):
-            v = int(s["top"])
-            return f"{v // 60}:{v % 60:02d}"
-        rows = [
-            ["First downs", a["first_downs"], h["first_downs"]],
-            ["Total yards", a["total_yds"], h["total_yds"]],
-            ["Passing yards (net)", a["pass_yds"] - a["sack_yds"], h["pass_yds"] - h["sack_yds"]],
-            ["Comp / Att", f"{a['pass_cmp']}/{a['pass_att']}", f"{h['pass_cmp']}/{h['pass_att']}"],
-            ["Sacks – yards", f"{a['sacked']}-{a['sack_yds']}", f"{h['sacked']}-{h['sack_yds']}"],
-            ["Rushing yards", a["rush_yds"], h["rush_yds"]],
-            ["Rushing attempts", a["rush_att"], h["rush_att"]],
-            ["Yards per play", f"{a['total_yds'] / max(1, a['pass_att'] + a['sacked'] + a['rush_att']):.1f}",
-             f"{h['total_yds'] / max(1, h['pass_att'] + h['sacked'] + h['rush_att']):.1f}"],
-            ["3rd down", pct(a["third_conv"], a["third_att"]), pct(h["third_conv"], h["third_att"])],
-            ["4th down", pct(a["fourth_conv"], a["fourth_att"]), pct(h["fourth_conv"], h["fourth_att"])],
-            ["Red zone TD", pct(a["rz_td"], a["rz_trips"]), pct(h["rz_td"], h["rz_trips"])],
-            ["Turnovers", a["turnovers"], h["turnovers"]],
-            ["Penalties – yards", f"{a['penalties']}-{a['pen_yds']}", f"{h['penalties']}-{h['pen_yds']}"],
-            ["Punts", a["punts"], h["punts"]],
-            ["Time of possession", top(a), top(h)],
-        ]
-        if a["epa_plays"] and h["epa_plays"]:
-            rows[9:9] = [
-                ["EPA per play", f"{a['epa'] / a['epa_plays']:+.2f}", f"{h['epa'] / h['epa_plays']:+.2f}"],
-                ["Success rate", pct(a["succ"], a["epa_plays"]), pct(h["succ"], h["epa_plays"])],
-                ["Pressured dropbacks", pct(a["pressured"], a["dropbacks"]), pct(h["pressured"], h["dropbacks"])],
-            ]
-        box = QWidget()
-        box.setObjectName("lines")
-        grid = QGridLayout(box)
-        grid.setContentsMargins(0, 0, 0, 0)
-        grid.setSpacing(1)
-        half = (len(rows) + 1) // 2
-        for i, (name, av, hv) in enumerate(rows):
-            grid.addWidget(CompareRow(name, g.away, av, g.home, hv), i % half, i // half)
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        page = QWidget()
-        lay = QVBoxLayout(page)
-        lay.setContentsMargins(0, ROW, 0, 0)
-        lay.addWidget(box)
-        lay.addStretch(1)
-        scroll.setWidget(page)
-        return scroll
+        return team_stats_page(g)
 
     def _club(self, abbr):
         """A club's cell: its badge and short name."""

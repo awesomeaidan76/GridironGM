@@ -8,11 +8,12 @@ calls, the drive, running team totals (live_stats.py) and the play feed. Win
 probability is only for the coaches' decisions and is never shown.
 """
 import re
+from types import SimpleNamespace
 
 from PyQt6.QtCore import QPointF, QRectF, Qt, QTimer
 from PyQt6.QtGui import QBrush, QColor, QFont, QFontMetrics, QPainter, QPainterPath, QPen
 from PyQt6.QtWidgets import (QDialog, QFrame, QGridLayout, QHBoxLayout, QPushButton, QScrollArea, QSlider,
-                             QVBoxLayout, QWidget)
+                             QTabWidget, QVBoxLayout, QWidget)
 
 import live_stats
 import weather as wx
@@ -727,6 +728,9 @@ TOTALS = [("Total yards", lambda t: t["rush"] + t["pass"]),
           ("Penalties", lambda t: t["penalties"])]
 
 
+FINAL_PAUSE_MS = 2500                    # how long the final score stays up before the box score opens
+
+
 class LiveGameDialog(QDialog):
     def __init__(self, main, res, parent=None):
         super().__init__(parent or main)
@@ -741,6 +745,8 @@ class LiveGameDialog(QDialog):
         self.drive_plays = 0
         self.last_poss = None
         self.game_over = False
+        self.show_box = False                 # read by the window: open the Game Center when the match is over
+        self.closed = False
         self.totals = live_stats.start(res.home, res.away)
         self.show_mode = "all"
         self.setObjectName("menu")
@@ -850,7 +856,11 @@ class LiveGameDialog(QDialog):
         ends = QHBoxLayout()
         ends.addStretch(1)
         self.box_btn = QPushButton("Box Score")
-        self.box_btn.setToolTip("Finish the match and open it in the Game Center")
+        if live_stats.has_tape(self.res):
+            self.box_btn.setToolTip("This game's box score and team stats so far. The match waits while you look.")
+        else:                                # an older save or a CPU game: only the final box score was kept
+            self.box_btn.setToolTip("This game was recorded without a running box score: finish the match "
+                                    "to see the final one")
         self.box_btn.clicked.connect(self.open_box)
         ends.addWidget(self.box_btn)
         close = QPushButton("Leave Match")
@@ -1167,6 +1177,11 @@ class LiveGameDialog(QDialog):
         self._advance_until(lambda j: self.res.plays[j][0] != q)
 
     def skip(self):
+        """Final: play out the rest and go straight to the box score."""
+        self._play_out()
+        self._to_box()
+
+    def _play_out(self):
         while self.i < self.n:
             self._show(self.i, quiet=True)
             self.i += 1
@@ -1297,13 +1312,62 @@ class LiveGameDialog(QDialog):
         self.banner.setText(f"{self.lg.teams[w].full_name} win" if w else "Tie game")
         self.play_btn.setEnabled(False)
         self.skip_btn.setEnabled(False)
+        # A match that runs to its end goes on to the box score once the final score has been seen
+        QTimer.singleShot(FINAL_PAUSE_MS, self._to_box)
+
+    def _to_box(self):
+        if self.game_over and not self.show_box and not self.closed:
+            self.show_box = True
+            self.accept()
 
     def open_box(self):
-        self.skip()
-        self.accept()
-        self.main.open_game(self.res)
+        """The box score as it stands at this play, over the match (which waits). A game kept without a running
+        box score is played out and opened in the Game Center instead."""
+        if self.game_over or not live_stats.has_tape(self.res):
+            self.skip()
+            return
+        running = self.timer.isActive()
+        self.timer.stop()
+        LiveBoxDialog(self).exec()
+        if running and not self.game_over:
+            self._wait()
 
     def done(self, r):
+        self.closed = True
         self.timer.stop()
         self.playview.anim.stop()
         super().done(r)
+
+
+class LiveBoxDialog(QDialog):
+    """The watched game's box score and team stats as they stood after the play just shown."""
+
+    def __init__(self, live):
+        super().__init__(live)
+        from ui_screens_league import box_tables, team_stats_page     # (that module imports this one)
+        res = live.res
+        players, teams = live_stats.box_at(res, live.i)
+        g = SimpleNamespace(home=res.home, away=res.away, player_meta=res.player_meta,
+                            player_stats=players, team_stats=teams)
+        self.setObjectName("menu")
+        q, clock = res.plays[live.i - 1][:2] if live.i else ("", "")
+        when = f"after {q} {clock}" if live.i else "before the kickoff"
+        hs, as_ = live.score_lbl[res.home].text(), live.score_lbl[res.away].text()
+        self.setWindowTitle(f"Box score {when}")
+        self.resize(max(980, live.width() * 85 // 100), max(620, live.height() * 85 // 100))
+        root = QVBoxLayout(self)
+        root.setContentsMargins(GAP, GAP, GAP, GAP)
+        root.setSpacing(GAP)
+        head = QHBoxLayout()
+        head.addWidget(label(f"{res.away} {as_} - {hs} {res.home}", "h2"))
+        head.addWidget(label(f"Box score {when}", "muted"))
+        head.addStretch(1)
+        back = QPushButton("Back to Match")
+        back.setObjectName("primary")
+        back.clicked.connect(self.accept)
+        head.addWidget(back)
+        root.addLayout(head)
+        tabs = self.tabs = QTabWidget()
+        tabs.addTab(box_tables(live.main, g, open_players=False), "Box Score")
+        tabs.addTab(team_stats_page(g), "Team Stats")
+        root.addWidget(tabs, 1)

@@ -83,3 +83,43 @@ def is_key(play):
     togo = situation.split("& ")[1].split(" ")[0] if "& " in situation else ""
     return yards >= 20 or situation.startswith("4th") or \
         (situation.startswith("3rd") and togo.isdigit() and yards >= int(togo))
+
+
+# ── The box score as it stood at any play (watched games) ──────────────────────
+# The engine writes a line to GameResult.stat_tape each time one of these changes: (play line, player id or club,
+# stat, value after). Snaps and grades are left out: they are counted every snap and only mean much at the end.
+TAPE_PLAYER = frozenset((
+    "pass_att", "pass_cmp", "pass_int", "pass_long", "pass_td", "pass_yds", "sacked",
+    "fumbles", "rush_20", "rush_att", "rush_long", "rush_td", "rush_yds",
+    "drops", "rec", "rec_long", "rec_td", "rec_yds", "targets", "yac",
+    "def_int", "def_td", "ff", "fr", "pd", "qb_hits", "sacks", "tfl", "tkl_ast", "tkl_solo",
+    "fg_long", "fga", "fga_0_39", "fga_40_49", "fga_50", "fgm", "fgm_0_39", "fgm_40_49", "fgm_50", "xpa", "xpm",
+    "punt_long", "punt_tb", "punt_yds", "punts", "punts_in20",
+    "kr", "kr_td", "kr_yds", "pr", "pr_td", "pr_yds"))
+TAPE_TEAM = frozenset((
+    "first_downs", "pass_yds", "sack_yds", "pass_cmp", "pass_att", "sacked", "rush_yds", "rush_att",
+    "third_conv", "third_att", "fourth_conv", "fourth_att", "rz_trips", "turnovers", "penalties", "pen_yds",
+    "punts", "top", "epa", "epa_plays", "succ", "pressured", "dropbacks"))
+
+
+def has_tape(res):
+    return bool(getattr(res, "stat_tape", None))
+
+
+def box_at(res, shown):
+    """(player lines, team lines) after the first `shown` lines of the play-by-play, in the shapes of
+    GameResult.player_stats and team_stats. With every line shown it is the final box score, less snaps and grades."""
+    from collections import Counter
+    players, teams = {}, {res.home: Counter(), res.away: Counter()}
+    for line, owner, key, value in res.stat_tape:
+        if line >= shown:
+            break
+        book = teams.get(owner) if isinstance(owner, str) else None
+        if book is None:
+            book = players.get(owner)
+            if book is None:
+                book = players[owner] = Counter()
+        book[key] = value
+    for t in teams.values():
+        t["total_yds"] = t["pass_yds"] - t["sack_yds"] + t["rush_yds"]
+    return players, teams
