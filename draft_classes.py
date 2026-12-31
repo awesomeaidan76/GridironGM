@@ -457,16 +457,16 @@ def era_names(lg, year):
 # with a Pro Bowl ceiling (mean, spread).
 # Refit with: python tools/class_probe.py 100 1 --baseline
 BOARD_NORM = {
-    "QB": ((3.4, 1.4), (6.9, 1.5), (1.1, 1.4)), "RB": ((2.6, 1.5), (8.2, 3.3), (4.2, 3.1)),
-    "WR": ((4.7, 2.0), (13.9, 4.7), (4.7, 3.4)), "TE": ((1.4, 1.1), (5.4, 2.2), (2.1, 1.9)),
-    "OT": ((2.7, 1.7), (9.1, 3.0), (1.8, 1.9)), "IOL": ((1.8, 1.3), (7.0, 2.6), (2.6, 2.1)),
-    "DT": ((2.8, 1.5), (8.8, 3.0), (3.0, 2.5)), "EDGE": ((4.1, 2.0), (11.8, 3.9), (2.6, 2.5)),
-    "LB": ((2.6, 1.5), (8.5, 3.3), (3.9, 2.9)), "CB": ((4.0, 1.8), (11.9, 4.1), (4.9, 3.4)),
-    "S": ((1.9, 1.3), (6.8, 2.6), (3.1, 2.4)),
+    "QB": ((3.4, 1.4), (6.9, 1.5), (1.3, 1.6)), "RB": ((2.7, 1.5), (8.4, 3.3), (3.2, 2.5)),
+    "WR": ((4.6, 2.0), (13.6, 4.8), (4.6, 3.5)), "TE": ((1.3, 1.1), (5.3, 2.2), (2.0, 1.8)),
+    "OT": ((2.7, 1.7), (9.0, 3.0), (2.7, 2.4)), "IOL": ((1.8, 1.2), (6.9, 2.4), (2.5, 2.1)),
+    "DT": ((2.7, 1.5), (9.0, 3.1), (3.0, 2.3)), "EDGE": ((4.0, 2.0), (11.8, 3.9), (3.4, 2.9)),
+    "LB": ((2.5, 1.4), (8.4, 3.1), (3.2, 2.4)), "CB": ((4.0, 1.8), (12.0, 4.2), (4.3, 3.2)),
+    "S": ((1.9, 1.3), (6.9, 2.6), (3.4, 2.5)),
 }
-STRENGTH_NORM = (133.6, 5.5)       # average consensus ceiling of prospects 11-100 (CA points): mean, spread
+STRENGTH_NORM = (133.7, 5.4)       # average consensus ceiling of prospects 11-100 (CA points): mean, spread
 PRO_VIEW, ELITE_VIEW = 84, 97      # consensus ceilings (overall) the media call a Pro Bowl talent, a franchise talent
-ELITE_NORM = (2.9, 2.0)           # such prospects in the top 64: mean, spread
+ELITE_NORM = (3.0, 2.0)           # such prospects in the top 64: mean, spread
 
 # Position groups a class can be named after: (positions, name, plural used in the text)
 LABEL_GROUPS = [

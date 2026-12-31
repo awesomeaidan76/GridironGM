@@ -349,13 +349,14 @@ def key_attributes(position, n=4):
 # a 1-99 rating where the same number means the same standing at every
 # position: 77 is a league-average starter, 84 a Pro Bowl level player, 90+
 # elite. Each position is anchored to the distribution of starters there
-# (mean CA, spread), measured from freshly generated leagues. Anchors are fixed,
-# so when an era produces a deep or thin crop at a position the ratings show it.
+# (CA of a 74 grade, CA per OVR_SPREAD points). Fitted on settled leagues (tools/talent_probe.py --fit) so that an
+# average starter reads the same everywhere and no position's best always or never lead the league. Anchors are fixed,
+# so when an era produces a deep or thin crop at a position the ratings show it. QB, FB, K and P keep their first anchors.
 
 OVR_ANCHORS = {
-    "QB": (146.1, 16.1), "RB": (128.5, 15.1), "FB": (101.5, 17.2), "WR": (130.2, 16.5),
-    "TE": (128.5, 14.7), "OT": (136.4, 15.6), "IOL": (127.9, 14.7), "DT": (130.2, 15.3),
-    "EDGE": (136.5, 16.3), "LB": (128.8, 14.7), "CB": (128.3, 16.1), "S": (125.1, 14.8),
+    "QB": (146.1, 16.1), "RB": (136.0, 13.5), "FB": (101.5, 17.2), "WR": (130.0, 17.5),
+    "TE": (130.0, 13.0), "OT": (131.0, 14.0), "IOL": (127.0, 16.5), "DT": (132.0, 14.0),
+    "EDGE": (134.0, 15.0), "LB": (132.0, 14.5), "CB": (130.0, 15.5), "S": (124.0, 15.0),
     "K": (126.2, 16.4), "P": (122.7, 17.5),
 }
 

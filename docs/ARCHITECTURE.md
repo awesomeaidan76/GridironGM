@@ -129,6 +129,16 @@ and playbooks from another game folder without replacing anything.
 `74 + 8.7 * (ca - mean_pos) / sd_pos`, softened above 86. Each position is
 anchored to the distribution of its starters (`ratings.OVR_ANCHORS`).
 
+*Even across positions.* `OVR_ANCHORS` are fitted on settled leagues (8 leagues, 88 seasons) so that the average
+starter reads the same everywhere and players at 90+ go with starting jobs to the power 0.35: about three to four a
+season at a one-starter position, five to six where a club starts two, six to seven where it starts three. The first anchors,
+measured on new leagues, had running backs and linebackers reading high and tackles, edge rushers and tight ends low
+in every league. The anchors are fixed numbers, never recomputed from the league: that is what lets a position have a
+golden age or a drought. `FIELD_ANCHORS` keep the first numbers for whatever was tuned on results or decides who
+enters the league (`play_grade`, sleepers, `eras._scarcity`), so a refit changes ratings and the club decisions that read
+them, not the games. Refit with `tools/talent_probe.py --fit` (at least eight leagues), then update
+`draft_classes.BOARD_NORM`.
+
 *The top of the scale.* Above 86 (`TOP_KNEE`) the grade bends toward 103 (`TOP_SCALE`), so 99 is rare but
 reachable; it used to bend toward 99 and nobody could get there. A position whose best possible player (CA 200)
 would fall short is stretched above 86 until he reads 99 (`TOP_REACH`). Quarterbacks above a grade of 80

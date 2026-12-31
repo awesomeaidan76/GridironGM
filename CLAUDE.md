@@ -74,6 +74,9 @@ stay UI-free (see `docs/ARCHITECTURE.md`).
   `python tests/test_inactives.py` (~1 min).
 - Injuries, three outcomes calibrated separately (frequency, severity, availability, roster responses):
   `python tools/injury_probe.py [seasons] [seed]` (~18 s a season); model tests `python tests/test_injuries.py`.
+- Is a position locked high or low (90+ and 95+ players, top 25, strongest group by position): `python tools/talent_probe.py
+  [seasons] [seed] [--save f.json]` (~30 s a season; run seeds in parallel), then `--report f1.json f2.json` to pool leagues or
+  `--fit ...` to refit `ratings.OVR_ANCHORS`; tests `python -m pytest tests/test_rating_scale.py`.
 - Scheme overalls (fit spread by position, starting jobs fit decides, starters' fit by season, production vs fit):
   `python tools/scheme_probe.py [seasons] [seed]` (~25 s a season); tests `python -m pytest tests/test_scheme_ovr.py`.
 - Offensive system identity (pass rate, depth, personnel, shotgun, QB runs, motion per system): `python tools/schemes.py`.
