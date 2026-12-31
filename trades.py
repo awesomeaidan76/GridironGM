@@ -8,6 +8,7 @@ import math
 from contracts import market_value, fmt_money
 from ratings import POSITION_VALUE, ROSTER_MINIMUM, AGE_CURVES, grade_from_ca
 from settings import settings
+import negotiation as nego
 import roster_rules as rr
 import front_office as fo
 
@@ -64,7 +65,8 @@ def trade_value(p, lg, team=None):
         v += (fut - v) * UPSIDE_SHARE * UPSIDE_DECAY ** max(1.0, p.years_to_peak())
     v *= max(0.2, 1.0 - max(0, p.age - AGE_CURVES[p.position][1]) * AGE_DECAY)
     if p.contract:
-        sal = (p.salary + p.contract["next_salary"]) / 2 if p.contract.get("next_salary") else p.salary
+        hits = [h for h in nego.yearly(p.contract, 3) if h] or [p.salary]
+        sal = sum(hits) / len(hits)
         surplus = (market_value(p, lg.salary_cap) - sal) / lg.salary_cap * 100
         v += surplus * min(3, p.contract["years"]) * 0.6
     if team is not None:
@@ -111,11 +113,12 @@ def evaluate(lg, user_team, ai_team, give, get):
     val_in, val_out = package_values(lg, ai_team, give, get)
     # Cap check for both sides
     if settings["hard_cap"]:
-        user_after = user_team.payroll - sum(p.salary for p in gp) + sum(p.salary for p in tp)
+        user_after = user_team.payroll - sum(p.salary for p in gp) + sum(p.salary for p in tp) \
+            + sum(nego.converted(p.contract) for p in gp)
         ai_after = ai_team.payroll + sum(p.salary for p in gp) - sum(p.salary for p in tp)
-        if user_after > lg.salary_cap and tp:
+        if user_after > user_team.cap_limit(lg.salary_cap) and tp:
             return False, "This trade would put you over the salary cap.", val_in, val_out
-        if ai_after > lg.salary_cap and gp:
+        if ai_after > ai_team.cap_limit(lg.salary_cap) and gp:
             return False, f"{ai_team.full_name} can't fit the incoming salary under the cap.", \
                 val_in, val_out
     # Active roster limit for the user (in season)
@@ -180,6 +183,7 @@ def execute(lg, team_a, team_b, a_gives, b_gives, why=None):
         if is_pick(a):
             rr.transfer_pick(lg, a[1], a[2], a[3], team_b.abbr)
             continue
+        team_a.dead_cap += nego.leave_behind(a.contract)
         team_a.remove_player(a)
         a.ps = False
         a.ir = None
@@ -189,6 +193,7 @@ def execute(lg, team_a, team_b, a_gives, b_gives, why=None):
         if is_pick(a):
             rr.transfer_pick(lg, a[1], a[2], a[3], team_a.abbr)
             continue
+        team_b.dead_cap += nego.leave_behind(a.contract)
         team_b.remove_player(a)
         a.ps = False
         a.ir = None

@@ -10,6 +10,7 @@ from settings import settings
 import front_office as fo
 import roster_rules as rr
 import negotiation as nego
+import revenue
 
 OFFSEASON_ROSTER_MAX = 75
 
@@ -111,13 +112,33 @@ def sign(lg, team, p, salary, years, quiet=False, bonus=None, guaranteed=None):
     return p
 
 
-def release(lg, team, p, quiet=False):
+LATE_CUTS = 2          # releases a club may count as post-June 1 before that date each year
+
+
+def late_cut_open(lg, team):
+    """Can this release be counted as post-June 1? (From camp on, every release is.)"""
+    return lg.phase in ("season_end", "resign", "draft", "free_agency") and team.june_cuts < LATE_CUTS
+
+
+def release_cost(lg, team, p, june1=False):
+    """(dead money this season, dead money next season) of releasing him now."""
+    in_season = lg.phase in ("regular", "playoffs")
+    if in_season or lg.phase == "preseason" or (june1 and late_cut_open(lg, team)):
+        return nego.dead_split(p.contract, in_season)
+    return nego.dead_money(p.contract, False), 0
+
+
+def release(lg, team, p, quiet=False, june1=False):
     import locker_room
     import coaching
     coaching.on_departure(lg, team, p, "releasing")
     locker_room.on_departure(lg, team, p, "releasing")
     if p.contract:
-        team.dead_cap += nego.dead_money(p.contract, lg.phase in ("regular", "playoffs"))
+        now, later = release_cost(lg, team, p, june1)
+        team.dead_cap += now
+        team.dead_next += later
+        if june1 and later and late_cut_open(lg, team):
+            team.june_cuts += 1
     p.holdout = False
     team.remove_player(p)
     p.contract = None
@@ -207,7 +228,9 @@ def ai_free_agency_wave(lg, max_signings=3):
     for team in teams:
         g = fo.gm_of(team)
         mode = fo.plan_of(team)
-        spend = fo.spend_factor(team)
+        spend = fo.spend_factor(team) * fo.wealth(lg, team)
+        if revenue.floor_gap(lg, team):
+            spend = max(spend, 1.0)          # it has to spend: the league's floor is a four-year count
         limit = max(1, int(round(max_signings * min(1.4, 0.55 + spend * 0.45) * eager)))
         needs = fo.needs(team)
         ranked = sorted(needs.items(), key=lambda kv: -kv[1])

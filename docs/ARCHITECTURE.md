@@ -1220,6 +1220,25 @@ Rules and prices only; what CPU clubs want is in `front_office.py` (constants ne
   his salary when the option season starts. `negotiation.yearly` gives the cap hit of each season.
 - `tools/cap_probe.py` counts all of this over seasons.
 
+### League revenue and the cap: `revenue.py`
+
+- `League.revenue` holds the books: the television deal (start, years, this season's pay), what television is worth on the market,
+  local money, interest, the economy and one history row a season. It is worked back from the cap the first time, so old saves need
+  nothing, and it scales when the user changes the cap by hand.
+- `close_year(lg)` runs in `season.end_season`, before contracts tick: books each club's spending (`Team.spending`), rolls unused room
+  into `Team.cap_carry` (less what it is short of the floor), moves `dead_next` to `dead_cap`, then `set_cap` books the season and sets
+  the next cap. `League.cap_year` is the season the cap is for. It uses its own random numbers.
+- Cap = 48.8% of expected revenue / clubs / 1.16 (benefits). Growth averages `cap_growth`; deals with small raises make it jump when
+  they are renewed, interest (`showing`: close games, scoring, fame) moves it slowly, and 1.2% of seasons are disrupted.
+- `split` shares the money: national evenly, gate 66/34, venue kept; local money follows `fan_support`. `fo.wealth` turns a club's
+  income into at most 6% more or less free-agent money.
+- Floor: 89% of the caps over each four seasons (`floor_gap`). CPU clubs short of it raise their budgets (`fo.cap_plan`).
+- Restructures (`negotiation.restructure`): `contract["next_salary"]` is the higher charge from next season, `converted` what is still to
+  be charged; `leave_behind` accelerates it to the old club in a trade. CPU: `fo.make_room` (clubs trying to win now, before re-signing)
+  and `fo.get_under_cap` (restructure, then cap cuts).
+- Releases: `fa.release_cost` gives dead money now and next season. Two post-June 1 releases a year before camp, all of them after.
+- `capplan.money_options` and `run_option` are what the user's window shows and does.
+
 ### Injury cover
 `front_office.injury_cover` (from `free_agency.in_season_moves`) looks once at each CPU starter newly out
 `INJ_EVAL_WEEKS` (3) or more: the next man up against the best healthy free agent at the position. It signs

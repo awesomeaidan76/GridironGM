@@ -24,7 +24,7 @@ from ui_live import LiveGameDialog, has_live_data
 from ui_menu import LoadDialog, icon
 from ui_profile import PlayerPage, TeamPage
 from ui_depth import DepthChartScreen
-from ui_screens_club import (CapPlannerScreen, FinancesScreen, InboxScreen,
+from ui_screens_club import (CapPlannerScreen, FinancesScreen, InboxScreen, LeagueMoneyScreen,
                              RosterScreen, StaffScreen)
 from ui_tactics import GamePlanScreen, TacticsScreen
 from ui_locker import LockerRoomScreen
@@ -41,6 +41,7 @@ SCREENS = {
     "tactics": TacticsScreen, "gameplan": GamePlanScreen, "staff": StaffScreen, "locker": LockerRoomScreen,
     "finances": FinancesScreen,
     "capplan": CapPlannerScreen,
+    "money": LeagueMoneyScreen,
     "schedule": ScheduleScreen, "game": GameCenterScreen, "standings": StandingsScreen,
     "stats": StatsScreen, "players": PlayersScreen, "teams": TeamsScreen,
     "playoffs": PlayoffsScreen, "history": HistoryScreen, "news": NewsScreen,

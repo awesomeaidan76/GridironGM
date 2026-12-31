@@ -74,6 +74,11 @@ def _active(p):
 
 
 class Team:
+    cap_carry = 0            # unused cap room rolled over into this season (revenue.py)
+    dead_next = 0            # dead money already booked for next season
+    june_cuts = 0            # post-June 1 releases used this offseason
+    spending = ()            # [(spent on players, cap)] by season, for the spending floor
+    income = None            # last season's money by stream (revenue.split)
     tag_year = None          # season the franchise tag was last used
     rotation = None          # {"DL": "heavy", ...} how freely each group substitutes (None/"coach" = head coach's style)
     injury_policy = None     # the user's call on hurt players: None (head coach decides), "ride" or "protect"
@@ -191,8 +196,12 @@ class Team:
     def payroll(self):
         return sum(p.salary for p in self.roster) + self.dead_cap
 
+    def cap_limit(self, cap):
+        """What this club may spend: the cap plus what it rolled over from last season."""
+        return cap + self.cap_carry
+
     def cap_space(self, cap):
-        return cap - self.payroll
+        return self.cap_limit(cap) - self.payroll
 
     def position_counts(self, include_inactive=False):
         counts = {pos: 0 for pos in POSITIONS}

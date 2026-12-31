@@ -33,6 +33,7 @@ import season_form
 import locker_room
 import coaching
 import tenders
+import revenue
 from coach import hire_from_tree, generate_coach
 from development import develop, retirement_chance
 from engine import simulate_game
@@ -75,8 +76,9 @@ def default_tactics():
 def start_new_season(lg, first=False):
     if not first:
         last = lg.year
+        if (lg.cap_year or 0) <= last:
+            revenue.close_year(lg)          # a save from before the cap year turned over at season's end
         lg.year += 1
-        lg.salary_cap = int(lg.salary_cap * (1.0 + settings["cap_growth"]))
         drafted_now = lambda p: p.draft and p.draft.get("year") in (last, lg.year) and p.years_pro == 0
         for team in lg.teams.values():
             for p in team.roster:
@@ -110,6 +112,7 @@ def start_new_season(lg, first=False):
                 continue
             fa.ai_cutdown(lg, team, settings["roster_size"])
             fa.ai_fill_minimums(lg, team)
+            fo.get_under_cap(lg, team)
         user = lg.user_team
         if user is not None:
             over = fa.active_count(user) - settings["roster_size"]
@@ -125,9 +128,10 @@ def start_new_season(lg, first=False):
                 rr.ai_build_practice_squad(lg, team)
         fa.trim_free_agent_pool(lg)
 
+    if lg.cap_year is None:
+        lg.cap_year = lg.year
     for team in lg.teams.values():
         rr.clear_ir(team)
-        team.dead_cap = 0
         for p in team.roster:
             p.season_stats = Counter()
             p.playoff_stats = Counter()
@@ -688,6 +692,7 @@ def end_season(lg):
 
     # Contracts tick down
     tenders.record_salaries(lg)
+    revenue.close_year(lg)              # book the money, set next season's cap, roll unused room over
     lg.expiring = []
     for team in lg.teams.values():
         for p in team.roster:
@@ -1045,6 +1050,7 @@ def finalize_resign(lg):
                     lg.free_agents.append(p)
                     lg.add_transaction(f"{p.position} {p.name} left {team.abbr} in free agency")
         else:
+            fo.make_room(lg, team)
             tenders.ai_tenders(lg, team)
             fa.ai_resign(lg, team)
             fa.ai_extensions(lg, team)
@@ -1102,6 +1108,9 @@ def _advance(lg):
         draft_mod.finish_draft(lg)
         lg.phase = "free_agency"
         lg.fa_wave = 0
+        for team in lg.teams.values():
+            if team.abbr != lg.user_abbr:
+                fo.get_under_cap(lg, team)          # the draft class has to fit too
         fa_next_wave(lg)
         return "Draft complete. Free agency is open."
     if ph == "free_agency":

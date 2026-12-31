@@ -190,6 +190,8 @@ class League:
         # Record book extras
         self.game_records = {}     # key -> [(value, name, pos, team, opp, year, week, pid)]
         self.weekly_awards = []    # (year, week, award, pid, name, pos, team, line)
+        self.revenue = {}          # the league's money: television deal, market, interest, history (revenue.py)
+        self.cap_year = None       # the season the current cap is for
         self.tag_shares = {}       # position -> [[top-5, top-10 average as a share of the cap]] by season (tenders.py)
         self.offer_sheets = []     # rivals' offers to the user's restricted players, waiting for his answer
         self.negotiations = {}     # contract talks in progress (negotiation.py)

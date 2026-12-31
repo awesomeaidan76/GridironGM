@@ -7,6 +7,7 @@ league revenue. Compare against the NFL (about 5-8 franchise tags a year, 0-1 tr
 1-2 offer sheets, 50-60% of first-round picks get their option, cap +6-7% a year on average).
 
     python tools/cap_probe.py [seasons] [seed]
+    python tools/cap_probe.py --caps [seasons]      # the cap alone over many seasons (seconds)
 """
 import os
 import statistics as st
@@ -21,6 +22,27 @@ from worldgen import new_league      # noqa: E402
 
 def _count(lg, year, *words):
     return sum(1 for t in lg.transactions if t[0] == year and all(w in t[2] for w in words))
+
+
+def _money(lg):
+    b = getattr(lg, "revenue", None)
+    if not b or not b["history"]:
+        return {"rev": 0, "interest": 0, "rich": 0}
+    inc = [t.income["total"] for t in lg.teams.values()]
+    return {"rev": b["history"][-1]["total"] / 1e9, "interest": b["interest"], "rich": max(inc) / min(inc)}
+
+
+def caps_only(seasons=100, seed=3):
+    """The cap by itself over a century, with an average season on the field (no games are played)."""
+    import revenue
+    lg = new_league(user_abbr="DAL", seed=seed)
+    caps = [lg.salary_cap]
+    for _ in range(seasons):
+        lg.year += 1
+        caps.append(revenue.set_cap(lg))
+    g = sorted(b / a - 1 for a, b in zip(caps, caps[1:]))
+    print(f"seed {seed}: average {(caps[-1] / caps[0]) ** (1 / seasons) - 1:.1%} a year, lowest {g[0]:.1%}, "
+          f"middle {g[len(g) // 2]:.1%}, highest {g[-1]:.1%}, falls {sum(x < 0 for x in g)}, jumps over 10% {sum(x > .1 for x in g)}")
 
 
 def run(seasons=8, seed=3):
@@ -49,12 +71,14 @@ def run(seasons=8, seed=3):
                    lost=_count(lg, start, "declined to match"),
                    fa80=fa_top[0] if fa_top else 0, fa85=fa_top[1] if fa_top else 0,
                    pay=st.mean(pays), pmin=min(pays), pmax=max(pays), carry=st.mean(carry) / 1e6,
-                   rev=getattr(lg, "revenue_total", 0) / 1e9)
+                   restr=_count(lg, start, "restructured"), dead=st.mean(t.dead_cap for t in lg.teams.values()) / cap,
+                   **_money(lg))
         rows.append(row)
         print(f"{row['year']} cap {row['cap']:.1f}m  ftag {row['ftag']} ttag {row['ttag']} rfa {row['rfa']} "
               f"sheets {row['sheets']} (left {row['lost']}) opt {row['opt']}/{row['opt'] + row['declined']}  FA 80+ {row['fa80']} "
               f"85+ {row['fa85']}  payroll {row['pay']:.0%} ({row['pmin']:.0%}-{row['pmax']:.0%}) "
-              f"carry {row['carry']:.1f}m rev {row['rev']:.1f}bn", flush=True)
+              f"carry {row['carry']:.1f}m restructures {row['restr']} dead {row['dead']:.1%} rev {row['rev']:.1f}bn "
+              f"interest {row['interest']:.2f} rich {row['rich']:.2f}", flush=True)
     caps = [r["cap"] for r in rows]
     growth = [(b / a - 1) for a, b in zip(caps, caps[1:])]
     print(f"\nmeans: ftag {st.mean(r['ftag'] for r in rows):.1f} ttag {st.mean(r['ttag'] for r in rows):.1f} "
@@ -66,4 +90,8 @@ def run(seasons=8, seed=3):
 
 
 if __name__ == "__main__":
+    if "--caps" in sys.argv:
+        for s in range(1, 9):
+            caps_only(int(sys.argv[2]) if len(sys.argv) > 2 else 100, s)
+        sys.exit()
     run(int(sys.argv[1]) if len(sys.argv) > 1 else 8, int(sys.argv[2]) if len(sys.argv) > 2 else 3)

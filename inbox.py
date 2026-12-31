@@ -219,7 +219,7 @@ def action_items(lg):
     if space < 0:
         out.append(_item(
             "cap", 1, f"{fmt_money(-space)} over the salary cap",
-            "Release or trade players to get under the cap.",
+            "Restructure deals, or release or trade players, to get under the cap.",
             [("go_finances", "Finances")]))
 
     # Draft day

@@ -216,6 +216,13 @@ def main():
             dlg.show()
             shoot(dlg, "keep_" + ("option" if tenders.option_open(lg, p) else tenders.status(lg, p)))
             dlg.close()
+    if wanted("moves"):
+        # Restructure or release, for the biggest deal with years left
+        dlg = ui_dialogs.CapMoveDialog(win, max((p for p in lg.user_team.roster if p.contract and p.contract["years"] > 1),
+                                                key=lambda p: p.salary))
+        dlg.show()
+        shoot(dlg, "moves")
+        dlg.close()
     if wanted("player"):
         win.goto("roster")
         win.open_player(max(lg.user_team.roster, key=lambda p: p.ovr).id)

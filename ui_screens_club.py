@@ -10,6 +10,7 @@ from PyQt6.QtWidgets import (QComboBox, QDoubleSpinBox, QFrame, QHBoxLayout, QLa
 import capplan
 import free_agency as fa
 import inbox
+import revenue
 import roster_rules as rr
 import negotiation as nego
 import tenders
@@ -24,7 +25,7 @@ from ui_art import Face, face_icon
 from ui_card import PlayerCard
 from ui_menu import ShortLabel, label, panel
 from ui_theme import GAP, PAGE, ROW, T, accent, scale_color
-from ui_widgets import (ALIGN_RIGHT, AttrBar, Card, DataTable, StatTile, TeamBadge, ovr_cell, cell, clear_layout,
+from ui_widgets import (ALIGN_RIGHT, AttrBar, Card, DataTable, LineChart, StatTile, TeamBadge, ovr_cell, cell, clear_layout,
                         confirm, divider, filter_chips, info, money, ovr_text)
 
 POS_GROUP_FILTERS = [("ALL", "All"), ("QB", "QB"), ("RB", "RB/FB"), ("WR", "WR"), ("TE", "TE"),
@@ -69,6 +70,12 @@ class Screen(QWidget):
     @property
     def user(self):
         return self.main.lg.user_team
+
+    def _cap_moves(self, p):
+        """The window that restructures or releases a player."""
+        from ui_dialogs import CapMoveDialog
+        if CapMoveDialog(self.main, p).exec():
+            self.main.refresh_all()
 
     def set_subtitle(self, text):
         self.subline = text
@@ -303,7 +310,7 @@ class RosterScreen(Screen):
         ps.setToolTip("Move a young player to the practice squad, or promote one to the active roster")
         ps.clicked.connect(self._toggle_ps)
         row.addWidget(ps)
-        rel = QPushButton("Release…")
+        rel = QPushButton("Restructure or Release…")
         rel.setObjectName("danger")
         rel.clicked.connect(self._release)
         row.addWidget(rel)
@@ -371,10 +378,7 @@ class RosterScreen(Screen):
         p = self.lg.find_player(pid) if pid is not None else None
         if p is None or p.team != self.lg.user_abbr:
             return
-        if confirm(self, "Release player", f"Release {p.name} ({p.position}, {ovr_text(p.ovr)})? "
-                                           f"Part of his {money(p.salary)} salary becomes dead cap."):
-            fa.release(self.lg, self.user, p)
-            self.main.refresh_all()
+        self._cap_moves(p)
 
     def refresh(self):
         lg, team = self.lg, self.user
@@ -858,7 +862,7 @@ class FinancesScreen(Screen):
                        "or decide a first-round pick's fifth-year option")
         tag.clicked.connect(self._tag)
         row.addWidget(tag)
-        rel = QPushButton("Release…")
+        rel = QPushButton("Restructure or Release…")
         rel.setObjectName("danger")
         rel.clicked.connect(self._release)
         row.addWidget(rel)
@@ -883,13 +887,16 @@ class FinancesScreen(Screen):
     def refresh(self):
         lg, team = self.lg, self.user
         cap = lg.salary_cap
-        self.t_cap.set(money(cap))
-        self.t_pay.set(money(team.payroll), f"{team.payroll / cap * 100:.0f}% of cap")
+        limit = team.cap_limit(cap)
+        self.t_cap.set(money(limit), f"Includes {money(team.cap_carry)} rolled over" if team.cap_carry else "")
+        self.t_pay.set(money(team.payroll), f"{team.payroll / limit * 100:.0f}% of cap")
         space = team.cap_space(cap)
         self.t_space.set(money(space), color=T("good") if space >= 0 else T("bad"))
-        self.t_dead.set(money(team.dead_cap), "Released players this season")
+        self.t_dead.set(money(team.dead_cap), f"{money(team.dead_next)} more next season" if team.dead_next
+                        else "Released players this season")
         nxt = sum(nego.yearly(p.contract, 2)[1] for p in team.roster)
-        self.t_next.set(money(nxt), f"{money(cap - nxt)} projected space")
+        ahead = capplan.projected_caps(lg, 2)[1]
+        self.t_next.set(money(nxt), f"{money(ahead - nxt - team.dead_next)} projected space")
         cols = self.colset.columns("contracts")
         if self.table.columns != cols:
             self.table.set_columns(cols)
@@ -971,9 +978,96 @@ class FinancesScreen(Screen):
         p = self._selected()
         if p is None:
             return
-        if confirm(self, "Release player", f"Release {p.name}? Part of his salary becomes dead cap."):
-            fa.release(self.lg, self.user, p)
-            self.main.refresh_all()
+        self._cap_moves(p)
+
+
+# ── League money ──────────────────────────────────────────────────────────────
+
+class LeagueMoneyScreen(Screen):
+    subtitle = "What the league earns, how the clubs share it and the salary cap it pays for."
+
+    def __init__(self, main):
+        super().__init__(main)
+        tiles = QHBoxLayout()
+        tiles.setSpacing(GAP)
+        self.t_cap = StatTile("Salary Cap")
+        self.t_total = StatTile("League Revenue")
+        self.t_tv = StatTile("Television Deal")
+        self.t_interest = StatTile("Interest in the League")
+        self.t_mine = StatTile("Your Club's Income")
+        for t in (self.t_cap, self.t_total, self.t_tv, self.t_interest, self.t_mine):
+            tiles.addWidget(t)
+        self.outer.addLayout(tiles)
+        body = QHBoxLayout()
+        body.setSpacing(GAP)
+        box, lay = panel("Salary cap by season", "in millions, gray is projected")
+        self.chart = LineChart(height=240)
+        lay.addWidget(self.chart)
+        self.years = DataTable(["Season", "Cap", "Change", "Revenue", "Shared", "Local"], stretch=0)
+        self.years.header_tips = {
+            "Season": "The season the money was earned in and the cap applied to.", "Cap": "What each club could spend.",
+            "Change": "Against the season before.", "Revenue": "Everything the league earned.",
+            "Shared": "National money, mostly television, split evenly between the clubs.",
+            "Local": "Tickets and stadium money."}
+        lay.addWidget(self.years, 1)
+        body.addWidget(box, 1)
+        box, lay = panel("Income by club", "a season, in millions")
+        self.clubs = DataTable(["Club", "Fans", "Shared", "Tickets", "Stadium", "Total", "Rolled over"], stretch=0)
+        self.clubs.header_tips = {
+            "Club": "Double-click for the club's page.", "Fans": "Fan support, which decides ticket and stadium money.",
+            "Shared": "Its even share of the national money.",
+            "Tickets": "Two thirds of its home gate, plus its share of what visiting clubs are owed.",
+            "Stadium": "Suites, sponsors, parking and food. The home club keeps all of it.",
+            "Total": "All of it.", "Rolled over": "Unused cap room carried into this season."}
+        self.clubs.on_activate = self.main.open_team
+        lay.addWidget(self.clubs, 1)
+        body.addWidget(box, 1)
+        self.outer.addLayout(body, 1)
+
+    def refresh(self):
+        lg, team = self.lg, self.user
+        b = revenue.books(lg)
+        hist = b["history"]
+        lead = lg.cap_year or lg.year
+        ahead = {"year": lead, "cap": lg.salary_cap, "national": b["deal"]["pays"], "local": b["local"] * b["interest"]}
+        ahead["total"] = ahead["national"] + ahead["local"]
+        last = hist[-1] if hist else ahead
+        caps = [(h["year"], h["cap"]) for h in hist] + [(lead, lg.salary_cap)]
+        up = (caps[-1][1] / caps[-2][1] - 1) * 100 if len(caps) > 1 else None
+        self.t_cap.set(money(lg.salary_cap), f"{caps[-1][0]} season" + (f", {up:+.1f}%" if up is not None else ""))
+        self.t_total.set(revenue.fmt_big(last["total"]), f"{last['year']} season" + ("" if hist else ", expected"))
+        d = b["deal"]
+        self.t_tv.set(revenue.fmt_big(d["pays"]), f"a season, through {d['start'] + d['years'] - 1}")
+        i = b["interest"]
+        self.t_interest.set("High" if i > 1.05 else "Good" if i > 1.01 else "Steady" if i >= 0.97 else "Low",
+                            "Close games, scoring, stars")
+        income = {a: t.income for a, t in lg.teams.items()}
+        if not all(income.values()):                # nothing booked yet: what this season should bring
+            income = revenue.split(lg, ahead["national"], ahead["local"])
+        ranked = sorted(lg.teams.values(), key=lambda t: -income[t.abbr]["total"])
+        self.t_mine.set(money(income[team.abbr]["total"]),
+                        f"#{ranked.index(team) + 1} of {len(ranked)}" + ("" if hist else ", expected"))
+        coming = [(lead + k, c) for k, c in enumerate(revenue.project(lg, 5))]
+        self.chart.set_series([("Cap", accent(), [(y, c / 1e6) for y, c in caps]),
+                               ("Projected", T("muted"), [(y, c / 1e6) for y, c in coming])])
+        rows = [[cell(f"{lead} (expected)", lead), cell(money(lg.salary_cap), lg.salary_cap),
+                 cell("—" if up is None else f"{up:+.1f}%", up or 0)] +
+                [cell(revenue.fmt_big(ahead[key]), ahead[key]) for key in ("total", "national", "local")]]
+        for k, h in enumerate(hist):
+            ch = (h["cap"] / hist[k - 1]["cap"] - 1) * 100 if k else None
+            rows.append([h["year"], cell(money(h["cap"]), h["cap"]),
+                         cell("—" if ch is None else f"{ch:+.1f}%", ch or 0)] +
+                        [cell(revenue.fmt_big(h[key]), h[key]) for key in ("total", "national", "local")])
+        self.years.set_rows(rows[:1] + rows[:0:-1])
+        rows, keys = [], []
+        for t in ranked:
+            inc = income[t.abbr]
+            rows.append([cell(t.full_name, color=accent() if t is team else None, bold=t is team), int(t.fan_support)] +
+                        [cell(f"{inc[k] / 1e6:.0f}", inc[k])
+                         for k in ("national", "gate", "venue", "total")] +
+                        [cell(f"{t.cap_carry / 1e6:.1f}", t.cap_carry)])
+            keys.append(t.abbr)
+        self.clubs.set_rows(rows, keys)
 
 
 # ── Cap planner ───────────────────────────────────────────────────────────────
@@ -1080,7 +1174,7 @@ class CapPlannerScreen(Screen):
             keys.append(p.id)
         self.table.set_rows(prows, keys)
         self._fill_who()
-        self.set_subtitle(f"Cap grows {settings['cap_growth'] * 100:.0f}% a season · "
+        self.set_subtitle("Future caps are the league's own estimate · "
                           f"amber = final year of a deal · double-click a player for his profile")
 
     def _fill_who(self):
