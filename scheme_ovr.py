@@ -143,7 +143,7 @@ def delta_for(player, scheme):
         a = player.attrs
         ref = REF_ATTRS[player.position]
         d_avg = sum((sys_w.get(k, 0.0) - usual.get(k, 0.0)) * (a.get(k, 30) - ref.get(k, 50))
-                    for k in set(sys_w) | set(usual))
+                    for k in sorted(set(sys_w) | set(usual)))
         d_ca = d_avg * CA_PER_POINT
         return _soft(STRENGTH * d_ca * OVR_SPREAD / OVR_ANCHORS[player.position][1])
 

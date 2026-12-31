@@ -12,6 +12,7 @@ from PyQt6.QtWidgets import (QCheckBox, QComboBox, QDialog, QGridLayout, QHBoxLa
 import capplan
 import college
 import coordinators
+import crowd
 import development as dev
 import draft_classes
 import free_agency as fa
@@ -1200,6 +1201,7 @@ class TeamPage(DetailPage):
         for k, name in (("OFF", "Offense"), ("DEF", "Defense"), ("OVR", "Overall")):
             v = lg.team_rating(team, k)
             band.fact(name, v, team_color(v))
+        band.fact("Home crowd", crowd.label(crowd.rating(lg, team)))
         band.fact("Cap space", money(team.cap_space(lg.salary_cap)))
         if lg.user_abbr and team.abbr != lg.user_abbr:
             tb = QPushButton("Propose Trade…")

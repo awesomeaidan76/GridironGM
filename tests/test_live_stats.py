@@ -31,6 +31,15 @@ def test_totals_leave_out_plays_a_penalty_wiped_out():
     assert t == {"rush": 6, "pass": 7, "plays": 4, "turnovers": 1, "penalties": 1, "third": 1, "third_made": 1}, t
 
 
+def test_a_fumble_returned_for_a_touchdown_is_a_turnover_not_a_conversion():
+    res = SimpleNamespace(home="BUF", away="NOL", plays=[
+        (2, "5:00", "BUF", "3rd & 3 at NOL 42",
+         "L. Graves rush up the middle for 2 yards — FUMBLE recovered by K. Moss and returned for a TOUCHDOWN", "play")])
+    live = live_stats.start("BUF", "NOL")
+    live_stats.add(live, res, 0)
+    assert (live["BUF"]["third"], live["BUF"]["third_made"], live["BUF"]["turnovers"]) == (1, 0, 1)
+
+
 def test_a_touchdown_on_third_or_fourth_down_is_a_conversion():
     """The official box score counts every one, and the match view's running count agrees with it."""
     import random

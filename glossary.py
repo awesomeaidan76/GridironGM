@@ -431,7 +431,8 @@ CONTRACT_DESC = [
     ("Restructure", "Pays part of a player's salary now as a bonus. The cap charge is spread over the seasons left on his deal, "
      "so you gain room this season and lose it later. It works once a season on deals with two or more years left. If you "
      "trade him, the part not yet charged stays with you as dead money."),
-    ("Dead money", "Bonus and guaranteed money that still counts against your cap after a player has gone."),
+    ("Dead money", "Bonus and guaranteed money that still counts against your cap after a player has gone. "
+     "Rebuilding clubs often start a new league with some, left by players from before you arrived."),
     ("Post-June 1 release", "Splits a released player's dead money between this season and the next. Before training camp you "
      "can do it with two players a year. From camp on, every release works this way."),
     ("Unrestricted free agent", "A player with four or more seasons whose deal has run out. He can sign with anyone."),
@@ -487,6 +488,18 @@ STATS_DESC = [
 ]
 
 GAMEDAY_DESC = [
+    ("Home atmosphere", "How hard a stadium is for visitors, 0-100: Deafening (85+), Very loud, Loud, Lively, Subdued "
+     "and Quiet (under 25). Every stadium has its own tradition, but the crowd follows the club: seasons of winning, "
+     "playoff runs and a title make it louder, losing seasons quieten it, and a long run slowly changes the "
+     "tradition itself, so a small market on a good run can become a hard place to play. On game day it is louder "
+     "when the home side is winning this season and in the playoffs. A "
+     "louder crowd is worth more of a home edge than an average one (about two points) and "
+     "makes the visiting offense jump or run out the play clock slightly more often; a quiet one is worth less. Shown on "
+     "the Staff screen (yours), each club's page, the live game and the box score."),
+    ("Rest and travel", "A club coming off a bye week, or a first-round playoff bye, is a little fresher and better "
+     "prepared, worth a little under a point; more under a head coach with high adaptability, less under a low one. The "
+     "visitors lose a little for every time zone they cross, but only a little: players travel all the time, and "
+     "studies find the effect is small."),
     ("Fatigue", "Every snap costs energy — linemen and pass rushers burn it fastest, quarterbacks barely at all. "
      "The huddle gives a little back, the sideline a lot, halftime most of it. A tired player loses speed, "
      "strength and technique and is more likely to get hurt. Stamina decides how fast he tires. Heat and "
@@ -1250,9 +1263,10 @@ SETTING_DESC = {
     "window_mode": "How the game opens. F11 also switches full screen on and off.",
     "start_screen": "The screen you see first when you open a career.",
     # Match Engine
-    "home_field_advantage": "Whether playing at home helps at all. Off makes every stadium neutral.",
-    "home_field_strength": "Crowd noise, travel and familiarity. 1 is about the NFL's real edge, a point and a half; 0 removes "
-        "it, 2 doubles it.",
+    "home_field_advantage": "Whether playing at home helps at all. Off makes every stadium neutral: no crowd edge, no "
+        "travel cost (rest after a bye still counts).",
+    "home_field_strength": "Crowd noise, travel and familiarity. 1 is about the NFL's real edge, about two "
+        "points in an average stadium (more in a loud one, less in a quiet one); 0 removes it, 2 doubles it.",
     "game_randomness": "How far players and units stray from their usual level on the day. Higher means more upsets, lower "
         "lets the stronger roster win more often.",
     "momentum": "How much big plays and scores lift one sideline and rattle the other for the next few plays. 0 turns "
@@ -1347,8 +1361,8 @@ SETTING_READINGS = {
     "run_efficiency": ("ypc", "yards per carry", "{:.2f}", "about 4.3"),
     "big_play_rate": ("ypa", "yards per pass attempt", "{:.2f}", "about 7.0"),
     "pat_distance": ("xp_pct", "% of extra points made", "{:.1f}", "about 95"),
-    "home_field_strength": ("home_win", "% of games won by the home team", "{:.1f}", "about 55"),
-    "home_field_advantage": ("home_win", "% of games won by the home team", "{:.1f}", "about 55"),
+    "home_field_strength": ("home_win", "% of games won by the home team", "{:.1f}", "about 56"),
+    "home_field_advantage": ("home_win", "% of games won by the home team", "{:.1f}", "about 56"),
     "game_randomness": ("fav_win", "% of games won by the favourite", "{:.1f}", "about 66"),
     "injury_rate": ("injuries", "injuries costing a game or more, per team-game", "{:.2f}", None),
     "injury_severity": ("injury_weeks", "weeks out per injury that costs a game", "{:.1f}", None),

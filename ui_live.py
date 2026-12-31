@@ -1109,6 +1109,9 @@ class LiveGameDialog(QDialog):
         w = getattr(res, "weather", None)
         if w:
             bits.append(wx.describe(w))
+        v = getattr(res, "venue", None)
+        if v and v.get("label"):
+            bits.append(f"{v['label']} crowd")
         return " · ".join(bits)
 
     def _speed_changed(self, v):

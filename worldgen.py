@@ -107,6 +107,13 @@ def build_roster(team, strength, era, league):
             team.add_player(p)
 
 
+# A club that opens with a cheap roster (a rebuild) has paid for it: some generous deals, and dead money
+# left by players who are gone. Without it the empty room would roll over year after year.
+OPENING_FLOOR = 0.93      # the least of its opening limit a club's books hold (so 80-90% of the cap)
+OPENING_RAISE = 1.12      # veterans' pay goes up by this at most; dead money is the rest
+OPENING_DEAD = 0.25       # ...up to this share of the cap
+
+
 def assign_initial_contracts(team, cap, year):
     for p in team.roster:
         if p.years_pro <= 3 and p.age <= 25:
@@ -137,6 +144,13 @@ def assign_initial_contracts(team, cap, year):
         scale = max(0.3, (limit - rookie_pay) / max(1, vet_pay))
         for p in vets:
             p.contract["salary"] = max(int(cap * 0.0036), int(p.contract["salary"] * scale))
+    elif payroll < limit * OPENING_FLOOR:
+        vets = [p for p in team.roster if not p.on_rookie_deal]
+        scale = min(OPENING_RAISE, 1.0 + (limit * OPENING_FLOOR - payroll) / max(1, sum(p.salary for p in vets)))
+        for p in vets:
+            p.contract["salary"] = int(p.contract["salary"] * scale)
+        short = limit * OPENING_FLOOR - sum(p.salary for p in team.roster)
+        team.dead_cap = int(max(0, min(cap * OPENING_DEAD, short)))
 
 
 TEAM_ABBRS = [t[0] for c in TEAM_DATA.values() for d in c.values() for t in d]

@@ -91,6 +91,8 @@ class Team:
     depth_auto = False       # keep every depth chart slot auto sorted (locked players stay where they are)
     depth_locks = None       # {slot: [player ids]} players auto sort never moves
     fan_base = None          # the market's own fan support, set the first time support moves (reputation.py)
+    crowd = None             # home atmosphere, 0-100: rises and fades with results (crowd.py)
+    crowd_tradition = None   # the stadium's own long-run atmosphere (hidden), which a long run moves slowly
     cpu_starters = None      # {slot: [player ids]} a CPU staff's starters at the last weekly look (benching.py)
     cpu_oop = None           # {slot: [player ids]} players a CPU staff has chosen to start out of position
     cpu_role = None          # {slot: [player id, place]} a CPU star's part-time second role (two-way players)

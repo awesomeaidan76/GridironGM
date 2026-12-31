@@ -18,6 +18,7 @@ from settings import settings
 import injuries as inj_mod
 from injuries import roll_injury
 import weather as wx
+import crowd as crowd_mod
 import committee
 import season_form
 import staff as staff_mod
@@ -138,6 +139,7 @@ class GameResult:
     returned = ()                         # (older saves) players who came back after a knock
     inactives = None                      # (older saves) {abbr: [player ids]} who didn't dress
     emergency_qb = None                   # (older saves) {abbr: emergency third quarterback id}
+    venue = None                          # (older saves) {loud, label, rested}: the crowd and who was off a bye
     benched = ()                          # (older saves) (abbr, pulled player id, replacement id) in-game benchings
     wear = None                           # pid -> end-of-game fatigue (read by season, then dropped)
     usage = ()                            # (older saves) no usage-explorer lines
@@ -204,6 +206,7 @@ class GameResult:
 # ── Per-team game state ───────────────────────────────────────────────────────
 
 class Side:
+    venue_form = 0.0                      # game-day form from rest and travel (crowd.form_shift)
     def __init__(self, team, is_home, sim):
         self.team = team
         self.abbr = team.abbr
@@ -367,8 +370,12 @@ class Side:
 class GameSim:
     def __init__(self, home, away, week=0, season=0, playoff=None,
                  neutral=False, keep_pbp=True, rules=None, diagrams=False,
-                 user_abbr=None, scouting=None, iq=None):
+                 user_abbr=None, scouting=None, iq=None, venue=None):
         self.res = GameResult(home.abbr, away.abbr, week, season, playoff)
+        # Where and when (crowd.venue): atmosphere, rest and travel. None plays the old flat home edge.
+        self.venue = venue
+        self.res.venue = {"loud": venue.get("loud"), "label": venue.get("label"),
+                          "rested": list(venue.get("rested", ()))} if venue else None
         self._adj = {}                  # pid -> {attr: change} at the slot he is playing (position_fit)
         self._prof = {}                 # pid -> {situation: attribute points} (proficiency.py)
         self._holding = False           # a tackler hurt during a play: his note goes after the play's own line
@@ -476,8 +483,10 @@ class GameSim:
         self._build_form(self.home, home_edge=True)
         self._build_form(self.away, home_edge=False)
         # Pre-game strength edge in points (for the win-probability model)
-        hfa_pts = 1.6 * settings["home_field_strength"] \
+        hfa_pts = 2.0 * settings["home_field_strength"] * self._crowd_factor() \
             if settings["home_field_advantage"] and not neutral else 0.0
+        # rest and travel, at the flat edge's points per unit of form (2 points for 0.78 form)
+        hfa_pts += 2.54 * (self.home.venue_form - self.away.venue_form)
         self.pre_edge = (home.overall - away.overall) * 0.68 + hfa_pts
         self.res.pre_edge = self.pre_edge
 
@@ -547,6 +556,10 @@ class GameSim:
             side.blitz_adj = _clip(math.log(lp["Pressure (5+ rushers)"] / lp["Four-man rush"]) * 0.3, -0.08, 0.08)
         side.prefs = prefs
 
+    def _crowd_factor(self):
+        """How much this stadium's crowd is worth against the league's average one (1.0)."""
+        return self.venue.get("factor", 1.0) if self.venue and not self.neutral else 1.0
+
     def _build_form(self, side, home_edge):
         """
         Game-day form. Consistent players perform close to their attributes;
@@ -556,7 +569,11 @@ class GameSim:
         team = side.team
         hfa = 0.0
         if settings["home_field_advantage"] and not self.neutral:
-            hfa = 0.45 * settings["home_field_strength"] * (1 if home_edge else -0.4)
+            hfa = 0.56 * settings["home_field_strength"] * (1 if home_edge else -0.4) * self._crowd_factor()
+        # Rest after a bye and the visitors' travel (crowd.py)
+        side.venue_form = crowd_mod.form_shift(self.venue, home_edge, team.coach.r("adaptability")) \
+            if self.venue else 0.0
+        hfa += side.venue_form
         morale = (team.team_morale - 60) / 40.0
         motivation = (team.coach.r("motivation") - 10) * 0.12
         # Leadership: the two strongest voices in the locker room lift everyone a little
@@ -2281,6 +2298,8 @@ class GameSim:
         om, ounf = self._flag_odds(self.poss, "off")
         dm, dunf = self._flag_odds(self.dfn, "def")
         off_disc = (1.35 - self.poss.disc / 100.0 * 0.7) * om
+        if self.venue and not self.neutral:          # crowd noise: the visitors jump, the home side less
+            off_disc *= crowd_mod.noise_flags(self.venue, self.poss is self.home)
         def_disc = (1.35 - self.dfn.disc / 100.0 * 0.7) * dm
         # Illegal motion / illegal shift: a cost of moving people before the snap
         mov = pb.motion_share(self.poss.plan.get("motion", 0.5))
@@ -4568,11 +4587,11 @@ class GameSim:
 
 
 def simulate_game(home, away, week=0, season=0, playoff=None, neutral=False,
-                  keep_pbp=True, rules=None, diagrams=False, user_abbr=None, scouting=None, iq=None):
+                  keep_pbp=True, rules=None, diagrams=False, user_abbr=None, scouting=None, iq=None, venue=None):
     """
     user_abbr: the user's club (its staff works at the realistic baseline);
     scouting: {abbr: that club's games so far this season} (the film both staffs study); iq: CPU intelligence
     (a number, or {abbr: number}; default the league setting).
     """
     return GameSim(home, away, week, season, playoff, neutral, keep_pbp, rules, diagrams,
-                   user_abbr=user_abbr, scouting=scouting, iq=iq).play()
+                   user_abbr=user_abbr, scouting=scouting, iq=iq, venue=venue).play()

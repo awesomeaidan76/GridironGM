@@ -8,6 +8,7 @@ from PyQt6.QtWidgets import (QComboBox, QDoubleSpinBox, QFrame, QHBoxLayout, QLa
                              QTabWidget, QVBoxLayout, QWidget)
 
 import capplan
+import crowd
 import free_agency as fa
 import coordinators
 import inbox
@@ -605,6 +606,10 @@ class StaffScreen(Screen):
                 ("Fan support", team.fan_support, f"{team.fan_support}/100",
                  "Rises with winning and star players, falls back toward the market's own level. Makes free agents "
                  "more willing to sign, and a Showman owner pushes harder for stars when it sags."),
+                ("Home atmosphere", crowd.rating(self.lg, team), f"{round(crowd.rating(self.lg, team))}/100",
+                 f"{crowd.label(crowd.rating(self.lg, team))}, {crowd.ordinal(crowd.rank(self.lg, team))} in the league. How "
+                 "hard the stadium is for visitors: the home edge and the visitors' false starts. It builds over seasons "
+                 "of winning and playoff runs and fades over losing ones, around the stadium's own tradition."),
                 ("Offensive play-calling", staff_mod.off_calling(team) * 5, f"{staff_mod.off_calling(team):.1f}/20",
                  "Head coach and coordinator combined."),
                 ("Defensive play-calling", staff_mod.def_calling(team) * 5, f"{staff_mod.def_calling(team):.1f}/20",
