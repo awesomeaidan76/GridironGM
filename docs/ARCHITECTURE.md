@@ -866,7 +866,7 @@ Tests: `tests/test_proficiency.py`.
    it ended (`TACKLE_ZONE`: line, second level, open field, after a catch), the side for outside runs
    (`TACKLE_OUTSIDE`) and his pursuit/tackling/speed against his position's norm (`TACKLE_NORM`, e-fold
    `TACKLE_SKILL` 40 points); the man in coverage makes 25% of tackles after a catch himself. `TACKLE_ASSIST`
-   (0.30) of tackles are shared; driving a runner out of bounds credits a tackle `OOB_TACKLE` (35%) of the
+   (0.22; NFL 0.14 to 0.29 over 1999-2025) of tackles are shared; driving a runner out of bounds credits a tackle `OOB_TACKLE` (35%) of the
    time. Incompletions: `BATTED_SHARE` (3.5%) of short and medium ones are batted at the line (taller
    linemen, shorter quarterbacks: a pass defended for the lineman); `PD_HELP` (22%) of medium and deep
    breakups go to the safety help. A tipped interception goes to the nearby defender with the best hands.

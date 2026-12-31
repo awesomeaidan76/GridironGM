@@ -96,10 +96,10 @@ def adapt_coaching(league):
     conv = avgs.get("fourth_conv")
     aggr_push = 0.0
     if conv is not None and avgs.get("fourth_att", 0) > 0.2:
-        # judged against what a 4th-down try normally converts in this engine (~42%), with a slow
+        # judged against what a 4th-down try normally converts in this engine (~49%, touchdowns included), with a slow
         # pull back toward the long-run norm so boldness can rise and fall over the decades
         mean_aggr = sum(t.coach.tendencies.get("aggression", 0.45) for t in league.teams.values()) / len(league.teams)
-        aggr_push = max(-0.03, min(0.03, (conv - 42.0) / 100.0 * 0.30 + (0.45 - mean_aggr) * 0.08
+        aggr_push = max(-0.03, min(0.03, (conv - 49.0) / 100.0 * 0.30 + (0.45 - mean_aggr) * 0.08
                                    + random.gauss(0, 0.008)))
     # The league's football culture drifts slowly: ideas that keep working spread through
     # coaching trees and clinics, and stay in fashion for a generation (with some noise).

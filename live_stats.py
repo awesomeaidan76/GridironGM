@@ -43,8 +43,8 @@ def add(totals, res, j):
         togo = situation.split("& ")[1].split(" ")[0]
         need = int(togo) if togo.isdigit() else 100
         extra = _EXTRA.search(play)
-        # The box score leaves touchdowns out of the conversions, so they are left out here too
-        t["third_made"] += not lost and "TOUCHDOWN" not in play and gain + (int(extra.group(1)) if extra else 0) >= need
+        # A touchdown counts as a conversion, as in the box score
+        t["third_made"] += not lost and ("TOUCHDOWN" in play or gain + (int(extra.group(1)) if extra else 0) >= need)
 
 
 def start(home, away):
