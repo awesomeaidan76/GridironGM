@@ -939,7 +939,11 @@ def choose_formation(pers, run, gun_bias=0.5, rng=random, scheme=None):
     return rng.choices(forms, weights=weights)[0]
 
 
-def choose_pass_play(scheme, cls, pa=False, trick=False, rng=random, prefs=None, rpo=False, form=None):
+# Situation plays: red-zone calls inside the 20, two-minute calls in a hurry-up (and rarely otherwise)
+SIT_WEIGHT = {"rz": (2.5, 0.35), "two_min": (3.0, 0.3)}
+
+
+def choose_pass_play(scheme, cls, pa=False, trick=False, rng=random, prefs=None, rpo=False, form=None, sit=None):
     if trick:
         return next(p for p in PASS_PLAYS if p.get("trick"))
     if cls == "hail":
@@ -954,6 +958,11 @@ def choose_pass_play(scheme, cls, pa=False, trick=False, rng=random, prefs=None,
         cands = [p for p in PASS_PLAYS if p["cls"] == cls and not p.get("trick")] or PASS_PLAYS[:1]
     prefs = prefs or {}
     weights = [likes.get(p["name"], 1.0) * prefs.get(p["name"], 1.0) for p in cands]
+    sit = sit or {}
+    for i, p in enumerate(cands):
+        for tag, key in (("rz", "rz"), ("two_min", "hurry")):
+            if p.get(tag):
+                weights[i] *= SIT_WEIGHT[tag][0 if sit.get(key) else 1]
     if sum(weights) <= 0:
         weights = [likes.get(p["name"], 1.0) for p in cands]
     return rng.choices(cands, weights=weights)[0]

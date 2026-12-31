@@ -882,14 +882,14 @@ def innovator_coach(lg):
             off_w[k] = 3.0
         off_w["Wing-T"], off_w["Flexbone"] = 0.8, 0.5
     elif two_high < 0.42:
-        for k in ("Air Coryell", "Run and Shoot", "Air Raid"):
+        for k in ("Air Coryell", "Run and Shoot", "Air Raid", "Veer and Shoot"):
             off_w[k] = 2.5
     def_w = {k: 1.0 for k in DEFENSIVE_SCHEMES}
     if pass_rate > 59.5:
-        for k in ("Two-High Match", "Tampa 2", "Cover 3", "Three-High"):
+        for k in ("Two-High Match", "Tampa 2", "Cover 3", "Three-High", "Sim Pressure"):
             def_w[k] = 3.0
     elif pass_rate < 53:
-        for k in ("46 Blitz", "4-3 Over", "Press Man"):
+        for k in ("46 Blitz", "4-3 Over", "Press Man", "Wide 9 Attack"):
             def_w[k] = 3.0
     c = generate_coach(quality=random.uniform(10, 15))
     c.age = random.randint(34, 48)

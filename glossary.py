@@ -533,12 +533,17 @@ GAMEDAY_DESC = [
 
 PLAYBOOK_DESC = [
     ("Offensive systems", "Each coach runs a system: Air Raid, West Coast, Run and Shoot, Spread Option, "
-     "Pistol, Pro Style, Air Coryell, Power Run, Zone Run, Wide Zone, Wing-T or Flexbone. The system decides "
+     "Pistol, Pro Style, Air Coryell, Power Run, Zone Run, Wide Zone, Erhardt-Perkins, Veer and Shoot, "
+     "Wing-T or Flexbone. Erhardt-Perkins calls one-word concepts (Stick, Dagger, Pivot, Jerk) from many "
+     "formations and bunches, so its look changes from week to week; Veer and Shoot spreads receivers to the "
+     "numbers, runs inside zone and RPOs, and takes vertical shots when the safeties come down. The system decides "
      "which formations, pass concepts, run schemes and kinds of motion get called most (see Tactics → "
      "Playbook). Wide Zone is the modern under-center outside zone offense: motion on almost every snap, "
      "bootlegs, play-action shots and the leak and banana routes off the run fakes."),
     ("Defensive systems", "4-3 Over, 3-4 Two Gap, Cover 3, Tampa 2, Press Man, Two-High Match, Zone Blitz, "
-     "46 Blitz and Three-High. A Three-High defense keeps a third safety on the field against most "
+     "46 Blitz, Three-High, Wide 9 Attack and Sim Pressure. Wide 9 Attack is a one-gap 4-3 whose ends line up "
+     "far outside and get upfield, with line stunts and single-high coverage behind them; Sim Pressure rushes "
+     "four from unexpected places (Creeper, Amoeba, Double Mug) and rotates its coverage after the snap. A Three-High defense keeps a third safety on the field against most "
      "personnel: three deep shells and Cover 9 rotations to take away play-action and shots, a five-man "
      "Penny front to hold up against the run, and simulated pressures (Creeper, Amoeba) on third down."),
     ("Pre-snap motion", "A player moving before the snap. Jet motion (a receiver sprinting across the "
@@ -555,14 +560,21 @@ PLAYBOOK_DESC = [
      "end slips across the field behind a defense flowing with the run), Scissors (post and corner from the "
      "same side), Hoss (hitches outside, seams inside: a quarters and Cover 3 beater), Jailbreak Screen (the "
      "receiver comes back inside behind released linemen) and Pop Pass (an RPO: the tight end pops up the "
-     "seam off a jet sweep fake)."),
+     "seam off a jet sweep fake). Red-zone plays (Fade-Out, Stack Rub, Back-Shoulder) are called mostly inside "
+     "the 20 and two-minute plays (Sideline Outs) mostly in a hurry-up. Others: Tare, Pivot and Jerk (quick "
+     "man beaters), Sail and Bench (to the sideline), Divide and Double Post (split the deep safety), Dino "
+     "(stick-nod), Wheel, Drift and PA Over off play-action, Now, Double and Shovel screens and the Now and Out "
+     "RPOs."),
     ("Run schemes", "Inside and outside zone (the line steps together and the back picks a lane), duo "
      "(double teams with no pullers, best against a light two-high box), split zone (a tight end or fullback "
      "comes across to kick out the backside end), power and counter (gap runs with pulling linemen), pin and "
      "pull (block down, pull around to the edge), toss and crack toss (receivers block down on the linebacker "
      "and safety), trap, lead, draw, the jet sweep (needs jet motion) and designed quarterback runs (QB "
      "counter, QB power: the back becomes a blocker, an extra hat at the point of attack). Wildcat snaps the "
-     "ball straight to a running back, who keeps it or hands to the jet man: one more blocker, no pass threat."),
+     "ball straight to a running back, who keeps it or hands to the jet man: one more blocker, no pass threat. "
+     "Dart (the backside tackle pulls for the linebacker), wham (a tight end or fullback kicks out a defensive "
+     "tackle left unblocked), insert zone (a fullback leads through the line on inside zone) and the QB draw "
+     "(the quarterback shows pass, then runs up the middle; a third-and-long call)."),
     ("Personnel groups", "Two digits: running backs, then tight ends; the rest of the five skill players "
      "are receivers. 11 (one back, one tight end, three receivers) is the most common in the NFL; 12 adds a "
      "second tight end, 21 a fullback, 22 both, 10 is four receivers, 13 is three tight ends (heavy "
@@ -585,7 +597,8 @@ PLAYBOOK_DESC = [
      "Newer shells: Palms (quarters where the corner jumps the flat), Cover 8 (Cover 6 flipped), Cover 7 "
      "(man with two defenders bracketing the best receiver), Cover 2 Invert (shows Cover 2, the corners "
      "bail deep and the safeties take the flats), Cover 9 (shows two-high, spins to three deep at the snap) "
-     "and Three-High (three safeties deep: kills shots and play-action, softer against the run)."),
+     "and Three-High (three safeties deep: kills shots and play-action, softer against the run). Cover 3 "
+     "Cloud keeps the strongside corner down in the flat with a safety deep over him."),
     ("Disguise", "How much a coverage changes from what it showed before the snap. A disguised coverage makes "
      "the quarterback's pre-snap read noisier (less so for quarterbacks with high awareness and progression "
      "reads) and takes away much of what motion would have told him."),
@@ -595,15 +608,20 @@ PLAYBOOK_DESC = [
      "(TEX, ET, Twist, Pirate) and simulated pressures confuse a line without giving up coverage: Creeper "
      "(a linebacker rushes, a lineman drops), Amoeba (nobody in a stance on third down, so the protection has "
      "to guess, hardest on a young line) and Double Mug (both linebackers in the A gaps, the center has to "
-     "get the protection right). Green dog: in man coverage, a linebacker whose running back stays in to "
+     "get the protection right). Cross Dog: both linebackers walk up and cross through the A gaps, so the "
+     "guards and center have to pass them off. Green dog: in man coverage, a linebacker whose running back stays in to "
      "block rushes the quarterback too."),
     ("Fronts", "Over/Under/Wide 9/Bear for four-man lines, Odd/Tite/Penny for three-man lines. Bear and Tite "
      "fronts clog inside runs but are softer on the edge; a Wide 9 rushes the passer but opens inside lanes; "
-     "Penny puts five on the line with one linebacker behind them so a three-safety defense can stop the run."),
+     "Penny puts five on the line with one linebacker behind them so a three-safety defense can stop the run. "
+     "Eagle is a 4-3 with a 3-4 look (a linebacker on the line, strong inside); Okie is a 3-4 with the ends "
+     "outside the tackles, a hard edge that leaves the guards free to climb."),
     ("Special teams", "Kickoffs (deep, directional, squib, pooch, onside), returns (middle, sideline wall, wedge, "
-     "reverse, return to the field side, throwback lateral), punts (spread, directional, rugby, pooch, coffin "
-     "corner, and the rare third-down quick kick) and the receiving side's calls (return, wall, hold-up "
-     "return that doubles both gunners, block, safe/fake-watch). Better core special-teams players and "
+     "reverse, return to the field side, cross-block, throwback lateral), punts (spread, directional, rugby, "
+     "pooch, coffin corner, a sky punt with extra hang time, a shield punt that covers better but is easier to "
+     "block, and the rare third-down quick kick) and the receiving side's calls (return, wall, hold-up "
+     "return that doubles both gunners, twin returners against directional punts, block, safe/fake-watch). "
+     "Under the dynamic kickoff a corner kick pins the returner to the sideline but may go out of bounds. Better core special-teams players and "
      "coaches win the hidden yardage."),
     ("Fakes", "Fake punts: a direct snap to the up-back, a punter pass or a punter run. Fake field goals: "
      "the holder runs or throws. Two-point tries can start from a swinging gate (the line splits out wide). "
