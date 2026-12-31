@@ -136,7 +136,7 @@ def season_tiles(position, st):
 
 class PlayerPage(DetailPage):
     TABS = [("_overview_tab", "Overview"), ("_attributes_tab", "Attributes"), ("_stats_tab", "Career Stats"), ("_log_tab", "Game Log"),
-            ("_history_tab", "Development & History"), ("_positions_tab", "Positions")]
+            ("_usage_tab", "Usage"), ("_history_tab", "Development & History"), ("_positions_tab", "Positions")]
     EDGE_TO_EDGE = ("_overview_tab",)
 
     def __init__(self, main):
@@ -659,6 +659,11 @@ class PlayerPage(DetailPage):
         table.set_rows(rows)
         lay.addWidget(table)
         return w
+
+    def _usage_tab(self):
+        from ui_usage import UsageView
+        ovr = self.p.ovr if self.p.team == self.lg.user_abbr else self._seen_ovr()
+        return UsageView(self.main, self.p, ovr)
 
     def _seen_ca(self, p):
         """His ability as your club sees it (only an estimate for prospects)."""

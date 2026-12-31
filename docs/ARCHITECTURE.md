@@ -14,7 +14,7 @@ there, so porting is a matter of translating it, not inventing it.
 │   ui_profile.py, ui_dialogs.py, ui_live.py, ui_menu.py,      │
 │   ui_depth.py, ui_tactics.py, ui_card.py, ui_art.py,         │
 │   ui_customize.py, ui_locker.py, ui_widgets.py,              │
-│   ui_theme.py, ui_stats.py                                   │
+│   ui_theme.py, ui_stats.py, ui_usage.py                      │
 ├──────────────────────────────────────────────────────────────┤
 │ Game flow (no UI code at all)                                │
 │   season.py   — the Continue button: weeks, playoffs, phases │
@@ -29,7 +29,8 @@ there, so porting is a matter of translating it, not inventing it.
 │   roster_rules.py, staff.py, development.py, awards.py,      │
 │   records.py, eras.py, committee.py, schedule.py,            │
 │   contracts.py, negotiation.py, capplan.py, glossary.py,     │
-│   reputation.py, benching.py, locker_room.py, coaching.py    │
+│   reputation.py, benching.py, locker_room.py, coaching.py,   │
+│   player_usage.py                                            │
 ├──────────────────────────────────────────────────────────────┤
 │ Match engine                                                 │
 │   engine.py (+ playbook.py, defense.py, specialteams.py,     │
@@ -593,6 +594,28 @@ Every multi-week sim asks whether the user's staff runs his club while he is awa
   or where its starters differ from the automatic chart; `restore_chart` goes back to his own.
 - Without the staff a sim plays exactly as it did before. Check with `tools/vacation_probe.py [seeds] [first seed]` and
   `tests/test_vacation.py`.
+
+## 2j. The usage explorer: `player_usage.py`
+
+How a player is used, for the Usage tab of his page (`ui_usage.py`). It only reads what games wrote down: nothing in
+the simulation uses it, and the logging takes no random numbers, so results are the same with or without it.
+
+- **What a game keeps.** `GameSim._record_usage` adds one tuple per scrimmage play to `GameResult.usage`, laid out in
+  `player_usage.FIELDS`: down, distance, field position, quarter, score, personnel, formation, play call, play action,
+  coverage, blitz, passer, pressure, target, his slot, route, air yards, result, EPA, carrier, defender in coverage and
+  who got to the passer, plus the index of the play's text. `GameResult.usage_snaps` counts where each receiver, tight end
+  and back lined up and the routes he ran. Yards leave out penalty yards tacked on to a play. Not logged: plays wiped out
+  by a penalty, kneels, spikes, last-second laterals and fake kicks. It lives with the season's results, so it is
+  dropped when a new season starts (about 1 MB more in a full-season save).
+- **Reading it.** `plays_for` sorts a player's plays by role (passing, rushing, receiving, coverage, pass rush);
+  `DIMENSIONS` lists the ways to split them; `baseline` pools everyone at his position (cached until another game is
+  played); `consistency` compares his games with each other.
+- **Staff read** (`staff_read`): small samples are pulled toward the position's average (`SHRINK` plays), and a split
+  counts only when it is `SURE` standard errors away. Verdicts weigh production, volume (targets a route, share of
+  runs), whether his plays match his good splits and his ratings by target depth (`skill_strength`), whether team-mates
+  fail on the same plays, and his overall: Underused, Used in the wrong places, Held back by the offense,
+  Underperforming, Overmatched, Overloaded, Productive in his role, Featured and producing, Used about right.
+- Tests: `tests/test_player_usage.py`.
 
 ## 3. A game: `engine.GameSim`
 
