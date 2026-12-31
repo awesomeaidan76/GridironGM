@@ -798,7 +798,14 @@ def pendulum(team, cand):
 
 def note_departure(lg, team, c):
     """What the owner remembers about the coach who just left (for the next hire)."""
+    rec = lg.standings.get(team.abbr)
+    h = (team.history or [])[-1:]
+    if rec is not None and rec.w + rec.l + rec.t:
+        pct = rec.pct
+    else:
+        pct = (h[0]["w"] + 0.5 * h[0]["t"]) / max(1, h[0]["w"] + h[0]["l"] + h[0]["t"]) if h else None
     team.last_coach = {"year": lg.year, "lost_room": buy_in(team) < LOST_ROOM + 5,
+                       "off_scheme": c.off_scheme, "def_scheme": c.def_scheme, "pct": pct,
                        "discipline": c.r("discipline"),
                        "clashes": sum(1 for e in (team.staff_log or []) if e[0] == lg.year and e[2] == "clash")}
 

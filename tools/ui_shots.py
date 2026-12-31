@@ -267,6 +267,8 @@ def main():
         if any(tab == "_room_tab" for tab, _t in page.TABS):
             page.open_tab("_room_tab")
             shoot(win, "team_room")
+        page.open_tab("_identity_tab")
+        shoot(win, "team_identity")
         page.open_tab("_coach_tab")
         shoot(win, "team_coach")
         win.goto("teams")

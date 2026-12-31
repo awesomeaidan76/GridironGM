@@ -4,7 +4,7 @@ the news feed. No UI code; screens read `action_items(lg)` and call
 `act(lg, item, action)` for the actions that can be taken inline.
 
 Each item is a plain dict:
-    kind      'offer', 'holdout', 'expiring', 'extension', 'ir', 'depth', 'roster', 'cap', 'draft'
+    kind      'offer', 'system', 'holdout', 'expiring', 'extension', 'ir', 'depth', 'roster', 'cap', 'draft'
     priority  1 = act now (something happens automatically if you don't), 2 = soon, 3 = worth a look
     title     one line
     detail    one or two sentences of context
@@ -13,6 +13,7 @@ Each item is a plain dict:
     actions   [(action id, button label)] — inline actions first, then navigation
 """
 import free_agency as fa
+import identity
 import market
 import roster_rules as rr
 import trades
@@ -65,6 +66,17 @@ def action_items(lg):
             + ("Expires this week." if left <= 0 else f"Open for {left + 1} more weeks."),
             [("accept_offer", "Accept"), ("decline_offer", "Decline"), ("go_trades", "Trades")],
             offer=o))
+
+    # Your coach wants to change systems (identity.offseason)
+    ask = identity.pending_ask(lg)
+    if ask:
+        unit = "offense" if ask["side"] == "off" else "defense"
+        out.append(_item(
+            "system", 1, f"{team.coach.name} wants to run {ask['new']}",
+            f"A move from {ask['old']} on {unit}, {ask['why']}. Saying no costs some of his trust. Your roster suits "
+            f"{ask['new']} {'better' if ask['gap'] >= 0.5 else 'about as well' if ask['gap'] > -0.5 else 'less well'}. "
+            "With no answer before the first game, nothing changes.",
+            [("system_yes", "Approve"), ("system_no", "Keep " + ask["old"])]))
 
     # Holdouts
     for p in team.roster:
@@ -199,6 +211,8 @@ def act(lg, item, action):
     if action == "decline_offer":
         market.decline_offer(lg, item["offer"])
         return True, "Offer declined."
+    if action in ("system_yes", "system_no"):
+        return identity.answer(lg, action == "system_yes")
     p = lg.find_player(item["pid"]) if item.get("pid") is not None else None
     if p is None:
         return False, "That player is no longer here."
