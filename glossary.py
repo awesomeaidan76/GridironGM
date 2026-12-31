@@ -2,6 +2,8 @@
 glossary.py — plain-English explanations of every attribute, trait and rating.
 Written for someone who knows football but is new to the game.
 """
+import identity
+
 
 ATTRIBUTE_DESC = {
     # Physical
@@ -546,6 +548,17 @@ PLAYBOOK_DESC = [
      "four from unexpected places (Creeper, Amoeba, Double Mug) and rotates its coverage after the snap. A Three-High defense keeps a third safety on the field against most "
      "personnel: three deep shells and Cover 9 rotations to take away play-action and shots, a five-man "
      "Penny front to hold up against the run, and simulated pressures (Creeper, Amoeba) on third down."),
+    ("Coaches changing systems", "Before a season a head coach may move his offense or defense to a new system, "
+     "because it suits his players better, because he has been losing, or because his system is losing all over the "
+     "league. Adaptable coaches do it more; most stay with what they know, and a change usually goes to a related "
+     "system. At your club he asks you first, in the inbox."),
+    ("Team identity", "What a club is on the field, named every season from how it really played against the rest of "
+     "the league (Teams → a club → Identity). A club that keeps an identity for about three seasons becomes known "
+     "for it, sooner if it wins. The name fades when the club stops playing that way, so it can move from club to "
+     "club over the years. Owners lean toward a new coach who fits a style the club is known for, and away "
+     "from the system of a coach who just failed."),
+    ("Offensive identities", " ".join(f"{k}: {v[0]}" for k, v in identity.OFF_IDENTITIES.items())),
+    ("Defensive identities", " ".join(f"{k}: {v[0]}" for k, v in identity.DEF_IDENTITIES.items())),
     ("Pre-snap motion", "A player moving before the snap. Jet motion (a receiver sprinting across the "
      "formation) sets up the jet sweep and makes the backside defenders respect it on other runs; orbit "
      "motion (a loop behind the quarterback) sets up screens and misdirection; across motion moves a tight "
@@ -764,6 +777,11 @@ def front_office_desc():
 # ── Table columns (shown when hovering over a column header) ─────────────────
 
 COLUMN_DESC = {
+    "Offense Identity": "What the offense was that season, judged by how it played against the rest of the league. "
+                        "Balanced means nothing stood out.",
+    "Defense Identity": "What the defense was that season, judged by how it played against the rest of the league. "
+                        "Balanced means nothing stood out.",
+    "Systems": "The head coach's offensive and defensive systems that season.",
     # Players and contracts
     "OVR": "Overall: how good he is right now at his position, 1-99. 77 is an average starter, 84+ Pro Bowl, "
            "90+ elite. For a club, its rating from its starters this season (74 = the league's average club).",

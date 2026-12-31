@@ -660,6 +660,25 @@ the simulation uses it, and the logging takes no random numbers, so results are 
   Underperforming, Overmatched, Overloaded, Productive in his role, Featured and producing, Used about right.
 - Tests: `tests/test_player_usage.py`.
 
+## 2k. Team identities: `identity.py`
+
+A club's style comes from its head coach's system and tendencies plus its roster, so it moves with them. On top of that:
+
+- **Season identity**: `record_season` (called from `season.end_season`) names each offense and defense from
+  `OFF_IDENTITIES` / `DEF_IDENTITIES`: weighted standard scores against the league that season (results, plus the
+  coach's habits). Below `MIN_SCORE` the unit is "Balanced". Kept in `Team.identity_history`;
+  `league_identities(lg)` gives the season so far.
+- **Traditions**: `Team.tradition` {identity: strength} gains 0.5 + win pct a season and decays by `TRAD_DECAY`.
+  From `TRAD_KNOWN` (about three seasons) the club is known for it (`known_for`), and it fades without upkeep.
+  `hire_appeal` adds a small pull toward coaches who fit it and away from a failed coach's system.
+- **Coaches changing systems**: `offseason` (called from `season.start_new_season`) lets a coach change one side of the ball,
+  about 3 changes a season league-wide: roster fit (`scheme_ovr`, against the league's average fit), losing, how the
+  system does around the league, adaptability, age, and his weaker side first. He keeps half his personal habits and
+  stays put for `SETTLE` seasons. `Coach.system_log` records it. The user's coach asks instead
+  (`Team.system_ask`, an inbox item until the first game); on vacation he decides himself.
+- Nothing here changes the match engine directly. Weekly plans for each opponent are in `gameday.offense_plan` and
+  `defense.scout`. Check with `tools/identity_probe.py`.
+
 ## 3. A game: `engine.GameSim`
 
 1. **Setup.**

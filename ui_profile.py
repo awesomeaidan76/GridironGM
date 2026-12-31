@@ -15,6 +15,7 @@ import draft_classes
 import free_agency as fa
 import front_office as fo
 import grades
+import identity
 import injuries as inj_mod
 import position_fit as fit
 import reputation
@@ -1095,7 +1096,7 @@ def front_office_html(lg, team):
 class TeamPage(DetailPage):
     TABS = [("_roster_tab", "Roster"), ("_units_tab", "Unit Ratings"), ("_coach_tab", "Head Coach"),
             ("_office_tab", "Front Office"), ("_room_tab", "Locker Room"),
-            ("_past_tab", "History")]
+            ("_identity_tab", "Identity"), ("_past_tab", "History")]
 
     def find(self):
         self.team = self.lg.teams.get(self.key)
@@ -1213,6 +1214,36 @@ class TeamPage(DetailPage):
     def _room_tab(self):
         from ui_locker import LockerRoomView
         return LockerRoomView(self.main, self.team, editable=self.team.abbr == self.lg.user_abbr)
+
+    def _identity_tab(self):
+        """What this club is known for, what it has been this season, and how that changed."""
+        lg, team = self.lg, self.team
+        w = QWidget()
+        lay = QVBoxLayout(w)
+
+        def line(text, style="sub"):
+            t = QLabel(text)
+            t.setObjectName(style)
+            t.setWordWrap(True)
+            lay.addWidget(t)
+        line(identity.known_text(team) or "Not known for one style yet. A club makes its name by playing the same way "
+                                          "for about three seasons.", "h3")
+        now = identity.league_identities(lg).get(team.abbr) if lg.phase in ("regular", "playoffs") else None
+        if now:
+            for unit, name in zip(("Offense", "Defense"), now):
+                line(f"{unit} this season so far: {name}. {identity.describe(name)}")
+        elif lg.phase == "regular":
+            line(f"This season's identity shows after {identity.MIN_GAMES} games.", "muted")
+        moves = [e for e in reversed(team.coach.system_log or [])][:4]
+        for year, abbr, side, old, new, why in moves:
+            line(f"{year}: {team.coach.name} changed the {abbr} {'offense' if side == 'off' else 'defense'} from "
+                 f"{old} to {new} {why}.", "muted")
+        table = DataTable(["Year", "Offense Identity", "Defense Identity", "Systems", "Coach", "Record"], stretch=3)
+        rec = {h["year"]: f"{h['w']}-{h['l']}" + (f"-{h['t']}" if h["t"] else "") for h in team.history}
+        table.set_rows([[h["year"], h["off"], h["def"], f"{h['off_scheme']} / {h['def_scheme']}", h["coach"],
+                         rec.get(h["year"], "")] for h in reversed(team.identity_history or [])])
+        lay.addWidget(table, 1)
+        return w
 
     def _past_tab(self):
         team = self.team

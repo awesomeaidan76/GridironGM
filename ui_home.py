@@ -7,6 +7,7 @@ from PyQt6.QtGui import QBrush, QColor, QPainter
 from PyQt6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QPushButton, QScrollArea, QVBoxLayout, QWidget
 
 import free_agency as fa
+import identity
 import inbox
 import menu_summary
 from season import PHASE_TITLES, continue_label
@@ -141,6 +142,8 @@ class HomeScreen(Screen):
         bars.addWidget(Versus("Your defense vs their offense", lg.team_rating(team, "DEF"), lg.team_rating(opp, "OFF")))
         bars.addWidget(ShortLabel(f"They run {opp.coach.off_scheme} on offense and {opp.coach.def_scheme} on defense.",
                                   "muted"))
+        if identity.known_for(opp):
+            bars.addWidget(ShortLabel(identity.known_text(opp) + ".", "muted"))
         row.addLayout(bars, 1)
         lay.addLayout(row)
         if not self.played:
