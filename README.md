@@ -98,9 +98,12 @@ people and personalities on top of a simulation that is now checked against 27 y
   The win probability graph is gone. A redesigned **Game Center** has the box score, snaps and grades of any played game.
 - **Customize window**: club names, colors and logos, your own game logo and main menu picture.
 - **Color-blind friendly colors**: blue to orange instead of green to red.
-- **Clear rating colors**: 90-99 blue (Elite), 84-89 aqua (Pro Bowl), 76-83 green (Starter), 65-75 lime, 64 and below red, and a rainbow
-  badge for a 99.
+- **Clear rating colors**: 90-99 blue (Elite), 84-89 aqua (Pro Bowl), 76-83 green (Starter),
+  65-75 lime, 64 and below red, and a rainbow badge for a 99.
 - **Hover help** on every table header, setting and slider, explained in plain football language.
+- **Tables your way**: pick, move and widen columns, and hover over a player for a quick card.
+- **Live box score**: open the box score as it stands at any point of a match you are watching.
+- **Settings** fixed, regrouped and explained in plain words.
 - **A Windows app** that runs without Python, and a desktop icon.
 
 ### New management tools
@@ -115,6 +118,12 @@ people and personalities on top of a simulation that is now checked against 27 y
 - **Package slots**: third-down and power backs, slot receivers, pass rushers, nickel and dime backs, and
   13, 20 and 23 personnel.
 - **Game-day inactives**: up to 48 of 53 dress each week, with an emergency third quarterback.
+- **Usage tab** on every player's page: his production split by situation, a comparison with his position, the
+  staff's read on whether he is misused or underperforming, and a film room listing every play.
+- **Tags, tenders and options**: franchise and transition tags, restricted free agents, offer sheets both ways and
+  the fifth-year option.
+- **A real salary cap**: league revenue sets it. Unused room rolls over, deals can be restructured, dead money can
+  be split, and clubs have a spending floor. The new **League Money** screen shows where the money comes from.
 - **Vacation mode**: during multi-week sims your staff can run the club (depth chart, injuries, injured reserve,
   roster limit), and you choose whether trade offers stop the sim, are turned down or are left to the staff.
   A summary shows what changed.
@@ -130,6 +139,13 @@ people and personalities on top of a simulation that is now checked against 27 y
 - **Veteran leaps and drop-offs** in any offseason.
 - **A rating scale that reads like the NFL**: 77 is an average starter, 84 and up a Pro Bowler, 90 and up elite.
   A settled league has one to three 99 overalls, any position can reach 99, and the best quarterbacks stand out.
+- **Skills that fit the position**: skills read on a scale of the player's position, and two players with the same
+  overall can be very different. Overalls are balanced so any position can rise to the top.
+- **Situational strengths and weaknesses**, read from a player's existing ratings and used on the field.
+- **Draft classes with an identity**: 29 kinds of class, from quarterback classes to weak ones with a few
+  franchise talents, plus draft eras that come and go. Each class is judged again four seasons later.
+- **College careers** for every prospect: programs, conferences, schedules, awards and box scores, with production
+  that clubs weigh in their own way.
 - **Late-round finds**: sleepers the whole league underrates and a full undrafted pool, so rounds 5 to undrafted
   produce regular starters nearly as often as in the NFL.
 
@@ -144,20 +160,24 @@ people and personalities on top of a simulation that is now checked against 27 y
 - **Benching on tape**: CPU staffs move players up and down the depth chart on recent game grades, give high
   draft picks a chance and may pull a struggling quarterback during a game. How much a coach trusts the tape,
   a star's name or a fan favourite depends on the coach.
+- **Team identities that evolve**: season identities, club traditions and coaches who change systems.
 - **Substitutions by coach style**: rotation habits, workloads that carry over, knocks, questionable players and
   clubs out of the race playing their kids.
 
 ### The simulation
 - **Stats grounded in NFL history**: leaderboards, team usage and league rates are checked against NFL seasons
-  from 1999 to 2025, and there are no stat caps. Record seasons can happen, but rarely.
+  from 1999 to 2025, and there are no stat caps. A few players each season have a career year, and
+  the news follows season records as they are chased, tied and broken.
 - **A new injury model**: risk comes from the plays a player is actually in, durability is separate from injury
   history, severity is graded on its own, recovery is staged with temporary penalties, and only some serious
   injuries leave lasting damage.
 - **CPU game day**: film study, weekly game plans, tendency reads and in-game learning.
-- **More football**: pre-snap motion on more than half of all snaps, new runs, passes and coverages, and the
-  Wide Zone and Three-High systems.
+- **More football**: pre-snap motion on more than half of all snaps, new runs, passes and coverages, and new
+  offensive and defensive systems. Running offenses look for mobile quarterbacks.
 - **Smarter front offices**: trade values on the draft-pick chart's scale, packages judged by what they add,
   scouting fog on other clubs' young players, and realistic re-signing and payrolls.
+- **Leagues that start ready**: new leagues open at the talent level they settle at, with seven playoff teams per
+  conference by default, as in today's NFL.
 - **One fixed experience**: the difficulty setting and the "owner can fire you" switch are gone. Every owner can
   fire you. The realism sliders (trade willingness, free-agent aggression, holdouts, firing frequency) stay.
 
@@ -243,8 +263,11 @@ is PyQt6. Read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) before changing th
 ```
 python tools/ui_test.py              # clicks through every screen over two seasons (no display needed)
 python tools/ui_shots.py OUT         # renders every screen to PNG (needs the real PyQt6)
-python -m pytest tests               # automated checks
+python tools/run_tests.py            # quick test files at once (--all adds the slow ones, --ui the click-through)
+python tools/make_test_leagues.py    # saved leagues for five parts of the year, for testing
 python tools/calibrate.py            # league averages against the NFL
 python tools/stat_history.py         # leaderboards and rates against NFL 1999-2025
 python tools/century.py 100 <seed>   # the 100-season stability test
 ```
+
+The full set of tests also runs on GitHub for every pull request.
