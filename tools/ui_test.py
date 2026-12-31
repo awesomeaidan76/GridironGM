@@ -46,6 +46,7 @@ from ui_main import MainWindow  # noqa: E402
 
 STEPS = []
 LIVE = []
+LIVE_BOX = []                                          # the box score opened during a match
 
 
 def step(name):
@@ -154,13 +155,21 @@ def on_exec(dlg):
             dlg.playview.t = 1.0
             dlg.playview.paintEvent(None)
         if len(LIVE) % 2:
-            dlg.skip()
+            dlg.skip()                         # Final: straight to the box score
         else:
-            dlg.open_box()
-        assert dlg.game_over
+            shown = dlg.i
+            dlg.open_box()                     # the box score so far, over a match that waits
+            if dlg.res.stat_tape:
+                assert not dlg.game_over and dlg.i == shown and LIVE_BOX, "the match waits under its box score"
+            while not dlg.game_over:           # played to the end: the box score opens by itself
+                dlg.step()
+        assert dlg.game_over and dlg.show_box, "a finished match goes on to its box score"
         import live_stats
         official = live_stats.final(dlg.res)[dlg.res.home]
         assert dlg.total_lbl[0][1].text() == str(official["rush"] + official["pass"]), "the final totals are official"
+        return 1
+    if name == "LiveBoxDialog":
+        LIVE_BOX.append(dlg)
         return 1
     if name == "JobOffersDialog":
         dlg.table.selectRow(0)

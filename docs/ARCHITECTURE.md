@@ -95,6 +95,13 @@ a yard and a half wide): the camera holds the formation sideline to sideline and
 shows his position and jersey number, and "On the field" under it lists all 22. The engine adds the passer, the line
 and the defense to each play diagram (`_diag_people`, no random numbers); older diagrams show positions only.
 If the wording of a play changes in the engine, check `live_stats.py` and `tests/test_live_stats.py`.
+In watched games (the user's, the ones with diagrams) the engine also writes `GameResult.stat_tape`: one line
+(play-by-play index, player id or club, stat, value after) each time a box-score stat changes, through `st`/`ts`, a
+penalty that wipes out a play and the end of a red-zone touchdown drive. It takes no random numbers. `live_stats.box_at(res,
+shown)` rebuilds the player and team box score after the first `shown` lines (snaps and grades left out); with every
+line shown it equals the official box score. The Box Score button opens that box score over a waiting match
+(`LiveBoxDialog`); Final, or a match played to its end, goes on to the Game Center for that game (`show_box`, read by
+the main window after the dialog closes). CPU games and old saves have no tape: there the button plays the match out.
 
 **The depth chart.** `ui_depth.py` draws the lineup on a field, each starter with his backups in smaller lines under
 him (`formation.backups`), beside the list of the slot you clicked. Which men stand where is data in `formation.py`

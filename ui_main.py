@@ -744,7 +744,10 @@ class MainWindow(QMainWindow):
             info(self, "Watch game", "This game was played before live data was recorded, so it "
                                      "can only be viewed in the box score.")
             return
-        LiveGameDialog(self, res).exec()
+        dlg = LiveGameDialog(self, res)
+        dlg.exec()
+        if dlg.show_box:
+            self.open_game(res)
 
     def _run(self, fn):
         self.busy = True
@@ -765,11 +768,14 @@ class MainWindow(QMainWindow):
                                            f"were saved to {ERROR_LOG}.\n\n{worker.error[-600:]}")
         watch_from = getattr(self, "_watch_from", None)
         self._watch_from = None
+        box = None                           # the game just watched, when it was played to the end
         if watch_from is not None and (worker is None or not worker.error):
             mine = self._user_games()
             if len(mine) == watch_from + 1 and has_live_data(mine[-1]):
                 try:
-                    LiveGameDialog(self, mine[-1]).exec()
+                    dlg = LiveGameDialog(self, mine[-1])
+                    dlg.exec()
+                    box = mine[-1] if dlg.show_box else None
                 except Exception:
                     log_error(traceback.format_exc())
         summary = self._user_result_line()
@@ -787,7 +793,11 @@ class MainWindow(QMainWindow):
                 VacationSummaryDialog(self, vac).exec()
             except Exception:
                 log_error(traceback.format_exc())
-        self.refresh_all()
+        if box is not None:
+            self.refresh_topbar()
+            self.open_game(box)              # straight to its box score
+        else:
+            self.refresh_all()
         self._handle_firing()
 
     def _user_result_line(self):

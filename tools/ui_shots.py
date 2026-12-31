@@ -135,7 +135,8 @@ def main():
     from PyQt6.QtWidgets import QApplication
     import ui_dialogs
     import ui_main
-    from ui_live import LiveGameDialog, has_live_data
+    from ui_live import LiveBoxDialog, LiveGameDialog, has_live_data
+    import live_stats
     app = QApplication([])
     app.setStyle("Fusion")
     ui_main.apply_palette(app)
@@ -317,6 +318,13 @@ def main():
             dlg.playview.anim.stop()
             dlg.playview.t = 1.0
             shoot(dlg, "live")
+            if live_stats.has_tape(res):
+                box = LiveBoxDialog(dlg)
+                box.show()
+                shoot(box, "live_box")
+                box.tabs.setCurrentIndex(1)
+                shoot(box, "live_box_team")
+                box.close()
             dlg.close()
     print(f"{len(os.listdir(args.out))} pictures in {args.out}; names cut off {all_cut}/{all_names}")
     print(f"stray windows that flashed open: {len(watch.seen)}")

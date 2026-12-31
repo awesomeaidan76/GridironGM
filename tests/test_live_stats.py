@@ -37,3 +37,31 @@ def test_yards_shown_beside_a_play():
 
 def test_key_plays():
     assert [live_stats.is_key(p) for p in PLAYS] == [False, False, True, True, False, True]
+
+
+def test_box_score_at_any_play():
+    """A watched game's running box score adds up to the official one, and each play counts on its own line."""
+    import random
+    import engine
+    from worldgen import new_league
+    lg = new_league(user_abbr="NOL", seed=4)
+    teams = list(lg.teams.values())
+    random.seed(3)
+    res = engine.simulate_game(teams[0], teams[1], rules=lg.rules, diagrams=True)
+    players, clubs = live_stats.box_at(res, len(res.plays) + 1)
+    for pid, line in res.player_stats.items():
+        assert all(line[k] == players.get(pid, {}).get(k, 0) for k in live_stats.TAPE_PLAYER), pid
+    for club in (res.home, res.away):
+        assert all(res.team_stats[club][k] == clubs[club][k]
+                   for k in live_stats.TAPE_TEAM | {"total_yds", "rz_td"}), club
+    runs = 0
+    for j, (_q, _c, club, _sit, text, kind) in enumerate(res.plays):
+        if kind == "play" and " rush " in text and "PENALTY" not in text and "kneels" not in text:
+            runs += 1
+            before, after = live_stats.box_at(res, j)[1][club], live_stats.box_at(res, j + 1)[1][club]
+            assert after["rush_att"] == before["rush_att"] + 1, text
+    assert runs > 20
+    kickoff = live_stats.box_at(res, 0)
+    assert kickoff[0] == {} and not any(kickoff[1][res.home].values())
+    cpu = engine.simulate_game(teams[2], teams[3], rules=lg.rules)
+    assert not live_stats.has_tape(cpu)          # only watched games carry it

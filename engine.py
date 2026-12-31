@@ -33,6 +33,7 @@ import situations as sit_lib
 import position_fit as fit
 import packages
 import gameday
+import live_stats
 import substitutions as sub
 from coach import sit_tendency, SCHEME_EXECUTION
 from ratings import play_grade_from_ca, OVR_MID
@@ -132,6 +133,7 @@ class GameResult:
     wear = None                           # pid -> end-of-game fatigue (read by season, then dropped)
     usage = ()                            # (older saves) no usage-explorer lines
     usage_snaps = {}                      # (older saves) read-only
+    stat_tape = ()                        # (older saves, CPU games) no play-by-play box score
 
     def __init__(self, home, away, week, season, playoff=None):
         self.home = home
@@ -393,7 +395,11 @@ class GameSim:
         self.run_mult = settings["run_efficiency"]
         self.rx = committee.effects(rules)
         self.diagrams = diagrams and keep_pbp
-        self._journal = []                  # (stat line, key, value before) for the play being run
+        self._journal = []                  # (stat line, key, value before, owner) for the play being run
+        # Watched games: (play line, player id or club, stat, value after) for every box-score stat change,
+        # so the match view can show the box score as it stood at any play (live_stats.box_at)
+        self._tape = self.res.stat_tape = [] if self.diagrams else None
+        self._rz_tds = Counter()
         self.cur_diag = None
         self.dcall = None
         self.st_def = None
@@ -899,17 +905,21 @@ class GameSim:
             line = Counter()
             self.res.player_stats[p.id] = line
             self.res.player_meta[p.id] = (p.name, p.position, p.team, p.jersey)
-        self._journal.append((line, key, line[key]))
+        self._journal.append((line, key, line[key], p.id))
         if key.endswith("_long"):
             if val > line[key]:
                 line[key] = val
         else:
             line[key] += val
+        if self._tape is not None and key in live_stats.TAPE_PLAYER:
+            self._tape.append((len(self.res.plays), p.id, key, line[key]))
 
     def ts(self, side, key, val=1):
         line = self.res.team_stats[side.abbr]
-        self._journal.append((line, key, line[key]))
+        self._journal.append((line, key, line[key], side.abbr))
         line[key] += val
+        if self._tape is not None and key in live_stats.TAPE_TEAM:
+            self._tape.append((len(self.res.plays), side.abbr, key, line[key]))
 
     def spot(self, yl=None, side=None):
         yl = self.yl if yl is None else yl
@@ -1147,6 +1157,9 @@ class GameSim:
         d["result"] = result
         d["end"] = self.yl
         side = self.home if d["team"] == self.home.abbr else self.away
+        if self._tape is not None and d.get("rz") and result == "Touchdown":
+            self._rz_tds[side.abbr] += 1
+            self._tape.append((len(self.res.plays), side.abbr, "rz_td", self._rz_tds[side.abbr]))
         self.res.drives[side.abbr].append(d)
         if not result.startswith("End") and not self.game_over:
             self._pull_check(side)
@@ -4339,9 +4352,11 @@ class GameSim:
         """A penalty wiped out the play: take back everything it added to the stat sheet, for both teams.
         The snap itself still counts for playing time."""
         self._adv_void = True
-        for line, key, before in reversed(self._journal):
+        for line, key, before, owner in reversed(self._journal):
             if key not in self.KEPT_ON_NO_PLAY:
                 line[key] = before
+                if self._tape is not None:
+                    self._tape.append((len(self.res.plays), owner, key, before))
         self._journal.clear()
         if self.drive is not None:
             self.drive["yards"] -= out.get("yards", 0)
