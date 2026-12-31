@@ -135,6 +135,7 @@ class League:
         self.playoff_seeds = {}    # conf -> [abbr]
         self.playoff_alive = {}    # conf -> [abbr] remaining
         self.playoff_round = 0
+        self.playoff_rested = []   # clubs off a first-round bye this round (crowd.rested)
         self.champion = None
         self.standings = {}
         self.last_ranks = {}       # abbr -> division finish last season

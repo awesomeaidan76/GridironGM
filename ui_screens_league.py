@@ -490,6 +490,9 @@ class GameCenterScreen(Screen):
         col.addLayout(grid)
         w = getattr(g, "weather", None)
         city = lg.teams[g.home].city
+        v = getattr(g, "venue", None)
+        if v and v.get("label"):
+            city += f" · {v['label']} crowd"
         col.addWidget(label(f"{city} · {weather.describe(w)}" if w else city, "muted", align=ALIGN_CENTER))
         return col
 

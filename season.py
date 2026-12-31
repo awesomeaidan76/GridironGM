@@ -34,6 +34,7 @@ import locker_room
 import coaching
 import tenders
 import revenue
+import crowd
 from coach import hire_from_tree, generate_coach
 from development import develop, retirement_chance
 from engine import simulate_game
@@ -241,7 +242,8 @@ def play_week(lg):
     fo.game_week_prep(lg, [a for g in lg.schedule[lg.week] for a in g])
     for home, away in lg.schedule[lg.week]:
         res = simulate_game(lg.teams[home], lg.teams[away], week=lg.week + 1, season=lg.year,
-                            rules=lg.rules, diagrams=lg.user_abbr in (home, away), **_staff_args(lg, home, away))
+                            rules=lg.rules, diagrams=lg.user_abbr in (home, away), **_staff_args(lg, home, away),
+                            venue=crowd.venue(lg, home, away))
         lg.record_game(res)
         _apply_game(lg, res, playoff=False)
         results.append(res)
@@ -460,6 +462,7 @@ def begin_playoffs(lg):
     n = settings["playoff_teams"]
     lg.phase = "playoffs"
     lg.playoff_round = 0
+    lg.playoff_rested = []
     lg.playoff_exit = {a: -1 for a in lg.teams}
     lg.playoff_seeds = {}
     lg.playoff_alive = {}
@@ -528,7 +531,8 @@ def play_playoff_round(lg):
         fo.game_week_prep(lg, [home, away], playoff=True)
         res = simulate_game(lg.teams[home], lg.teams[away], week=99, season=lg.year,
                             playoff=name, neutral=True, rules=lg.rules,
-                            diagrams=lg.user_abbr in (home, away), **_staff_args(lg, home, away))
+                            diagrams=lg.user_abbr in (home, away), **_staff_args(lg, home, away),
+                            venue=crowd.venue(lg, home, away, playoff=True, neutral=True))
         _apply_game(lg, res, playoff=True)
         fo.end_gameday(lg, [home, away])
         results.append(res)
@@ -561,7 +565,8 @@ def play_playoff_round(lg):
         for hi, lo in pairs:
             res = simulate_game(lg.teams[hi], lg.teams[lo], week=90 + lg.playoff_round,
                                 season=lg.year, playoff=name, rules=lg.rules,
-                                diagrams=lg.user_abbr in (hi, lo), **_staff_args(lg, hi, lo))
+                                diagrams=lg.user_abbr in (hi, lo), **_staff_args(lg, hi, lo),
+                                venue=crowd.venue(lg, hi, lo, playoff=True))
             _apply_game(lg, res, playoff=True)
             results.append(res)
             loser = res.loser
@@ -571,9 +576,11 @@ def play_playoff_round(lg):
                 lg.teams[res.winner].conf_titles += 1
     fo.end_gameday(lg, list(lg.teams))
     played = {a for r in results for a in (r.home, r.away)}
+    lg.playoff_rested = []                   # off a bye next round (crowd.rested)
     for alive in lg.playoff_alive.values():
         for a in alive:
             if a not in played:              # a first-round bye
+                lg.playoff_rested.append(a)
                 for p in lg.teams[a].roster:
                     p.load = sub.rest_load(p.load)
     _post_playoff_injuries(lg)              # once per round, not once per conference
@@ -790,6 +797,8 @@ def _archive(lg, p, abbr):
 def _update_reputations(lg):
     reputation.season_end(lg)
     reputation.fan_support_season(lg)
+    for abbr, text in crowd.season_end(lg):     # home crowds follow what their fans have seen
+        lg.add_news("League", text, abbr)
 
 
 def _coaching_carousel(lg, struggles=()):

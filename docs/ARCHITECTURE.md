@@ -1245,6 +1245,19 @@ Rules and prices only; what CPU clubs want is in `front_office.py` (constants ne
   his salary when the option season starts. `negotiation.yearly` gives the cap hit of each season.
 - `tools/cap_probe.py` counts all of this over seasons.
 
+### Home crowds, rest and travel: `crowd.py`
+
+- `Team.crowd` (0-100, shown on the club's page and Staff screen) moves 35% of the way each offseason toward tradition + fan
+  support + the last three seasons' record + playoff runs. `Team.crowd_tradition` (hidden) follows it at 6% a year. Old saves
+  get both from a local random stream the first time they are needed.
+- `season.py` passes `crowd.venue(lg, home, away)` to `simulate_game(venue=...)`: `factor` (0.5-1.6, average 1) scales the
+  engine's home form shift, `noise_flags` tilts pre-snap flags toward the visitors a little (the two sides cancel out), and
+  `form_shift` adds rest after a bye (by coach adaptability) and a tiny cost per time zone. Without a venue (research tools)
+  every stadium is the average one. The championship is neutral.
+- Measured in points: average stadium about 2, the quietest about 1, the loudest about 3.4, a bye a little under 1, a time zone 0.1.
+- The reference is every NFL regular-season game 1999-2025, adjusted for team strength (home teams 56.1%, +2.2 points; bye
+  +1.4; no roof effect; a slightly smaller edge in division games). Check with `tools/crowd_probe.py`.
+
 ### League revenue and the cap: `revenue.py`
 
 - `League.revenue` holds the books: the television deal (start, years, this season's pay), what television is worth on the market,
