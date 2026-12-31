@@ -403,14 +403,58 @@ SHOWN_KNEE = (70.0, 74.0)   # a 70 grade (a fringe starter) reads 74; straight l
 SHOWN_LOW = 0.47            # below the knee: shown points per point of ability
 
 
-def _grade(ca, position):
+# The top of a player's rating. Above TOP_KNEE ratings bend toward a ceiling above 99, so a few players
+# (one to three in a settled league, some seasons none, some more) reach 99, and every position can get
+# there: a position whose best possible player (Current Ability 200) would fall short is stretched above
+# the knee until he reaches TOP_REACH. Team units keep _soft_top.
+TOP_KNEE = 86.0
+TOP_SCALE = 17.0            # the ceiling is TOP_KNEE + TOP_SCALE (103); 99 is reached about 22 points above the knee
+TOP_REACH = 110.0           # where Current Ability 200 must land, at every position (reads 99)
+# Quarterbacks: one starter a team, already the highest-skilled players, so their best stood well below
+# the best at other positions. Only the top quarter of starters is raised (from QB_KNEE up); the rest
+# read as before.
+QB_KNEE = 80.0
+QB_STRETCH = 1.65
+
+
+def _raw(ca, position):
     mu, sd = OVR_ANCHORS.get(position, (130.0, 16.0))
-    return _soft_top(OVR_MID + OVR_SPREAD * (ca - mu) / sd)
+    x = OVR_MID + OVR_SPREAD * (ca - mu) / sd
+    if position == "QB" and x > QB_KNEE:
+        x = QB_KNEE + (x - QB_KNEE) * QB_STRETCH
+    return x
+
+
+def _reach(position):
+    """Stretch above the knee so Current Ability 200 lands on TOP_REACH (1.0 where it already does)."""
+    x200 = _raw(200, position)
+    return max(1.0, (TOP_REACH - TOP_KNEE) / (x200 - TOP_KNEE))
+
+
+def _grade(ca, position):
+    x = _raw(ca, position)
+    if x > TOP_KNEE:
+        y = (x - TOP_KNEE) * _REACH.get(position, 1.0)
+        return TOP_KNEE + TOP_SCALE * (1.0 - math.exp(-y / TOP_SCALE))
+    return _soft_top(x)
+
+
+_REACH = {pos: _reach(pos) for pos in OVR_ANCHORS}
 
 
 def grade_from_ca(ca, position):
     """Current Ability (1-200) to the 1-99 grade clubs judge players by."""
     return int(round(max(1.0, min(99.0, _grade(ca, position)))))
+
+
+def play_grade_from_ca(ca, position):
+    """
+    The grade before the top of the scale is raised (TOP_KNEE, QB_KNEE), for formulas calibrated on
+    how good a player is on the field: target shares, expected game grades, the odds of a star's drop.
+    Raising how the best are rated must not change what happens in games.
+    """
+    mu, sd = OVR_ANCHORS.get(position, (130.0, 16.0))
+    return int(round(max(1.0, min(99.0, _soft_top(OVR_MID + OVR_SPREAD * (ca - mu) / sd)))))
 
 
 def shown_from_grade(g):
@@ -448,12 +492,16 @@ def ovr_from_ca(ca, position):
 
 
 def ca_from_ovr(ovr, position):
-    """Inverse of ovr_from_ca (ignoring the soft top)."""
+    """Inverse of ovr_from_ca."""
     mu, sd = OVR_ANCHORS.get(position, (130.0, 16.0))
-    g = grade_from_shown(ovr)
-    if g < SOFT_FLOOR:
-        g = SOFT_FLOOR - (SOFT_FLOOR - g) / FLOOR_SQUEEZE
-    return mu + (g - OVR_MID) * sd / OVR_SPREAD
+    x = grade_from_shown(ovr)
+    if x < SOFT_FLOOR:
+        x = SOFT_FLOOR - (SOFT_FLOOR - x) / FLOOR_SQUEEZE
+    elif x > TOP_KNEE:
+        x = TOP_KNEE - TOP_SCALE * math.log(1.0 - (x - TOP_KNEE) / TOP_SCALE) / _reach(position)
+    if position == "QB" and x > QB_KNEE:
+        x = QB_KNEE + (x - QB_KNEE) / QB_STRETCH
+    return mu + (x - OVR_MID) * sd / OVR_SPREAD
 
 
 # Team ratings are a club's standing in its own league: the average club reads 74 in every
