@@ -12,7 +12,7 @@ from coach import Coach, OFFENSIVE_SCHEMES, DEFENSIVE_SCHEMES
 from contracts import market_value, rookie_salary, make_contract, contract_length
 from eras import FOUNDING_LABEL, POS_GROUP, archetype_weights_for, random_landscape
 from league import League, TEAM_DATA
-from player import generate_player
+from player import ARCHETYPES, generate_player
 from position_fit import STARTERS
 from ratings import ROSTER_TEMPLATE, POSITIONS
 from settings import settings
@@ -73,8 +73,24 @@ def _age_for(pos, depth_index):
     return max(lo, min(hi, age))
 
 
+# A new league's running offenses have already spent a few years looking for a quarterback who
+# can run: about half their quarterbacks are runners from the first season, the share a league
+# settles at by itself, instead of the same mix as everyone else.
+MOBILE_QB_MIX = {"Dual Threat": 2.0, "Scrambler": 2.0, "Pocket Passer": 0.5}
+
+
+def quarterback_mix(team, weights):
+    """Archetype weights for a new club's quarterbacks (None: the usual mix)."""
+    import front_office
+    if not front_office.wants_mobile_qb(team):
+        return weights
+    base = weights or {k: v[0] for k, v in ARCHETYPES["QB"].items()}
+    return {k: w * MOBILE_QB_MIX.get(k, 1.0) for k, w in base.items()}
+
+
 def build_roster(team, strength, era, league):
-    arch_w = league.archetype_weights
+    arch_w = dict(league.archetype_weights)
+    arch_w["QB"] = quarterback_mix(team, arch_w.get("QB"))
     for pos, n in ROSTER_TEMPLATE.items():
         shift = league.pipeline.get(POS_GROUP[pos], 0.0)
         for i in range(n):

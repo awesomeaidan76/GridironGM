@@ -395,7 +395,10 @@ attributes judged by what one club's system asks for:
   CPU depth charts (`Team.depth_score`, `SCHEME_DEPTH` 0.5 of the edge at his own position, CPU clubs only),
   trade value (`front_office.player_mult`), free-agent shortlists (`free_agency.ai_free_agency_wave`) and the
   draft board (`front_office.board_value`), all through `front_office.fit_ca` / `scheme_weight`
-  (`FIT_WEIGHT` 0.5, doubled at coach-led clubs).
+  (`FIT_WEIGHT` 0.5, doubled at coach-led clubs). A club whose offense wants a running quarterback
+  (`front_office.wants_mobile_qb`: Spread Option, Pistol, Flexbone) weighs a quarterback's fit at least
+  `MOBILE_QB_WEIGHT` 0.75, still below his full edge, so a clearly better passer wins out.
+  Those clubs also start a new league with more runners at quarterback (`worldgen.MOBILE_QB_MIX`), about half.
 - UI: "Sch OVR" (his club's system) and "Your Sch" (the user's system) columns, and lines in the player profile.
 - Later systems (performance-based benching, reputation) should read `scheme_ovr.scheme_ovr` / `delta` as
   "how good the staff expect him to be here".
