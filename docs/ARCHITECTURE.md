@@ -58,7 +58,7 @@ Tables go through `ui_widgets.DataTable`: name columns are never narrower than t
 scrolls sideways instead), headers line up with the values under them, and overall ratings are drawn as colored
 chips. `settings.LOOK_VERSION` moves people who never changed the old look to the new one and leaves their own
 choices alone. `tools/ui_shots.py` draws every screen to pictures.
-Ratings from 1 to 99 take their color from `rating_color` (floors 93/87/79/66; a 99 overall or
+Ratings from 1 to 99 take their color from `rating_color` (floors 90/84/76/65, the lines of the tier names in `ratings.OVR_TIERS`; a 99 overall or
 potential is a rainbow badge, `overall_color`); levels that are not ratings
 (coaches, facilities, the owner) from `scale_color`.
 

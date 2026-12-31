@@ -45,8 +45,9 @@ ROW = 6
 GAP = 3
 PAD = 9
 
-# Ratings from 1 to 99, by the owner's choice: 93 blue, 87 aqua, 79 green, 66 lime, below that red
-RATING_FLOORS = (93, 87, 79, 66, 0)
+# Ratings from 1 to 99, by the owner's choice, on the tiers' lines: 90 blue (Elite), 84 aqua (Pro Bowl), 76 green
+# (Starter), 65 lime (Rotation and Backup), below that red (Fringe)
+RATING_FLOORS = (90, 84, 76, 65, 0)
 RATING_BANDS = {
     "dark": list(zip(RATING_FLOORS, ("#62abff", "#4fdcc8", "#4fbf6b", "#c3e05f", "#f2867d"))),
     "light": list(zip(RATING_FLOORS, ("#1d5fc4", "#00767c", "#1c7a2c", "#5d7000", "#b52a31")))}

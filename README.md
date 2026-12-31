@@ -98,7 +98,7 @@ people and personalities on top of a simulation that is now checked against 27 y
   The win probability graph is gone. A redesigned **Game Center** has the box score, snaps and grades of any played game.
 - **Customize window**: club names, colors and logos, your own game logo and main menu picture.
 - **Color-blind friendly colors**: blue to orange instead of green to red.
-- **Clear rating colors**: 93-99 blue, 87-92 aqua, 79-86 green, 66-78 lime, 65 and below red, and a rainbow
+- **Clear rating colors**: 90-99 blue (Elite), 84-89 aqua (Pro Bowl), 76-83 green (Starter), 65-75 lime, 64 and below red, and a rainbow
   badge for a 99.
 - **Hover help** on every table header, setting and slider, explained in plain football language.
 - **A Windows app** that runs without Python, and a desktop icon.
