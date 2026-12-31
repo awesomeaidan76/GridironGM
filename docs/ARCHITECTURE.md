@@ -52,8 +52,8 @@ from it and call its commands.
 **The look.** `ui_theme.py` holds every color, the spacing constants (`PAGE`, `ROW`, `GAP`, `PAD`) and the
 stylesheet; screens never write their own color or gap numbers. Two palettes, dark (default) and light, share
 the same keys. All text is at least 4.5:1 against the panels (`tests/test_theme.py`). Fonts are bundled in
-`assets/fonts` (Gridiron Text, built from Inter with equal-width digits, for reading; Gridiron Display, built
-from Plus Jakarta Sans, for titles; both under the Open Font License) and small icons in `assets/icons`.
+`assets/fonts` (Gridiron Text, built from Archivo with equal-width Libre Franklin digits, for reading; Gridiron Display, the
+same design set wider, for titles; built by `tools/make_fonts.py`, under the Open Font License) and small icons in `assets/icons`.
 Tables go through `ui_widgets.DataTable`: name columns are never narrower than their longest name (the table
 scrolls sideways instead), headers line up with the values under them, and overall ratings are drawn as colored
 chips. `settings.LOOK_VERSION` moves people who never changed the old look to the new one and leaves their own
@@ -1267,6 +1267,17 @@ Rules and prices only; what CPU clubs want is in `front_office.py` (constants ne
 - The fifth-year option lives in the contract: `option` ("used" or "declined") and `next_salary`, which `negotiation.tick` turns into
   his salary when the option season starts. `negotiation.yearly` gives the cap hit of each season.
 - `tools/cap_probe.py` counts all of this over seasons.
+
+### Waivers and other clubs' practice squads: `waivers.py`
+
+- `Player.waived` marks a man on the wire. Released players with under four seasons (everyone after the trade deadline) stay in
+  `lg.free_agents` with it set, so nobody can sign them: CPU code picks from `free_agency.pool(lg)`, never `lg.free_agents`.
+  Men moved to a practice squad carry it too and leave only if claimed.
+- `waivers.run(lg)` settles everything before each week's games (and before the playoffs): the user's unanswered `lg.ps_bids`, claims in
+  `claim_order`, then practice squads. On cut day squads form after the claims (`lg.ps_build`).
+- CPU wants come from `front_office.waiver_gain` (ability and scouted growth over the last man at the position) against
+  `CLAIM_GAIN`, `SEASON_GAIN` and `RAID_GAIN`, shifted by the GM's activity, risk and loyalty. `keeps_ps`: promote him or lose him.
+- Offseason releases never touch waivers.
 
 ### Home crowds, rest and travel: `crowd.py`
 

@@ -611,7 +611,12 @@ class PlayerPage(DetailPage):
             b.setObjectName("danger")
             b.clicked.connect(self._release)
             row.addWidget(b)
-        elif (p.team is None and not p.retired and p in lg.free_agents) or tenders.open_to_offers(lg, p):
+        elif lg.phase == "regular" and lg.user_abbr and (p.waived or p.ps):
+            b = QPushButton("On Waivers…" if p.waived else "Sign off Practice Squad…")
+            b.setObjectName("primary")
+            b.clicked.connect(self._wire)
+            row.addWidget(b)
+        elif (p.team is None and not p.retired and not p.waived and p in lg.free_agents) or tenders.open_to_offers(lg, p):
             b = QPushButton("Offer Sheet…" if p.team else "Offer Contract…")
             b.setObjectName("primary")
             b.clicked.connect(self._offer)
@@ -1095,6 +1100,13 @@ class PlayerPage(DetailPage):
         p = self.p
         if CapMoveDialog(self.main, p).exec() == QDialog.DialogCode.Accepted:
             self.main.refresh_all()
+
+    def _wire(self):
+        """To the waiver wire or the other clubs' practice squads, with him selected."""
+        kind = "waivers" if self.p.waived else "ps"
+        pid = self.p.id
+        self.main.goto("fa")
+        self.main.screens["fa"].show_kind(kind, pid)
 
     def _offer(self):
         if self.p.team:

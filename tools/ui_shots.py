@@ -207,6 +207,13 @@ def main():
         dlg.show()
         shoot(dlg, "columns")
         dlg.close()
+    if wanted("wire") and lg.phase in ("preseason", "regular"):
+        # The waiver wire and the other clubs' practice squads
+        win.goto("fa")
+        for kind in ("waivers", "ps"):
+            win.screens["fa"].show_kind(kind)
+            win.screens["fa"].table.selectRow(0)
+            shoot(win, f"wire_{kind}")
     if wanted("keep"):
         # Tags and tenders, in a league saved in the re-signing window (--save)
         import tenders
