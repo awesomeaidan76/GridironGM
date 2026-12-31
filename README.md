@@ -50,6 +50,10 @@ real NFL football.
 <td><img src="docs/screenshots/draft.png" alt="Draft board"><br><b>Draft board.</b> Scouted estimates, development speed, hype and college honours.</td>
 </tr>
 <tr>
+<td><img src="docs/screenshots/usage.png" alt="Usage tab of a receiver"><br><b>Usage.</b> How a player is used: the staff's read, game-by-game production and splits against the league.</td>
+<td><img src="docs/screenshots/league-money.png" alt="League Money screen"><br><b>League Money.</b> What the league earns, how the clubs share it and the salary cap it pays for.</td>
+</tr>
+<tr>
 <td><img src="docs/screenshots/locker-room.png" alt="Locker room"><br><b>Locker room.</b> Chemistry and what drives it, captains, room roles and partnerships.</td>
 <td><img src="docs/screenshots/home-dark.png" alt="Home screen in the dark theme"><br><b>Light and dark themes.</b> Plus a color-blind friendly palette in Settings.</td>
 </tr>
