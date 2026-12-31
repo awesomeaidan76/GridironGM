@@ -5,6 +5,8 @@ simulation will later be ported to C# inside Unity, so the sim must
 stay UI-free (see `docs/ARCHITECTURE.md`).
 
 ## Running and testing
+- Every quick test file at once, each in its own process: `python tools/run_tests.py` (`--all` adds the slow files,
+  `--ui` the click-through, words pick files: `python tools/run_tests.py revenue tenders`).
 - Play: `python main.py` (Windows users run `Play.bat`, which makes a venv and installs PyQt6).
 - UI smoke test (no display needed, uses the strict fake PyQt6 in `tests/fakeqt`):
   `python tools/ui_test.py` — clicks through every screen over two seasons. Must pass before committing.
