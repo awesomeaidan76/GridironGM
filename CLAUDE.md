@@ -13,6 +13,8 @@ stay UI-free (see `docs/ARCHITECTURE.md`).
   windows (must be 0: a parentless widget shown flashes on Windows as a little box; remove widgets with hide() +
   deleteLater(), never setParent(None), and never setVisible(True) before a widget has a parent). Take
   before and after pictures for every interface change, and look at them.
+- Settings (every one reaches the game, careers keep their own, the window only changes what was changed): `python -m pytest
+  tests/test_settings.py` (~10 s). A new setting needs a line in `settings.SPEC` and a plain description in `glossary.SETTING_DESC`.
 - Look checks (contrast in both themes, bundled fonts and icons, settings upgrade): `python -m pytest tests/test_theme.py`.
   Colors and spacing come from `ui_theme.py` only.
 - Windows app: `python tools/build_app.py` on Windows (or `Build App.bat`, or GitHub > Actions > Windows app). Does this
@@ -23,6 +25,7 @@ stay UI-free (see `docs/ARCHITECTURE.md`).
 - Drawn faces (same person, same face; no effect on the sim's random numbers): `python -m pytest tests/test_faces.py`.
 - Depth chart formations (eleven different men, injured men out, package lists): `python -m pytest tests/test_formation.py`.
 - Running totals of the match view, read from the play-by-play text: `python -m pytest tests/test_live_stats.py`.
+- Match view draws the eleven men a side who are really on the field: `python -m pytest tests/test_match_view.py`.
 - Benching on tape (CPU staffs' read on recent game grades, draft-pick investment, in-game QB pulls):
   `python -m pytest tests/test_benching.py`; starting jobs by years in the league against NFL snap counts, starters
   kept from season to season, QB pulls and tape job changes: `python tools/jobs_probe.py [seasons] [seed]` (~20 s a season).

@@ -196,7 +196,7 @@ def ai_free_agency_wave(lg, max_signings=3):
     random.shuffle(teams)
     teams.sort(key=lambda t: -t.cap_space(lg.salary_cap) * fo.spend_factor(t) * random.uniform(0.6, 1.4))
     aggr = settings["ai_fa_aggression"]
-    eager = max(1.0, aggr)           # above 1 clubs also sign more men, pay more and settle for smaller upgrades
+    eager = max(1.0, aggr)           # above 1 clubs also pay more, save less room and settle for smaller upgrades
     wave = getattr(lg, "fa_wave", 0)
     signed = 0
     for team in teams:
@@ -237,7 +237,7 @@ def ai_free_agency_wave(lg, max_signings=3):
                                                   and 72 <= p.grade < 82 and random.random() < 0.6)]
             if not cands:
                 continue
-            space = team.cap_space(lg.salary_cap) - min_salary(lg.salary_cap) * 4 - fo.cap_reserve(lg, team)
+            space = team.cap_space(lg.salary_cap) - min_salary(lg.salary_cap) * 4 - fo.cap_reserve(lg, team) / eager
             if g is not None and g.t("cap_disc") >= 0.75 and g.t("stars") < 0.45:
                 cands.sort(key=lambda p: -(player_value(p) + fo.fit_ca(team, p)
                                            - asking(lg, p) / lg.salary_cap * 400))
@@ -250,7 +250,7 @@ def ai_free_agency_wave(lg, max_signings=3):
                 if g is not None:
                     mult = 1.0 + (g.t("stars") - 0.5) * 0.12 - (g.t("cap_disc") - 0.5) * 0.10
                 price = int(ask * mult * (1.08 - (appeal - 0.8) * 0.4) * random.uniform(0.95, 1.08)
-                            * (1 + 0.15 * (eager - 1)))
+                            * (1 + 0.2 * (eager - 1)))
                 act = 0.75 + (fo.activity(team) - 0.5) * 0.4
                 if price <= space * min(1.0, spend * eager) and random.random() < act * aggr:
                     sign(lg, team, p, price, contract_length(p))

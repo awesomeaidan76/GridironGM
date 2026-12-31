@@ -1130,8 +1130,8 @@ SETTING_DESC = {
     # AI
     "ai_trade_willingness": "How readily CPU clubs trade with each other and with you. Lower makes them demand more before they "
         "say yes.",
-    "ai_fa_aggression": "How hard CPU clubs chase free agents. Higher means they sign more of them, pay more and leave less "
-        "cap space unused.",
+    "ai_fa_aggression": "How hard CPU clubs chase free agents. Lower means they sign fewer of them; higher means they pay more "
+        "and keep less cap space in hand.",
     "holdout_rate": "How often underpaid stars hold out for a new deal (normally 0-3 a season).",
     "coach_hot_seat": "How quickly owners fire head coaches after bad seasons. 0 means CPU clubs never do. Your own job "
         "doesn't depend on it.",

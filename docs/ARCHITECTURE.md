@@ -80,11 +80,16 @@ real skills. On draft day nobody is selected until you click, so a refilled boar
 feed and running team totals. The engine keeps only final totals, so `live_stats.py` (no UI) adds them up from the
 play-by-play text; a few games drift by a play or two (a fumbled sack's yards are not in the text), and the official
 totals replace them at the final whistle. Games without play diagrams (CPU games, old saves) show the whole field.
+The play is drawn at true scale (one yard is the same length across and up the field; a man's token is about
+a yard and a half wide): the camera holds the formation sideline to sideline and moves up with the ball. Only the man with the ball (or the pass's target) moves; the rest hold their spots. Every man
+shows his position and jersey number, and "On the field" under it lists all 22. The engine adds the passer, the line
+and the defense to each play diagram (`_diag_people`, no random numbers); older diagrams show positions only.
 If the wording of a play changes in the engine, check `live_stats.py` and `tests/test_live_stats.py`.
 
-**The depth chart.** `ui_depth.py` draws the lineup on a field beside the list of the slot you clicked. Which men
-stand where is data in `formation.py` (no UI code): personnel groups and defensive packages, together covering every
-slot, filled in the order the engine uses (one spot per man, package lists set by hand first).
+**The depth chart.** `ui_depth.py` draws the lineup on a field, each starter with his backups in smaller lines under
+him (`formation.backups`), beside the list of the slot you clicked. Which men stand where is data in `formation.py`
+(no UI code): personnel groups and defensive packages, together covering every slot, filled in the order the engine
+uses (one spot per man, package lists set by hand first).
 
 **Faces and badges.** `faces.py` (no UI code) draws a person as SVG from their id with its own dice, so a face is
 always the same, needs nothing in the save and never disturbs the simulation. The parts in `assets/faces/` come from
@@ -629,9 +634,12 @@ the simulation uses it, and the logging takes no random numbers, so results are 
 
 1. **Setup.**
    - Each side gets a game plan from `Team.gameplan()`: coach tendencies, plus what the roster is good at, plus the user's sliders.
-     The planned pass rate is 0.54 + `PASS_LEAN_SPREAD` (0.15) × the coach's pass lean + a roster lean (tanh, ±0.07),
+     The planned pass rate is 0.54 + `PASS_LEAN_SPREAD` (0.10) × the coach's pass lean + a roster lean (tanh, ±0.07),
      squashed smoothly toward 0.24-0.78 (no hard clip), so the run-heaviest and pass-happiest systems land near the
      NFL's historical extremes once game script is added.
+     On 1st and 2nd down the coordinator's habit (`sit_early`) counts by `EARLY_LEAN` (0.5), because his pass lean already
+     carries most of it. Together these keep a season's pass attempts per team spread about as in the NFL (standard
+     deviation 3.5 a game there, about 4.4 here), which is what keeps 50-touchdown passing seasons rare without a cap.
    - Each player gets a **game-day form** value. It comes from consistency, morale, motivation, home field and big-game ability, carried over from his last game (an AR(1) process) so that hot and cold streaks form.
    - The weather is rolled.
 2. **Every snap** (`snap()`):
@@ -925,7 +933,9 @@ change after week 9.
 `tools/dev_probe.py` gives a quicker talent and growth check, and `tests/test_development.py` covers the model.
 
 **Settings.** Match Engine, League, Development and AI settings are stored in each league
-(`League.custom_settings`, activated by `settings.use_league`), like ZenGM's league settings; 1.0
+(`League.custom_settings`, activated by `settings.use_league`), like ZenGM's league settings; a change made inside a
+career stays in it, and the main menu's Settings hold what new careers start with. The salary cap slider moves
+`League.salary_cap` itself, and front office variety rescales today's GMs (`front_office.rescale_personalities`); 1.0
 everywhere is the realistic baseline.
 
 **Contracts** (`negotiation.py`): contracts carry a signing bonus (spread

@@ -468,7 +468,7 @@ class TradeScreen(Screen):
         deadline = settings["trade_deadline_week"]
         closed = (lg.phase == "regular" and lg.week >= deadline) or lg.phase == "playoffs"
         self.set_subtitle("Trades are closed until the season ends." if closed else
-                          f"Trade deadline: before week {deadline}. AI teams value ability, age, "
+                          f"Trade deadline: after week {deadline}. AI teams value ability, age, "
                           f"contract value and their own needs.")
         self._fill_offers()
         self._fill(self.mine, self.user)

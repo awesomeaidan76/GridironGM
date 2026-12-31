@@ -20,7 +20,8 @@ from ui_art import Face, face_icon
 from ui_menu import ShortLabel, label as text_label, panel
 from ui_screens_club import Screen
 from ui_theme import GAP, PAGE, T, accent, attr_color, fill_css, ovr_color, overall_color
-from ui_widgets import ALIGN_CENTER, ALIGN_RIGHT, Card, DataTable, DragTable, cell, clear_layout, h_label, info, ovr_cell, pot_value_cell
+from ui_widgets import (ALIGN_CENTER, ALIGN_RIGHT, Card, DataTable, DragTable, cell, clear_layout, divider, h_label,
+                        info, ovr_cell, pot_value_cell)
 
 # ── Depth chart ───────────────────────────────────────────────────────────────
 
@@ -37,77 +38,116 @@ def slot_name(slot):
 
 
 class Spot(QPushButton):
-    """One man on the field: his face, spot, name and rating there."""
+    """One spot on the field: the starter (face, spot, name, rating there), the injured starter he replaces, and
+    the men behind him in a smaller line each."""
 
-    def __init__(self, field, slot, label, p, rating, tag="", picked=False):
+    HEAD, ROW, TAG = 46, 17, 17
+
+    def __init__(self, field, slot, label, p, rating, tag="", picked=False, behind=()):
         super().__init__(field)
         self.pid = p.id if p is not None else None
         self.field, self.slot = field, slot
         self.setObjectName("spoton" if picked else "spothurt" if tag else "spot")
         self.clicked.connect(lambda _c=False: field.on_pick(slot, self.pid))
-        row = QHBoxLayout(self)
-        row.setContentsMargins(6, 3, 6, 3)
+        box = QVBoxLayout(self)
+        box.setContentsMargins(6, 4, 6, 4)
+        box.setSpacing(0)
+        row = QHBoxLayout()
+        row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(6)
-        self.face = Face(p, field.team, 34) if p is not None else None
+        self.face = Face(p, field.team, 32) if p is not None else None
         if self.face is not None:
             row.addWidget(self.face)
         col = QVBoxLayout()
-        col.setSpacing(0)
-        top = QHBoxLayout()
-        top.setSpacing(4)
-        top.addWidget(ShortLabel(label, "muted"), 1)
-        col.addLayout(top)
-        col.addWidget(ShortLabel(p.name.split(" ", 1)[-1] if p is not None else "Nobody", "strong"))
-        row.addLayout(col, 1)
+        col.setSpacing(1)
+        col.addWidget(ShortLabel(p.name.split(" ", 1)[-1] if p is not None else "Nobody", "spotname"))
+        sub_row = QHBoxLayout()
+        sub_row.setSpacing(4)
+        sub_row.addWidget(ShortLabel(label.upper(), "spotpos"), 1)
         if p is not None:
             chip = QLabel(str(rating))
             chip.setObjectName("spotovr")
             chip.setAlignment(ALIGN_CENTER)
-            chip.setFixedWidth(28)
+            chip.setFixedSize(26, 17)
             chip.setStyleSheet(fill_css(overall_color(rating)))
-            top.addWidget(chip)
+            sub_row.addWidget(chip)
+        col.addLayout(sub_row)
+        row.addLayout(col, 1)
+        box.addLayout(row)
+        self.tag = None
+        if tag:
+            self.tag = ShortLabel(tag, "spottag")
+            box.addWidget(self.tag)
+        # The men behind him, smaller
+        self.rows = []
+        for k, q in enumerate(behind):
+            line = QWidget()
+            line.setObjectName("spotbk")
+            r = QHBoxLayout(line)
+            r.setContentsMargins(0, 0, 0, 0)
+            r.setSpacing(4)
+            r.addWidget(ShortLabel(q.name.split(" ", 1)[-1], "spotbkname"), 1)
+            v = field.rating(q, slot)
+            r.addWidget(text_label(str(v), "spotbkovr", ovr_color(v), ALIGN_RIGHT))
+            line.setFixedHeight(self.ROW)
+            box.addWidget(line)
+            self.rows.append(line)
+        if p is not None:
+            more = "".join(f"\nBehind him: {q.name} ({field.rating(q, slot)})" for q in behind)
             self.setToolTip(f"{p.name} ({p.position}, {p.ovr} OVR) at {slot_name(slot).lower()}: {rating}"
-                            + (f"\n{tag}" if tag else "") + "\nClick for this slot's list, double-click for his profile.")
+                            + (f"\nStarting in place of {tag}" if tag else "") + more
+                            + "\nClick for this slot's list, double-click for his profile.")
 
     def mouseDoubleClickEvent(self, event):
         if self.pid is not None:
             self.field.on_open(self.pid)
 
-    def fit_to(self, width):
+    def full_height(self, rows=None):
+        """Height with `rows` of the men behind him shown (all of them by default)."""
+        n = len(self.rows) if rows is None else min(rows, len(self.rows))
+        return self.HEAD + (self.TAG if self.tag is not None else 0) + (self.ROW * n + 4 if n else 0)
+
+    def fit_to(self, width, height):
+        """Show the face and as many of the men behind him as the space allows; returns the height used."""
         if self.face is not None:
             self.face.setVisible(width >= 118)
+        n = len(self.rows)
+        while n and self.full_height(n) > height:
+            n -= 1
+        for k, line in enumerate(self.rows):
+            line.setVisible(k < n)
+        return self.full_height(n)
 
 
 class Field(QWidget):
-    """Your lineup standing on the field. on_pick(slot, player id) is called when a man is clicked."""
+    """Your lineup standing on a strip of field. on_pick(slot, player id) is called when a man is clicked."""
+
+    YARDS = 22                          # yards of field shown top to bottom
 
     def __init__(self, on_pick, on_open):
         super().__init__()
         self.on_pick, self.on_open = on_pick, on_open
         self.team = None
-        self.spots = []                 # [(Spot, across, down, tag label or None)]
-        self.note = ""
+        self.spots = []                 # [(Spot, across, down)]
         self.setMinimumSize(420, 330)
 
-    def show_lineup(self, team, men, players, note, hurt, slot, pid):
-        """hurt: {index in men: note about the injured man he replaces}."""
-        for w, _x, _y, tag in self.spots:
-            for old in (w, tag):
-                if old is not None:
-                    old.hide()
-                    old.deleteLater()
-        self.team, self.note, self.spots = team, note, []
+    @staticmethod
+    def rating(p, slot):
+        return p.return_rating if slot in RETURN_SLOTS else p.ovr_at(slot)
+
+    def show_lineup(self, team, men, players, hurt, slot, pid, behind=None):
+        """hurt: {index in men: the injured starter he replaces}; behind: the men behind each spot."""
+        for w, _x, _y in self.spots:
+            w.hide()
+            w.deleteLater()
+        self.team, self.spots = team, []
+        behind = behind or [[] for _ in men]
         picked = [i for i, (m, p) in enumerate(zip(men, players)) if m[0] == slot and p is not None and p.id == pid]
         for i, (m, p) in enumerate(zip(men, players)):
-            rating = 0 if p is None else p.return_rating if m[0] in RETURN_SLOTS else p.ovr_at(m[0])
-            w = Spot(self, m[0], m[1], p, rating, hurt.get(i, ""), i in picked)
-            tag = None
-            if i in hurt:
-                tag = QLabel(hurt[i], self)
-                tag.setObjectName("spottag")
-                tag.show()
+            rating = 0 if p is None else self.rating(p, m[0])
+            w = Spot(self, m[0], m[1], p, rating, hurt.get(i, ""), i in picked, behind[i])
             w.show()
-            self.spots.append((w, m[2], m[3], tag))
+            self.spots.append((w, m[2], m[3]))
         self._place()
         self.update()
 
@@ -117,28 +157,48 @@ class Field(QWidget):
 
     def _place(self):
         w, h = self.width(), self.height()
-        cw, ch = min(168, int(w / 5) - 8), 46
-        for spot, x, y, tag in self.spots:
+        # As wide as the two closest men on about the same line allow
+        gaps = [abs(x2 - x) for _s, x, y in self.spots for _s2, x2, y2 in self.spots if x2 != x and abs(y2 - y) < 0.15]
+        cw = min(176, int(w * min(gaps + [0.25])) - 10)
+        top0, bottom = 10, 10
+        rows = sorted({y for _s, _x, y in self.spots})
+        # Room for each card: down to the next row that has a card beside it
+        for spot, x, y in self.spots:
             left = max(4, min(w - cw - 4, int(w * x - cw / 2)))
-            top = max(28, int(30 + (h - 30 - ch) * y))
+            below = [y2 for s2, x2, y2 in self.spots if y2 > y and abs(x2 - x) * w < cw + 6]
+            y_next = min(below) if below else None
+            head = Spot.HEAD
+            top = int(top0 + (h - top0 - bottom - head) * y) if len(rows) > 1 else top0
+            limit = (int(top0 + (h - top0 - bottom - head) * y_next) - 6 if y_next is not None else h - bottom) - top
+            ch = spot.fit_to(cw, limit)
+            top = max(top0, min(top, h - bottom - ch))
             spot.setGeometry(left, top, cw, ch)
-            spot.fit_to(cw)
-            if tag is not None:
-                tag.adjustSize()
-                tag.move(max(4, min(w - tag.width() - 4, left)), top + ch + 1)
 
     def paintEvent(self, event):
         q = QPainter(self)
+        q.setRenderHint(QPainter.RenderHint.Antialiasing)
         w, h = self.width(), self.height()
         q.fillRect(0, 0, w, h, QColor(T("turf")))
-        step = max(30, h // 9)
-        for i, y in enumerate(range(0, h, step)):
-            if i % 2:
-                q.fillRect(0, y, w, step, QColor(T("turf_alt")))
-            q.setPen(QPen(QColor(255, 255, 255, 60), 1))
-            q.drawLine(0, y, w, y)
-        q.setPen(QColor("#ffffff"))
-        q.drawText(12, 20, self.note)
+        yd = h / self.YARDS
+        # Mowing stripes every five yards
+        for k in range(0, self.YARDS + 5, 5):
+            if (k // 5) % 2:
+                q.fillRect(0, int(k * yd), w, int(5 * yd) + 1, QColor(T("turf_alt")))
+        line = QColor(255, 255, 255, 70)
+        tick = QColor(255, 255, 255, 55)
+        for k in range(self.YARDS + 1):
+            y = int(k * yd)
+            if k % 5 == 0:
+                q.setPen(QPen(line, 2))
+                q.drawLine(0, y, w, y)
+            else:
+                q.setPen(QPen(tick, 1))
+                for x in (0, w * 0.36, w * 0.64, w - 9):
+                    q.drawLine(int(x), y, int(x) + 9, y)
+        # Sidelines
+        q.setPen(QPen(QColor(255, 255, 255, 110), 3))
+        q.drawLine(1, 0, 1, h)
+        q.drawLine(w - 2, 0, w - 2, h)
         q.end()
 
 
@@ -154,29 +214,32 @@ class DepthChartScreen(Screen):
         both = QHBoxLayout(page)
         both.setContentsMargins(0, 0, 0, 0)
         both.setSpacing(1)
-        # Left: the field, its formations and the rotation
+        # Left: the unit and formation pickers over the field
         left = QVBoxLayout()
         left.setSpacing(0)
         bar = QWidget()
         bar.setObjectName("fieldbar")
-        self.form_row = QHBoxLayout(bar)
-        self.form_row.setContentsMargins(10, 5, 10, 5)
+        bars = QVBoxLayout(bar)
+        bars.setContentsMargins(10, 6, 10, 6)
+        bars.setSpacing(5)
+        self.form_row = QHBoxLayout()
         self.form_row.setSpacing(5)
+        self.kind_row = QHBoxLayout()
+        self.kind_row.setSpacing(5)
+        bars.addLayout(self.form_row)
+        bars.addLayout(self.kind_row)
         self.unit, self.form = "off", "11"
         left.addWidget(bar)
         self.field = Field(self._pick_spot, self.main.open_player)
         left.addWidget(self.field, 1)
-        bar = QWidget()
-        bar.setObjectName("fieldbar")
-        self.kind_row = QHBoxLayout(bar)
-        self.kind_row.setContentsMargins(10, 5, 10, 5)
-        self.kind_row.setSpacing(5)
-        left.addWidget(bar)
-        rest, low = panel(margins=(10, 7, 10, 7))
-        left.addWidget(rest)
         both.addLayout(left, 1)
         # Right: one slot's list
-        side, mid = panel(margins=(10, 8, 10, 8))
+        inner, mid = panel(margins=(10, 8, 10, 8))
+        side = QScrollArea()                 # scrolls only when the window is too short for all of it
+        side.setWidgetResizable(True)
+        side.setFrameShape(QScrollArea.Shape.NoFrame)
+        side.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        side.setWidget(inner)
         self.side = side
         both.addWidget(side)
         top = QHBoxLayout()
@@ -205,43 +268,12 @@ class DepthChartScreen(Screen):
         self.order.setToolTip("Right-click a player to move him to this position for good, train it as his "
                               "second position, or open his profile.")
         self.order.itemSelectionChanged.connect(self._show_fit)
-        mid.addWidget(self.order, 1)
+        mid.addWidget(self.order, 3)
         self.fit_note = QLabel("")
         self.fit_note.setObjectName("muted")
         self.fit_note.setWordWrap(True)
         self.fit_note.setTextFormat(Qt.TextFormat.RichText)
         mid.addWidget(self.fit_note)
-        self.compare = QGridLayout()
-        self.compare.setContentsMargins(0, 4, 0, 4)
-        self.compare.setHorizontalSpacing(10)
-        self.compare.setVerticalSpacing(2)
-        self.compare.setColumnStretch(0, 1)
-        mid.addLayout(self.compare)
-        rot = QHBoxLayout()
-        rot.addWidget(QLabel("Rotation:"))
-        self.rot_combo = QComboBox()
-        for key, label in (("coach", "Head coach's style"), ("none", "Starters play every snap"),
-                           ("light", "Light rotation"), ("normal", "Normal rotation"),
-                           ("heavy", "Heavy rotation (keep them fresh)")):
-            self.rot_combo.addItem(label, key)
-        self.rot_combo.currentIndexChanged.connect(lambda _i: self._rotation_changed())
-        rot.addWidget(self.rot_combo)
-        rot.addWidget(QLabel("Injured players:"))
-        self.inj_combo = QComboBox()
-        for key, label in (("coach", "Head coach decides"), ("ride", "Play through it when they can"),
-                           ("protect", "Protect them (questionable players sit)")):
-            self.inj_combo.addItem(label, key)
-        self.inj_combo.setToolTip("Who plays through a questionable injury (one game left on the clock) or "
-                                  "goes back in after a knock, and how big a lead it takes to send in the "
-                                  "backups in the final minute.")
-        self.inj_combo.currentIndexChanged.connect(lambda _i: self._injury_policy_changed())
-        rot.addWidget(self.inj_combo)
-        rot.addStretch(1)
-        low.addLayout(rot)
-        self.rot_note = QLabel("")
-        self.rot_note.setObjectName("muted")
-        self.rot_note.setWordWrap(True)
-        low.addWidget(self.rot_note)
         btns = QHBoxLayout()
         for label, fn, tip in (
                 ("▲ Up", lambda: self._move(-1), "Move up (Ctrl+Up). You can also drag players."),
@@ -268,6 +300,44 @@ class DepthChartScreen(Screen):
             btns2.addWidget(b)
         btns2.addStretch(1)
         mid.addLayout(btns2)
+        mid.addSpacing(6)
+        self.compare = QGridLayout()
+        self.compare.setContentsMargins(0, 0, 0, 0)
+        self.compare.setHorizontalSpacing(10)
+        self.compare.setVerticalSpacing(2)
+        self.compare.setColumnStretch(0, 1)
+        mid.addLayout(self.compare)
+        mid.addStretch(1)
+        mid.addWidget(divider())
+        rules = QGridLayout()
+        rules.setContentsMargins(0, 4, 0, 0)
+        rules.setHorizontalSpacing(8)
+        rules.setVerticalSpacing(4)
+        rules.setColumnStretch(1, 1)
+        rules.addWidget(h_label("Game day", "h3"), 0, 0, 1, 2)
+        rules.addWidget(text_label("Rotation", "sub"), 1, 0)
+        self.rot_combo = QComboBox()
+        for key, label in (("coach", "Head coach's style"), ("none", "Starters play every snap"),
+                           ("light", "Light rotation"), ("normal", "Normal rotation"),
+                           ("heavy", "Heavy rotation (keep them fresh)")):
+            self.rot_combo.addItem(label, key)
+        self.rot_combo.currentIndexChanged.connect(lambda _i: self._rotation_changed())
+        rules.addWidget(self.rot_combo, 1, 1)
+        rules.addWidget(text_label("Injured players", "sub"), 2, 0)
+        self.inj_combo = QComboBox()
+        for key, label in (("coach", "Head coach decides"), ("ride", "Play through it when they can"),
+                           ("protect", "Protect them (questionable players sit)")):
+            self.inj_combo.addItem(label, key)
+        self.inj_combo.setToolTip("Who plays through a questionable injury (one game left on the clock) or "
+                                  "goes back in after a knock, and how big a lead it takes to send in the "
+                                  "backups in the final minute.")
+        self.inj_combo.currentIndexChanged.connect(lambda _i: self._injury_policy_changed())
+        rules.addWidget(self.inj_combo, 2, 1)
+        mid.addLayout(rules)
+        self.rot_note = QLabel("")
+        self.rot_note.setObjectName("muted")
+        self.rot_note.setWordWrap(True)
+        mid.addWidget(self.rot_note)
         self.tabs.addTab(page, "Formation")
 
         mpage = QWidget()
@@ -294,7 +364,7 @@ class DepthChartScreen(Screen):
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
-        self.side.setFixedWidth(max(470, min(610, int(self.width() * 0.45))))
+        self.side.setFixedWidth(max(490, min(610, int(self.width() * 0.44))))
 
     def _slot(self):
         return self.slots.currentData() or "QB"
@@ -305,24 +375,34 @@ class DepthChartScreen(Screen):
     # ── The field ────────────────────────────────────────────────────────────
 
     def _show_formations(self):
-        """The buttons above the field (offense, defense, special teams) and below it (that unit's formations)."""
+        """The buttons above the field: offense, defense, special teams, then that unit's formations."""
         clear_layout(self.form_row)
         clear_layout(self.kind_row)
         for unit, name in (("off", "Offense"), ("def", "Defense"), ("st", "Special Teams")):
-            self._form_button(self.form_row, name, unit == self.unit, lambda unit=unit: self._set_formation(unit))
-        for name, what, _men in formation.FORMATIONS[self.unit]:
-            self._form_button(self.kind_row, name, name == self.form, lambda n=name: self._set_formation(self.unit, n), what)
-        self.kind_row.addStretch(1)
+            self._form_button(self.form_row, name, unit == self.unit, lambda unit=unit: self._set_formation(unit),
+                              obj="unitbtn")
         self.form_row.addStretch(1)
         self.warn_link = QPushButton("")
         self.warn_link.setObjectName("link")
         self.warn_link.setToolTip("Players out of position or starting twice. Click for the whole lineup.")
         self.warn_link.clicked.connect(lambda _c=False: self.show_game_day())
         self.form_row.addWidget(self.warn_link)
+        what = ""
+        forms = formation.formations(self.user, self.unit) if self.lg is not None else formation.FORMATIONS[self.unit]
+        for name, desc, _men in forms:
+            if self.unit != "st":
+                self._form_button(self.kind_row, name, name == self.form,
+                                  lambda n=name: self._set_formation(self.unit, n), desc)
+            if name == self.form:
+                what = desc
+        self.form_note = ShortLabel(what if self.unit == "st" else
+                                    f"{self.form}{' personnel' if self.form.isdigit() else ''} · {what}", "muted")
+        self.kind_row.addSpacing(6)
+        self.kind_row.addWidget(self.form_note, 1)
 
-    def _form_button(self, row, text, on, fn, tip=""):
+    def _form_button(self, row, text, on, fn, tip="", obj="chipbtn"):
         b = QPushButton(text)
-        b.setObjectName("chipbtn")
+        b.setObjectName(obj)
         b.setCheckable(True)
         b.setChecked(on)
         b.setToolTip(tip)
@@ -350,16 +430,17 @@ class DepthChartScreen(Screen):
         team, slot = self.user, self._slot()
         self.unit, self.form = formation.where(slot, self.unit, self.form)
         self._show_formations()
-        _name, what, men = next(f for f in formation.formations(team, self.unit) if f[0] == self.form)
+        men = next(f[2] for f in formation.formations(team, self.unit) if f[0] == self.form)
         got = self._gd_projection() if self.lg.phase in ("regular", "playoffs") else None
         if got is not None:
             rr.set_inactives(self.lg, team, got["ids"], got["eqb"])
         try:
             players = formation.lineup(team, men)
+            behind = formation.backups(team, men, players)
         finally:
             if got is not None:
                 rr.clear_inactives(team)
-        # Beside the man who steps in: the starter who is out
+        # In the card of the man who steps in: the starter who is out
         hurt, told = {}, set()
         for s in dict.fromkeys(m[0] for m in men):
             if s in RETURN_SLOTS:
@@ -370,11 +451,10 @@ class DepthChartScreen(Screen):
                 wk = (p.injury or {}).get("weeks", 0)
                 told.add(p.id)
                 hurt[i] = f"{p.name.split(' ', 1)[-1]} " + (f"out {wk} wk" if 0 < wk < 18 else "out")
-        note = what if self.unit == "st" else f"{self.form}{' personnel' if self.form.isdigit() else ''} · {what}"
         pid = self.order.selected_key()
         if pid is None:
             pid = next((p.id for m, p in zip(men, players) if m[0] == slot and p is not None), None)
-        self.field.show_lineup(team, men, players, note, hurt, slot, pid)
+        self.field.show_lineup(team, men, players, hurt, slot, pid, behind)
         n = self.n_warnings
         self.warn_link.setText(f"{n} warning{'s' if n != 1 else ''} ›" if n else "")
 
@@ -389,7 +469,7 @@ class DepthChartScreen(Screen):
             men = men[:2] + [p]
         if not men:
             return
-        keys = RETURN_SKILLS if slot in RETURN_SLOTS else key_attributes(packages.base_of(slot), 9)
+        keys = RETURN_SKILLS if slot in RETURN_SLOTS else key_attributes(packages.base_of(slot), 10)
         self.compare.addWidget(h_label("Compare", "h3"), 0, 0)
         for c, q in enumerate(men, 1):
             self.compare.addWidget(text_label(q.name.split(" ", 1)[-1], "strong", accent() if q is p else None,
@@ -408,11 +488,7 @@ class DepthChartScreen(Screen):
         """(players on this slot's list in order, everyone else when the Everyone box is ticked)."""
         team = self.user
         if slot in RETURN_SLOTS:
-            order = team.depth_overrides.get(slot, [])
-            rank = {pid: i for i, pid in enumerate(order)}
-            pool = [p for p in team.roster if not p.ps and
-                    (p.position in ("RB", "WR", "CB", "S") or p.id in rank)]
-            listed = sorted(pool, key=lambda p: (rank.get(p.id, 999), -p.return_rating))
+            listed = formation.return_order(team, slot)
         else:
             listed = team.full_depth(slot)
         others = []
@@ -481,9 +557,9 @@ class DepthChartScreen(Screen):
             elif starter and pkg:
                 status, col = "In the package", None
             elif starter and elsewhere:
-                status, col = f"Starter (also starts at {', '.join(elsewhere)})", T("warn")
+                status, col = f"Also starts at {', '.join(elsewhere)}", T("warn")
             else:
-                status, col = ("Starter" if starter else ""), None
+                status, col = "", None             # starters stand out by name (bold, in the accent color)
             worn = sub.load_label(p.load) if not p.injury else ""
             if worn:
                 status = f"{status} · {worn}" if status else worn
@@ -504,7 +580,8 @@ class DepthChartScreen(Screen):
             rows.append([cell((f"{i + 1} 🔒" if p.id in locks else i + 1) if on_list else "—", i,
                               tip="Locked: auto sort never moves him" if p.id in locks else None),
                          cell(p.name, bold=starter, color=accent() if starter else None,
-                              tip=f"Age {p.age}, stamina {p.attrs.get('stamina', 0)}", icon=face_icon(p, team)),
+                              tip=("Starter. " if starter else "") + f"Age {p.age}, stamina {p.attrs.get('stamina', 0)}",
+                              icon=face_icon(p, team)),
                          cell(p.position + ("*" if p.converted_from else ""),
                               color=None if own else T("warn"), tip=pos_tip),
                          ovr_cell(self._rating(p, slot)), pot, self._fit_cell(p, slot),
@@ -512,6 +589,13 @@ class DepthChartScreen(Screen):
                          cell(status, color=col, tip=status or None)])
             keys.append(p.id)
         self.order.set_rows(rows, keys)
+        # As tall as its rows, no taller: what is below follows straight on
+        row_h = self.order.verticalHeader().defaultSectionSize()
+        cols = range(self.order.columnCount())
+        wide = sum(self.order.columnWidth(c) for c in cols if not self.order.isColumnHidden(c))
+        bar = 12 if wide > self.order.viewport().width() else 0         # room for the sideways scroll bar
+        self.order.setMinimumHeight(row_h * min(6, len(rows)) + 34 + bar)
+        self.order.setMaximumHeight(row_h * max(1, len(rows)) + 34 + bar)
         self._show_rotation(slot)
         self._lineup()
         self._show_fit()
@@ -520,6 +604,10 @@ class DepthChartScreen(Screen):
     def _show_fit(self):
         """Why the selected player is rated what he is at this slot, and the men beside him."""
         self._show_compare()
+        self._write_fit_note()
+        self.fit_note.setVisible(bool(self.fit_note.text()))
+
+    def _write_fit_note(self):
         slot = self._slot()
         pid = self.order.selected_key()
         p = self.user.get_player(pid) if pid is not None else None

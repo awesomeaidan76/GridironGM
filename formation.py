@@ -110,3 +110,33 @@ def lineup(team, men):
                 done.add(s)
                 take(s)
     return [got.get(i) for i in range(len(men))]
+
+
+def backups(team, men, players, per=2):
+    """Up to `per` men behind each spot, parallel to `men`: the next healthy, dressed men on that spot's list who
+    are not on the field. Spots that share a slot take its backups in turn (the left tackle the third tackle, the
+    right tackle the fourth); each man is shown once, base slots before packages. Kickers and punters get none."""
+    on = {p.id for p in players if p is not None}
+    shown, out = set(), [[] for _ in men]
+    slots = list(dict.fromkeys(m[0] for m in men if m[0] not in ("K", "P")))
+    for slot in sorted(slots, key=packages.is_package):
+        spots = [i for i, m in enumerate(men) if m[0] == slot]
+        base = packages.base_of(slot)
+        if slot in RETURN_SLOTS:
+            pool = [p for p in return_order(team, slot) if not (p.is_injured or p.ir or p.holdout or p.inactive)]
+        else:
+            pool = team.depth(slot) + (team.depth(base) if base != slot else [])
+        pool = [p for k, p in enumerate(pool) if p.id not in on and p.id not in shown and p not in pool[:k]]
+        for k, p in enumerate(pool[:per * len(spots)]):
+            out[spots[k % len(spots)]].append(p)
+            shown.add(p.id)
+    return out
+
+
+def return_order(team, slot):
+    """Everyone who could return kicks, injured men included, in the order the club turns to them: the list set by
+    hand first; without one, the man it uses now and then the best returners, stars last."""
+    rank = {pid: i for i, pid in enumerate(team.depth_overrides.get(slot) or [])}
+    first = None if rank else team.returner(slot)
+    pool = [p for p in team.roster if not p.ps and (p.position in ("RB", "WR", "CB", "S") or p.id in rank)]
+    return sorted(pool, key=lambda p: (p is not first, rank.get(p.id, 999), -team.return_score(p)))

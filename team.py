@@ -22,7 +22,7 @@ from packages import PACKAGE_SLOTS
 # position only goes ahead of a natural player when he is clearly better there
 NATURAL_BONUS = 8.0
 SCHEME_DEPTH = 0.5      # share of a player's scheme OVR edge a CPU coach counts when ordering the depth chart
-PASS_LEAN_SPREAD = 0.15   # pass-rate points per unit of the coach's pass lean (-1 run heavy .. +1 pass heavy)
+PASS_LEAN_SPREAD = 0.10   # pass-rate points per unit of the coach's pass lean (-1 run heavy .. +1 pass heavy)
 
 # When a position runs dry (injuries), who can fill in
 FALLBACK = {
@@ -426,6 +426,13 @@ class Team:
             out += rest[:n - len(out)]
         return out
 
+    def return_score(self, p):
+        """How keen the club is to have him return kicks: teams avoid using their stars."""
+        if p.ca >= 160:
+            return p.return_rating - 12
+        # a CPU staff gives a known return man the job in a close call
+        return p.return_rating + (sub.REP_RETURN * sub.rep_edge(p.reputation) if self.staff_run else 0.0)
+
     def returner(self, kind="KR"):
         key = kind
         order = self.depth_overrides.get(key)
@@ -438,13 +445,7 @@ class Team:
                  and p.position in ("RB", "WR", "CB", "S")]
         if not cands:
             cands = [p for p in self.roster if not p.is_injured and _active(p)]
-        # Teams avoid using their stars as returners
-        def score(p):
-            if p.ca >= 160:
-                return p.return_rating - 12
-            # a CPU staff gives a known return man the job in a close call
-            return p.return_rating + (sub.REP_RETURN * sub.rep_edge(p.reputation) if self.staff_run else 0.0)
-        cands.sort(key=score, reverse=True)
+        cands.sort(key=self.return_score, reverse=True)
         if kind == "PR" and len(cands) > 1:
             return cands[1] if cands[1].return_rating >= cands[0].return_rating - 3 \
                 else cands[0]
@@ -514,8 +515,8 @@ class Team:
         roster_lean = 0.07 * math.tanh((pass_score - run_score) / 150.0 / 0.07) * adapt
 
         plan = {
-            # Coach philosophy moves the pass rate about 15 points either way: the run-heaviest
-            # and pass-happiest NFL offences sit roughly 0.40 and 0.68 in dropbacks
+            # Coach philosophy moves the planned pass rate about 10 points either way; his
+            # situational habits and the score widen that on the field
             "pass_rate": 0.54 + PASS_LEAN_SPREAD * t["pass_lean"] + roster_lean,
             "deep": t["deep"],
             "outside": t["outside"],

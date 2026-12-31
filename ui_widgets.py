@@ -570,6 +570,8 @@ class DataTable(QTableWidget):
         for group in self.optional:
             hide = spare < 0
             for name in group:
+                if name not in self.columns:       # switched off in Settings
+                    continue
                 i = self.columns.index(name)
                 self.setColumnHidden(i, hide)
                 if hide:

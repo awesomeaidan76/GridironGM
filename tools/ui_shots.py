@@ -179,6 +179,7 @@ def main():
     win.show()
     app.processEvents()
     all_cut = all_names = 0
+    overlaps = []
     for key in ui_main.SCREENS:
         if not wanted(key):
             continue
@@ -197,6 +198,25 @@ def main():
         shoot(win, "player")
         win.open_player(max((p for p in lg.user_team.roster if p.position == "QB"), key=lambda p: p.ovr).id)
         shoot(win, "player_qb")
+    if wanted("depth"):
+        # The depth chart's other units and a two-back set
+        win.goto("depth")
+        dc = win.screens["depth"]
+        for unit, name, pic in (("def", None, "depth_defense"), ("def", "Nickel", "depth_nickel"),
+                                ("off", "21", "depth_21"), ("st", None, "depth_st")):
+            dc._set_formation(unit, name)
+            shoot(win, pic)
+        # No two men on the field may cover each other, in any formation
+        import formation
+        for unit, forms in formation.FORMATIONS.items():
+            for name, _what, _men in forms:
+                dc._set_formation(unit, name)
+                app.processEvents()
+                boxes = [s[0].geometry() for s in dc.field.spots]
+                if any(a.intersects(b) for i, a in enumerate(boxes) for b in boxes[:i]):
+                    overlaps.append(f"{unit} {name}")
+        print(f"depth chart formations with overlapping men: {len(overlaps)} {', '.join(overlaps)}")
+        dc._set_formation("off")
     if wanted("usage"):
         # The Usage tab for a receiver, a back, a passer and a cover man (the busiest at your club)
         for pos, stat in (("WR", "targets"), ("RB", "rush_att"), ("QB", "pass_att"), ("CB", "tgt_allowed")):
@@ -272,7 +292,7 @@ def main():
     print(f"stray windows that flashed open: {len(watch.seen)}")
     for name in sorted(set(watch.seen))[:20]:
         print("   ", name)
-    return 1 if watch.seen else 0
+    return 1 if watch.seen or overlaps else 0
 
 
 def user_result(lg, has_live_data):
