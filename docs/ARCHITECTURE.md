@@ -1021,7 +1021,7 @@ Reading it: `box_score`/`rank_class` give the box-score standing in the class (`
 `reads` gives the level the numbers imply put back in context (`adj`) and at face value (`raw`). A club's read
 (`club_read`) mixes them by its GM's analytics trait (`mix_of`) with an error that shrinks as it scouts him;
 `board_shift` moves its film estimate by `BOARD_WEIGHT` of the gap (times `INFORMATIVE` by position, at most
-`BOARD_MAX`) and docks `INJURY_DOCK` per college game missed (at most 4). The media board adds `media_points`; college
+`BOARD_MAX`). The media board adds `media_points`; college
 awards (`reputation.prospect_hype`) go to the best final seasons on paper (`honour_score`). Veterans without a career
 (new leagues, old saves) get one on demand (`ensure`), keeping their school. Measured on 6 drafts with and without
 `board_shift`: how well picks follow true potential and how many sleepers go drafted do not change beyond noise.
@@ -1262,6 +1262,22 @@ Rules and prices only; what CPU clubs want is in `front_office.py` (constants ne
 - The fifth-year option lives in the contract: `option` ("used" or "declined") and `next_salary`, which `negotiation.tick` turns into
   his salary when the option season starts. `negotiation.yearly` gives the cap hit of each season.
 - `tools/cap_probe.py` counts all of this over seasons.
+
+### Before the draft: `homework.py`
+
+- Truth, written with the class (`build_class`, own random numbers): `Player.college_trouble` (suspended, likelier for low work
+  rate and temperament; or arrested without a charge, which says nothing) and `Player.old_injury` (region and a lasting extra
+  risk, from a college injury of `SERIOUS`+ games). `injuries._recur` never lets that region fall below it.
+- What a club sees: `traits`/`read` (character, shrunk toward ordinary by the error left), `medical` (exam error around the old
+  injury's risk), both from a fixed draw per club and player, so a visit narrows the same view instead of rolling a new one.
+  Screens show an unsigned rookie's personality through `seen_traits`, never `Player.hidden`.
+- `League.visits`: `VISITS` a club from `season_end` to the first pick (`is_open`). CPU clubs choose in `combine_week`; the user's
+  scouts fill what he leaves in `draft_day`.
+- `board_points` moves a CPU club's board (`draft.board_value`), more for cautious GMs; `media_points` moves the media board for
+  what is public.
+- `opinions`/`split`: each scout's own number around the club's estimate, which stays as it was. `record_arguments` keeps every
+  club's splits of the class in `League.scout_calls`; `judge_arguments` settles them three seasons later (`Scout.right/wrong`).
+- `Player.draft_report`: what the user's staff believed on the day.
 
 ### Waivers and other clubs' practice squads: `waivers.py`
 

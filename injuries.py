@@ -261,6 +261,10 @@ def _type_weights(event, pos):
 
 def _recur(p):
     rec = getattr(p, "recur", None) or {}
+    old = p.old_injury                         # a college injury that never healed right (homework.py)
+    if old:
+        rec = dict(rec)
+        rec[old["region"]] = max(rec.get(old["region"], 0.0), old["risk"])
     r = getattr(p, "recovery", None)
     if r:
         rec = dict(rec)
@@ -523,7 +527,9 @@ def add_recurrence(p, inj):
 
 def prone_label(p):
     """The staff's word on a body part that keeps going (strongest recurrence), or ''."""
-    rec = getattr(p, "recur", None) or {}
+    rec = dict(getattr(p, "recur", None) or {})
+    if p.old_injury:
+        rec[p.old_injury["region"]] = max(rec.get(p.old_injury["region"], 0.0), p.old_injury["risk"])
     if not rec:
         return ""
     region, v = max(rec.items(), key=lambda kv: kv[1])

@@ -13,6 +13,7 @@ from PyQt6.QtWidgets import (QDialog, QHBoxLayout, QLabel, QLineEdit, QPushButto
                              QVBoxLayout, QWidget)
 
 import grades
+import homework
 import injuries as inj_mod
 import tenders
 import ui_state
@@ -182,7 +183,7 @@ COLUMNS = [
     ("Exp", "Player", lambda p, c: p.years_pro),
     ("Drafted", "Player", _drafted),
     ("College", "Player", lambda p, c: p.college or ""),
-    ("Personality", "Player", lambda p, c: personality(p)),
+    ("Personality", "Player", lambda p, c: personality(p, homework.seen_traits(c.lg, c.user, p))),
     ("Archetype", "Player", lambda p, c: p.archetype or ""),
 
     ("OVR", "Ratings", lambda p, c: ovr_cell(c.ovr(p), c.show)),

@@ -46,6 +46,9 @@ stay UI-free (see `docs/ARCHITECTURE.md`).
   `python -m pytest tests/test_locker_room.py`.
 - Waivers and players signed off other practice squads (moves a season against the NFL, who they are, whether they play):
   `python tools/wire_probe.py [seasons] [seed]` (~30 s a season; run seeds in parallel); tests `python -m pytest tests/test_waivers.py`.
+- Pre-draft homework (visits, character and medical reads, scouts' arguments; each class drafted with and without it, against
+  the NFL's slides): `python tools/homework_probe.py [classes] [seed]` (~70 s for 5; run seeds in parallel); tests
+  `python -m pytest tests/test_homework.py`.
 - Home crowds, rest and travel (home win rate against the NFL's, edge by atmosphere, byes and time zones adjusted for team
   strength): `python tools/crowd_probe.py [seasons] [seed] [--json f.json]` (~30 s a season; run seeds in parallel), then
   `--report f1.json f2.json` to pool leagues; tests `python -m pytest tests/test_crowd.py`.

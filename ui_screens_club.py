@@ -11,6 +11,7 @@ import capplan
 import crowd
 import free_agency as fa
 import coordinators
+import homework
 import inbox
 import revenue
 import roster_rules as rr
@@ -527,7 +528,7 @@ class StaffScreen(Screen):
         sl.setContentsMargins(0, ROW, 0, 0)
         sl.setSpacing(GAP)
         mine_s = Card("Your Scouts")
-        self.scout_table = DataTable(["Name", "Age", "Region", "Judge Ability", "Judge Potential"],
+        self.scout_table = DataTable(["Name", "Age", "Region", "Judge Ability", "Judge Potential", "Arguments"],
                                      stretch=0, sortable=False)
         mine_s.add(self.scout_table)
         row = QHBoxLayout()
@@ -548,16 +549,16 @@ class StaffScreen(Screen):
         self.scout_note.setObjectName("muted")
         self.scout_note.setWordWrap(True)
         mine_s.add(self.scout_note)
-        sl.addWidget(mine_s, 3)
+        sl.addWidget(mine_s, 1)
         pool_s = Card("Available Scouts")
-        self.scout_pool = DataTable(["Name", "Age", "Region", "Judge Ability", "Judge Potential"],
+        self.scout_pool = DataTable(["Name", "Age", "Region", "Judge Ability", "Judge Potential", "Arguments"],
                                     stretch=0)
         pool_s.add(self.scout_pool)
         hire_sc = QPushButton("Hire Scout")
         hire_sc.setObjectName("primary")
         hire_sc.clicked.connect(self._hire_scout)
         pool_s.add(hire_sc)
-        sl.addWidget(pool_s, 2)
+        sl.addWidget(pool_s, 1)
         self.tabs.addTab(sc, "Scouting")
 
         # Owner
@@ -645,7 +646,8 @@ class StaffScreen(Screen):
         # Scouts
         rows, keys = [], []
         for s in team.scouts:
-            rows.append([cell(s.name, icon=face_icon(s, team, coach=True)), s.age, s.region, s.ability, s.potential])
+            rows.append([cell(s.name, icon=face_icon(s, team, coach=True)), s.age, s.region, s.ability, s.potential,
+                         cell(homework.record_text(s), s.right - s.wrong)])
             keys.append(id(s))
         self.scout_table.set_rows(rows, keys)
         covered = sorted({s.region for s in team.scouts})
@@ -655,7 +657,8 @@ class StaffScreen(Screen):
                                    f"known from film." if missing else "Every region is covered."))
         rows, keys = [], []
         for s in sorted(self.lg.scout_pool, key=lambda x: -x.overall):
-            rows.append([cell(s.name, icon=face_icon(s, team, coach=True)), s.age, s.region, s.ability, s.potential])
+            rows.append([cell(s.name, icon=face_icon(s, team, coach=True)), s.age, s.region, s.ability, s.potential,
+                         cell(homework.record_text(s), s.right - s.wrong)])
             keys.append(id(s))
         self.scout_pool.set_rows(rows, keys)
         # Owner

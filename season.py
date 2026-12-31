@@ -37,6 +37,7 @@ import tenders
 import waivers
 import revenue
 import crowd
+import homework
 from coach import hire_from_tree, generate_coach
 from development import develop, retirement_chance
 from engine import simulate_game
@@ -724,12 +725,14 @@ def end_season(lg):
     if not lg.draft_class:
         draft_mod.generate_class(lg)
     staff_mod.combine_bump(lg)
+    homework.judge_arguments(lg)
     draft_mod.compute_order(lg)
     staff_mod.staff_offseason(lg)
     lg.gm_review = staff_mod.season_review(lg)
     import draft_classes
     draft_classes.judge(lg)             # how the classes of years ago have turned out
     lg.phase = "season_end"
+    homework.combine_week(lg)           # CPU clubs draw up their lists of visits
 
 
 def _season_evaluations(lg):
@@ -1111,6 +1114,7 @@ def _advance(lg):
         lg.phase = "draft"
         import market
         market.offseason(lg, "draft")
+        homework.draft_day(lg)
         import draft_classes
         known = draft_classes.named_after(lg, lg.year + 1)
         lg.add_news("Draft", f"The {lg.year + 1} draft is about to begin"

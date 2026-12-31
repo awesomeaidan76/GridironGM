@@ -108,7 +108,6 @@ INFORMATIVE = {"QB": 1.0, "RB": 0.9, "WR": 1.0, "TE": 0.8, "FB": 0.4, "OT": 0.3,
 BOARD_WEIGHT = (0.12, 0.18)  # share of (production read - film read) a club takes: base + x analytics
 BOARD_MAX = 9.0              # most CA points production moves a club's view of a prospect
 MEDIA_WEIGHT = 2.5           # points a box-score standout gains on the media board (per SD, at most 2 SD)
-INJURY_DOCK = 0.12           # board points a club takes off per game he missed with injuries (most 4)
 
 
 def league_seed(lg):
@@ -648,7 +647,8 @@ def games_missed(p):
 
 
 def board_shift(lg, team, p, est_ca):
-    """CA points a club moves its film estimate by after reading his college career (and his injuries)."""
+    """CA points a club moves its film estimate by after reading his college career (his injuries are the doctors'
+    business: homework.medical)."""
     cc = getattr(p, "college_career", None)
     if not cc:
         return 0.0
@@ -659,7 +659,7 @@ def board_shift(lg, team, p, est_ca):
         a = g.t("analytics") if g is not None else 0.5
         w = (BOARD_WEIGHT[0] + BOARD_WEIGHT[1] * a) * INFORMATIVE.get(p.position, 0.5)
         d = max(-BOARD_MAX, min(BOARD_MAX, w * (from_level(p, lvl) - est_ca)))
-    return d - min(4.0, INJURY_DOCK * games_missed(p))
+    return d
 
 
 def media_points(p):

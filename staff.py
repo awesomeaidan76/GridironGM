@@ -100,6 +100,9 @@ class StaffMember:
 
 
 class Scout:
+    right = 0                # arguments over prospects he won and lost (homework.judge_arguments)
+    wrong = 0
+
     def __init__(self, quality=None, region=None):
         self.name = names.random_name()
         q = quality if quality is not None else random.gauss(10.5, 3.2)
@@ -297,6 +300,7 @@ def toggle_focus(lg, team, pid):
 def reset_scouting(lg):
     """A new draft class: start over."""
     lg.scout_knowledge = {}
+    lg.visits = {}
     for t in lg.teams.values():
         t.scout_focus = []
 

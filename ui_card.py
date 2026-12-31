@@ -6,6 +6,7 @@ from PyQt6.QtWidgets import QFrame, QHBoxLayout, QPushButton, QScrollArea, QVBox
 
 import college
 import free_agency as fa
+import homework
 import reputation
 import waivers
 import season as season_mod
@@ -197,7 +198,7 @@ class PlayerCard(QFrame):
         elif p in lg.free_agents and user:
             word, _n, color = interest(lg, user, p)
             rows += [("Asking", money(fa.asking(lg, p))), ("Interest in you", word, color)]
-        rows += [("Market value", money(market_value(p, cap))), ("Personality", personality(p))]
+        rows += [("Market value", money(market_value(p, cap))), ("Personality", personality(p, homework.seen_traits(lg, user, p)))]
         role, rating = p.best_role
         if not rookie:
             rows.append(("Best role", f"{role} {rating}"))
@@ -225,8 +226,11 @@ class PlayerCard(QFrame):
                 ("Board rank", f"#{p.proj_rank}"), ("Scouted", known["text"], known["color"]),
                 ("Region", staff_mod.college_region(p.college)),
                 *([("Archetype", p.archetype or "—")] if settings["show_archetype"] else []),
-                ("Personality", personality(p)), ("Development", speed["text"], speed["color"]),
-                ("Hype", f"{p.reputation}")]
+                ("Development", speed["text"], speed["color"]), ("Hype", f"{p.reputation}")]
+        c = homework_cells(lg, user, p)
+        rows += [("Character", c["character"]["text"], c["character"]["color"]),
+                 ("Medical", c["medical"]["text"], c["medical"]["color"]),
+                 ("Your scouts", c["scouts"]["text"], c["scouts"]["color"])]
         rows += college_rows(lg, user, p)
         if p.college_honour and college.season_done(lg, p):
             rows.append(("College honour", p.college_honour.replace("College ", "")))
@@ -237,6 +241,12 @@ class PlayerCard(QFrame):
         else:
             rows.append(("Combine", "After the playoffs"))
         self._facts(rows)
+        if user is not None:                 # what is behind the three words above
+            self.body.addSpacing(4)
+            for text in homework_lines(lg, user, p):
+                line = label(text, "sub")
+                line.setWordWrap(True)
+                self.body.addWidget(line)
         user_needs = sorted((user.needs() if user else {}).items(), key=lambda kv: -kv[1])[:4]
         if user_needs:
             wanted = [pos for pos, _n in user_needs]
@@ -245,6 +255,48 @@ class PlayerCard(QFrame):
             note.setWordWrap(True)
             self.body.addSpacing(4)
             self.body.addWidget(note)
+
+
+CHARACTER_COLORS = {"Model pro": "good", "High character": "good", "Questions": "warn", "Red flag": "bad"}
+MEDICAL_COLORS = {"Cleared": None, "Minor concern": "warn", "Major concern": "bad", "Failed": "bad"}
+
+
+def homework_cells(lg, user, p):
+    """The club's verdicts on a prospect as cells: character, medical, scouts and visit (homework.py)."""
+    if user is None:
+        return {k: cell("—", 0) for k in ("character", "medical", "scouts", "visit")}
+    score, word = homework.read(lg, user, p)
+    col = CHARACTER_COLORS.get(word)
+    tip = homework.read_text(lg, user, p) + (f" {p.college_trouble[2]}." if p.college_trouble else "")
+    out = {"character": cell(word + (" *" if p.college_trouble else ""), score, color=T(col) if col else None, tip=tip)}
+    if homework.exam_done(lg):
+        risk, word, _c = homework.medical(lg, user, p)
+        col = MEDICAL_COLORS[word]
+        out["medical"] = cell(word, -risk, color=T(col) if col else None, tip=homework.medical_text(lg, user, p))
+    else:
+        out["medical"] = cell("—", -99, tip="Doctors examine every prospect at the combine, after the playoffs.")
+    word, got = homework.split(lg, user, p)
+    gap = got[0][1] - got[-1][1] if got else 0
+    out["scouts"] = cell(word, gap, color=T("warn") if word == "Split" else None,
+                         tip="The highest each scout thinks he can reach: "
+                             + ", ".join(f"{s.name} {v}" for s, v in got) + "." if got else None)
+    was = homework.visited(lg, user, p)
+    out["visit"] = cell("Visited" if was else "—", int(was), color=T("good") if was else None)
+    return out
+
+
+def homework_lines(lg, user, p):
+    """The staff's words behind the verdicts, for the prospect card."""
+    out = [homework.read_text(lg, user, p)]
+    if p.college_trouble:
+        out.append(f"{p.college_trouble[2]}" + (f" ({p.college_trouble[1]})." if p.college_trouble[0] == "suspended" else "."))
+    if homework.exam_done(lg) and homework.old_scare(p):
+        out.append(homework.medical_text(lg, user, p))
+    word, got = homework.split(lg, user, p)
+    if word != "Agree":
+        (hi, a), (lo, b) = got[0], got[-1]
+        out.append(f"{hi.name} thinks he can reach {a}, {lo.name} only {b}.")
+    return out
 
 
 def college_rows(lg, user, p):
