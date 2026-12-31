@@ -1235,7 +1235,7 @@ SETTING_DESC = {
     "show_archetype": "The kind of player he is (Power Back, Slot Receiver...), on player pages, cards and tables.",
     "show_hidden_stats": "Shows exact traits such as work rate and big-game temperament on player pages. A real club only gets "
         "hints of them from its staff.",
-    "color_attributes": "Colors skills like every rating: 93 and up blue, 87-92 aqua, 79-86 green, 66-78 lime, 65 and below "
+    "color_attributes": "Colors skills like every rating: 90 and up blue, 84-89 aqua, 76-83 green, 65-75 lime, 64 and below "
         "red. Off leaves them plain.",
     "highlight_player_team": "Shows your club and your players in the accent color in standings, stats and club lists.",
     "show_faces": "Small player and coach faces beside names. Off gives plainer tables that open a little faster.",

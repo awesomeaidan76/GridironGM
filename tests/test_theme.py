@@ -81,13 +81,13 @@ def test_rating_colors():
 
 
 def test_rating_bands_are_the_owners():
-    """93-99 blue, 87-92 aqua, 79-86 green, 66-78 lime, 65 and below red, the same for players, skills and clubs."""
+    """90-99 blue, 84-89 aqua, 76-83 green, 65-75 lime, 64 and below red, the same for players, skills and clubs."""
     for theme in PALETTES:
         colors = [c for _, c in ui_theme.RATING_BANDS[theme]]
         old = settings_mod.settings["theme"]
         try:
             settings_mod.settings._data["theme"] = theme
-            for lo, hi, want in zip((93, 87, 79, 66, 1), (99, 92, 86, 78, 65), colors):
+            for lo, hi, want in zip((90, 84, 76, 65, 1), (99, 89, 83, 75, 64), colors):
                 for f in (ui_theme.ovr_color, ui_theme.attr_color, ui_theme.team_color):
                     assert f(lo) == f(hi) == want, (theme, lo, hi)
         finally:

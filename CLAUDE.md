@@ -122,8 +122,9 @@ stay UI-free (see `docs/ARCHITECTURE.md`).
   (roughly 40-60 players league-wide). Depth players read around 70, fringe players in the low 60s and below.
   CPU decisions use `Player.grade` (74 = average starter, before the shown rating is raised), never `Player.ovr` or `pot`
   (use `pot_grade`); formulas tuned on field results use `Player.play_grade`. No star ratings. A settled league has about
-  1-3 players at 99 overall (some seasons none), more at 99 potential, and every position can reach 99. Every shown rating (overall, potential, skills, clubs) is colored 93-99 blue,
-  87-92 aqua green, 79-86 green, 66-78 lime green, 65 and below red (`ui_theme.rating_color`); a 99 overall or potential is a
+  1-3 players at 99 overall (some seasons none), more at 99 potential, and every position can reach 99. Every shown rating (overall, potential, skills, clubs) is colored 90-99 blue,
+  84-89 aqua green, 76-83 green, 65-75 lime green, 64 and below red (`ui_theme.rating_color`), on the lines of the tier names
+  (`ratings.OVR_TIERS`: Elite 90, Pro Bowl 84, Starter 76, Rotation 71, Backup 65); a 99 overall or potential is a
   rainbow badge (`overall_color`).
 - Potential shows as one number, the highest his scouts think he can reach (`Player.shown_pot`), never a low-high
   range. The scouted range behind it is wider the younger the player, and it moves season to season.
