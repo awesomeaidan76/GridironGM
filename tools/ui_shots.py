@@ -194,6 +194,12 @@ def main():
         win.screens["teams"].tabs.setCurrentIndex(1)
         shoot(win, "teams_offices")
         win.screens["teams"].tabs.setCurrentIndex(0)
+    if wanted("history"):
+        win.goto("history")
+        tabs = win.screens["history"].tabs
+        tabs.setCurrentIndex(next((i for i in range(tabs.count()) if tabs.tabText(i) == "Draft Classes"), 0))
+        shoot(win, "history_classes")
+        tabs.setCurrentIndex(0)
     if wanted("search"):
         win.goto("roster")
         win.search.setText("cha")

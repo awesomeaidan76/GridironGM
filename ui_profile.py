@@ -10,6 +10,7 @@ from PyQt6.QtWidgets import (QCheckBox, QComboBox, QDialog, QGridLayout, QHBoxLa
                              QScrollArea, QVBoxLayout, QWidget)
 
 import development as dev
+import draft_classes
 import free_agency as fa
 import front_office as fo
 import grades
@@ -171,6 +172,8 @@ class PlayerPage(DetailPage):
         where = team.full_name if team else "Retired" if p.retired else "Draft prospect" if prospect else "Free agent"
         if p.draft:
             dr = f"Drafted {p.draft['year']} R{p.draft['round']} #{p.draft['pick']} ({p.draft['team']})"
+            known = draft_classes.named_after(lg, p.draft["year"])
+            dr += f", {known}" if known else ""
         else:
             dr = f"Class of {lg.year + 1}" if prospect else "Undrafted"
         left.addWidget(ShortLabel(f"{where} · {dr} · {p.college} · {p.hometown}", "bandnote"))

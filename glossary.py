@@ -173,6 +173,19 @@ RATING_DESC = [
      "the closer it is to the truth. Natural fit and Worth the work mean he should be about as good there as "
      "where he is; Could make the switch and Long project a few points worse; Emergency option and Not suited "
      "well below."),
+    ("Draft class identity", "Every class is its own generation. It can be rich at one position or in a combination "
+     "(a passing class, a ground-game class, the trenches), or have a shape of its own: one generational prospect, two "
+     "rivals, a weak class with a few franchise talents, a deep class without stars. On top of that its players can be "
+     "raw, ready to play, fast or powerful. Some classes have nothing special about them. A position is likelier to get "
+     "its class while its talent pipeline runs hot. The media name each class from their own draft board, so they can be "
+     "wrong. A strong class makes that spring's early picks worth more in trades, and clubs take a player sooner when "
+     "his position is about to run dry. After four seasons the class is judged on how its players turned out: History, "
+     "Draft Classes."),
+    ("Draft eras", "Stretches of years in which the draft classes have something in common, such as a passing boom, a "
+     "pass rush wave, the speed years or the lean years. Nobody schedules them. They start from what the league "
+     "rewards: pass-happy seasons, sacks, a famous star that youngsters copy, a hot talent pipeline. They grow, can "
+     "overlap, and fade when the league moves on. The players they bring then change how clubs play. Scouts name an era "
+     "once they have seen it in two or three classes."),
     ("Sleepers", "Every class has a few dozen prospects the whole league gets wrong: ordinary in every report, "
      "future starters underneath. Most go in the late rounds or undrafted, and many never get their chance. Scouting "
      "a prospect thoroughly shows you part of it. Once he is on your roster your coaches see what they have; other "
@@ -1105,6 +1118,9 @@ SETTING_DESC = {
     "retirement_age_shift": "Players retire this many years later (positive) or earlier (negative).",
     "draft_class_strength": "Overall talent of each new draft class. Each class still varies, and so does each "
                             "position's talent pipeline.",
+    "draft_class_variety": "How strongly each draft class has its own identity: a quarterback class, a defensive "
+                           "generation, a weak class carried by a few franchise talents. 0 makes every class a "
+                           "similar mix and turns draft eras off; above 1 the differences grow. League talent over many classes is the same.",
     # AI
     "ai_trade_willingness": "How readily CPU clubs trade with each other and with you. Lower makes them demand "
                             "more before they say yes.",

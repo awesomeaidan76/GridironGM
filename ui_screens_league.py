@@ -10,6 +10,7 @@ from PyQt6.QtWidgets import (QCheckBox, QComboBox, QFrame, QGridLayout, QHBoxLay
                              QPushButton, QScrollArea, QSpinBox, QTabWidget, QTextBrowser,
                              QVBoxLayout, QWidget)
 
+import draft_classes
 import records
 import ui_stats
 from glossary import group_tips
@@ -1379,6 +1380,22 @@ class HistoryScreen(Screen):
         self.rec_table.on_activate = self.main.open_player
         rl.addWidget(self.rec_table, 1)
         self.tabs.addTab(rw, "Record Book")
+        # Draft classes
+        self.classes = DataTable(["Draft", "Billed as", "Turned out as", "Era", "Pro Bowl level", "Elite",
+                                  "Best players", "First pick"], stretch=6)
+        self.classes.header_tips = {
+            "Draft": "The spring the class was drafted.",
+            "Billed as": "What the media called the class before the draft.",
+            "Turned out as": f"How the class is remembered, judged once it has played {draft_classes.JUDGE_AFTER} "
+                             "seasons and updated as careers go on.",
+            "Era": "The stretch of years the class belonged to, once scouts noticed it. Eras grow out of what the "
+                   "league rewards, can overlap, and end when their time has passed.",
+            "Pro Bowl level": f"Drafted players who have reached {draft_classes.HIT} overall so far.",
+            "Elite": f"Drafted players who have reached {draft_classes.STAR} overall so far.",
+            "Best players": "The highest peaks so far. Double-click to open the best of them.",
+            "First pick": "The first player taken."}
+        self.classes.on_activate = self.main.open_player
+        self.tabs.addTab(self.classes, "Draft Classes")
         # Hall of fame
         self.hof = DataTable(["Inducted", "Player", "Pos", "Seasons", "Awards", "Career"], stretch=5)
         self.hof.on_activate = self.main.open_player
@@ -1409,6 +1426,7 @@ class HistoryScreen(Screen):
                          cell(f"{a.get('ypa', 0):.2f}", a.get("ypa", 0)),
                          cell(f"{a.get('ypc', 0):.2f}", a.get("ypc", 0))])
         self.seasons.set_rows(rows)
+        self._draft_classes()
         trows = []
         for h in reversed(lg.history):
             a = h["averages"] or {}
@@ -1463,6 +1481,25 @@ class HistoryScreen(Screen):
             self.franchise.set_rows([[h["year"], f"{h['w']}-{h['l']}" + (f"-{h['t']}" if h['t'] else ""),
                                       h["pf"], h["pa"], h["result"], h["coach"]]
                                      for h in reversed(team.history)])
+
+    def _draft_classes(self):
+        lg = self.lg
+        draft_classes.ensure(lg)
+        rows, keys = [], []
+        for year, rec in sorted(lg.draft_classes.items(), reverse=True):
+            drafted = rec.get("first") is not None
+            best = rec.get("best") or []
+            first = rec.get("first")
+            rows.append([year, cell(rec["label"], tip=rec["blurb"]),
+                         cell(rec["verdict"] or ("Too early to say" if drafted else "Not drafted yet"),
+                              tip=rec.get("verdict_text") or None, bold=bool(rec["verdict"]),
+                              color=None if rec["verdict"] else T("muted")),
+                         ", ".join(n[4:] for n in draft_classes.era_names(lg, year)),
+                         rec.get("hits", 0) if best else "", rec.get("stars", 0) if best else "",
+                         ", ".join(f"{n} ({pos})" for _i, n, pos, _o in best[:3]),
+                         f"{first[1]} ({first[2]})" if first else ""])
+            keys.append(best[0][0] if best else first[0] if first else None)
+        self.classes.set_rows(rows, keys)
 
     def _club(self, abbr, text=None, tip=None):
         """A table cell with a club's badge: its name, or any text about it."""
