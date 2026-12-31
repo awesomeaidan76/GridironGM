@@ -22,7 +22,8 @@ from packages import PACKAGE_SLOTS
 # position only goes ahead of a natural player when he is clearly better there
 NATURAL_BONUS = 8.0
 SCHEME_DEPTH = 0.5      # share of a player's scheme OVR edge a CPU coach counts when ordering the depth chart
-PASS_LEAN_SPREAD = 0.10   # pass-rate points per unit of the coach's pass lean (-1 run heavy .. +1 pass heavy)
+PASS_BASE = 0.553         # planned pass rate of a neutral coach
+PASS_LEAN_SPREAD = 0.108  # pass-rate points per unit of the coach's pass lean (-1 run heavy .. +1 pass heavy)
 
 # When a position runs dry (injuries), who can fill in
 FALLBACK = {
@@ -520,7 +521,7 @@ class Team:
         plan = {
             # Coach philosophy moves the planned pass rate about 10 points either way; his
             # situational habits and the score widen that on the field
-            "pass_rate": 0.54 + PASS_LEAN_SPREAD * t["pass_lean"] + roster_lean,
+            "pass_rate": PASS_BASE + PASS_LEAN_SPREAD * t["pass_lean"] + roster_lean,
             "deep": t["deep"],
             "outside": t["outside"],
             "qb_run": t["qb_run"],

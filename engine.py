@@ -19,6 +19,7 @@ import injuries as inj_mod
 from injuries import roll_injury
 import weather as wx
 import committee
+import season_form
 import staff as staff_mod
 import locker_room
 import playbook as pb
@@ -69,7 +70,7 @@ POS_ROTATION = {"DT": 1.6, "EDGE": 1.6, "LB": 0.8, "CB": 0.55, "S": 0.55, "WR": 
                 "RB": 1.0, "OT": 0.3, "IOL": 0.3, "QB": 0.0}
 # How strongly a receiver's rating draws targets: weight per OVR point at his slot (1-99 scale,
 # so a tight end and a receiver of the same standing draw alike)
-RECV_DRAW = 0.02
+RECV_DRAW = 0.022
 # Who is near the ball where a play ends (share of the chance before each man's pursuit and tackling).
 # Calibrated so the league's tackles split by position like the NFL's (1999-2025): linebackers about
 # 29%, safeties 24%, corners 21%, edge rushers 14%, interior linemen 12% of defensive tackles.
@@ -80,6 +81,8 @@ TACKLE_ZONE = {
     "catch":  {"DT": 0.20, "EDGE": 0.24, "LB": 0.62, "S": 0.66, "CB": 0.40},
 }
 TACKLE_OUTSIDE = {"EDGE": 1.35, "CB": 1.35, "DT": 0.55, "LB": 0.95}
+INT_LEVEL = 1.15            # interceptions overall (NFL about 0.75 a team a game since 2010)
+INT_SKILL = 60.0            # points between the defender's ball skills and the quarterback's decisions that double the risk
 PD_HELP = 0.22            # share of medium and deep breakups made by the safety help, not the man in coverage
 BATTED_SHARE = 0.035       # share of short and medium incompletions knocked down at the line
 OOB_TACKLE = 0.35         # a man who drives the runner out of bounds is credited with the tackle
@@ -88,11 +91,15 @@ TACKLE_NORM = {"DT": 59.0, "EDGE": 69.0, "LB": 66.0, "S": 68.5, "CB": 67.5}   # 
 TACKLE_SKILL = 40.0        # rating points per e-fold of tackle chance (pursuit, tackling, speed)
 RUSH_HELP = 0.15           # protection help toward a feared pass rusher (at reputation 100)
 SCRAMBLE_BASE = 0.08       # chance a pressured (not sacked) quarterback takes off, before his speed
-EARLY_LEAN = 0.5           # how much a coordinator's 1st and 2nd down habit counts (his pass lean already sets the base)
+EARLY_LEAN = 0.60          # how much a coordinator's 1st and 2nd down habit counts (his pass lean already sets the base)
+BUSY = (0.11, 0.015)        # in a game, extra coverage for each target past six (the second number grows with the square)
+SACK_HELP = 0.35            # in a game, extra help toward a rusher for each sack past his first
+QB_CARRIES = (6, 0.25)      # after this many runs in a game a staff starts sparing its quarterback, by this much a carry
+WEEKLY_FORM = 0.85         # game-to-game swings; season_form.py carries the rest of a man's ups and downs
 RUN_BASE_MEAN = 2.1        # the sure part of a run's gain before blocking and matchups
 READ_ORDER_SD = 0.9       # how much the play design, not the pecking order, decides the first read
 TWO_WAY_TOUCH = 0.30       # share of the backup back's carries a two-way star (a receiver, say) takes
-BACKFIELD_BASE = 0.70      # lead back's lean before committee, talent gap, stamina and style
+BACKFIELD_BASE = 0.715     # lead back's lean before committee, talent gap, stamina and style
 BACKFIELD_LOAD = 0.012     # lean given up per point of carried-over workload
 BACKFIELD_SLOPE = 4.4      # how fast that lean turns into a carry share (smooth, no floor or ceiling)
 ROT_GROUP = {"DT": "DL", "EDGE": "DL", "LB": "LB", "CB": "DB", "S": "DB", "WR": "WR", "TE": "TE",
@@ -574,11 +581,12 @@ class GameSim:
         for p in team.roster:
             cons = p.hidden.get("consistency", 50)
             sd = (1.2 + (100 - cons) / 100.0 * 5.5) * self.rand_scale
+            sd *= WEEKLY_FORM
             personal = rho * getattr(p, "form_carry", 0.0) + keep * random.gauss(0, sd)
             p.form_carry = personal
             p.form_z = personal / sd if sd > 0 else 0.0
             u = unit["off"] if p.position in OFF_POS else unit["def"] if p.position in DEF_POS else 0.0
-            f = personal + u + hfa + morale + motivation + lead + room
+            f = personal + season_form.points(p, self.res.season) * self.rand_scale + u + hfa + morale + motivation + lead + room
             if p.id in line:
                 f += line_f
             if self.playoff:
@@ -2864,9 +2872,11 @@ class GameSim:
         probs = trenches.contest_pass(e, prot, PASS_RUSH_BASE, time_req, stunt=stunt)
         probs = [(_sig(math.log(max(1e-6, p) / max(1e-6, 1 - p)) + edge_add / 15.0), mg + edge_add)
                  for p, mg in probs]
-        # Offenses slide and chip toward a rusher they fear: his name around the league, not a
-        # count of this year's sacks, so a rusher having a monster year is never reined in by it
-        probs = [(pp / (1.0 + RUSH_HELP * sub.rep_edge(x["rusher"].reputation)), mg)
+        # Offenses slide and chip toward a rusher they fear (his name around the league) and toward one who is
+        # wrecking this game; never by a count of this year's sacks, so a monster year is not reined in
+        got = self.res.player_stats
+        probs = [(pp / (1.0 + RUSH_HELP * sub.rep_edge(x["rusher"].reputation)
+                        + SACK_HELP * max(0.0, got[x["rusher"].id]["sacks"] - 1.0 if x["rusher"].id in got else 0.0)), mg)
                  for x, (pp, mg) in zip(prot, probs)]
         win_m, all_wins = trenches.resolve_pass_rush(e, prot, probs)
         pressured = win_m is not None
@@ -2993,7 +3003,7 @@ class GameSim:
                     "hail": 0.18}[ptype]
         ball = (e(dfnd, "interception") * 0.6 + e(dfnd, "anticipation") * 0.4) if dfnd else 50
         dec = e(qb, "decision_making")
-        p_int = int_base * (1 + (ball - dec) / 80.0) * (1.45 if pressured else 1.0)
+        p_int = int_base * INT_LEVEL * max(0.1, 1 + (ball - dec) / INT_SKILL) * (1.45 if pressured else 1.0)
         p_int *= (1 + max(0.0, -openness) / 35.0) * self.to_rate
         p_int = _clip(p_int, 0.002, 0.30)
 
@@ -3088,7 +3098,8 @@ class GameSim:
             # within a game the defence rolls coverage toward the man who keeps getting the ball
             line = self.res.player_stats.get(p.id)
             tg = line["targets"] if line else 0
-            return 1.0 / (1.0 + max(0, tg - 6) * 0.12)
+            x = max(0, tg - 6)
+            return 1.0 / (1.0 + BUSY[0] * x + BUSY[1] * x * x)
         tw = self.poss.ogp["targets"]
 
         def draw(p, pos):
@@ -3106,7 +3117,7 @@ class GameSim:
                 pr *= 0.55
             out.append((t, "TE1" if i == 0 else "TE2", pr))
         if rb:
-            pr = 1.15 * (0.45 + 0.55 * rb.a("catching") / 65.0) * busy(rb)
+            pr = 1.08 * (0.45 + 0.55 * rb.a("catching") / 65.0) * busy(rb)
             if ptype == "screen":
                 pr *= 2.6
             elif ptype == "medium":
@@ -3477,11 +3488,18 @@ class GameSim:
             return "RPO "
         return "play-action " if pa else ""
 
+    def _qb_spare(self, qb):
+        """How freely the staff still runs its quarterback today (1 = as planned): every hit adds up."""
+        line = self.res.player_stats.get(qb.id) if qb is not None else None
+        free, cost = QB_CARRIES
+        return 1.0 / (1.0 + cost * max(0, line["rush_att"] - free)) if line else 1.0
+
     def _run_concept(self, plan, dplan, wrs, scheme=None, qb=None, fbp=None, tes=()):
         to_goal = 100 - self.yl
         short = self.togo <= 2 or to_goal <= 3
         out = plan["outside"]
-        mob = _clip((self.e(qb, "speed") - 66) / 22.0, 0.0, 1.4) if qb is not None else 0.5
+        fresh = self._qb_spare(qb)
+        mob = _clip((self.e(qb, "speed") - 66) / 22.0, 0.0, 1.4) * fresh if qb is not None else 0.5
         w = {
             "trap": 0.10,
             "lead": 0.04 + (0.45 if fbp is not None else 0.0) * (0.5 + plan["heavy"]),
@@ -3514,7 +3532,7 @@ class GameSim:
             w["crack toss"] = 0.03 + 0.05 * out      # needs receivers to crack down
         for k, add in pb.SCHEME_RUNS.get(scheme, {}).items():
             if (k in self.OPTION and k not in ("triple option", "midline")) or k in self.QB_DESIGNED:
-                add *= max(0.25, mob)
+                add *= max(0.25 * fresh, mob)
             w[k] = max(0.02 if k in w else 0.0, w.get(k, 0.0) + add)
         prefs = self.poss.prefs
         if prefs:
@@ -3570,7 +3588,7 @@ class GameSim:
         if not call:
             # Designed QB run?
             qb_mob = (e(qb, "speed") - 65) / 30.0
-            if random.random() < plan["qb_run"] * 0.19 * _clip(0.5 + qb_mob, 0.2, 1.6):
+            if random.random() < plan["qb_run"] * 0.19 * _clip(0.5 + qb_mob, 0.2, 1.6) * self._qb_spare(qb):
                 if self.cur_diag is not None:
                     self.cur_diag.update(run="qb run", carrier="QB", play="QB Keeper")
                 self._uctx["call"] = "QB keeper"
@@ -3617,7 +3635,11 @@ class GameSim:
             iq = (e(key, "play_recognition") - 65) / 200.0 if key is not None else 0.0
             sharp = _clip(0.60 + (e(qb, "decision_making") - 62) / 75.0 - iq, 0.45, 0.94)
 
+            fresh = self._qb_spare(qb)
+
             def read(take_qb_rate):
+                if random.random() > fresh:
+                    return False, False                     # the staff has told him to hand it off by now
                 crash = random.random() < take_qb_rate      # key defender takes the give
                 if random.random() < sharp:
                     return crash, False

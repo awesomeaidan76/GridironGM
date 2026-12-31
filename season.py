@@ -29,6 +29,7 @@ import position_fit as fit
 import substitutions as sub
 import benching
 import reputation
+import season_form
 import locker_room
 import coaching
 from coach import hire_from_tree, generate_coach
@@ -374,6 +375,8 @@ def _post_week(lg, results):
 
     _position_learning(lg, results)
     _performance_news(lg, results)
+    records_mod.season_record_news(lg)
+    season_form.weekly_news(lg)
     nego.weekly_holdouts(lg)
     potw = []
     for yr, wk, award, pid, name, pos, abbr, text in awards_mod.player_of_the_week(lg, results):

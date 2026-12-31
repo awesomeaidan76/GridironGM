@@ -697,13 +697,19 @@ A club's style comes from its head coach's system and tendencies plus its roster
 
 1. **Setup.**
    - Each side gets a game plan from `Team.gameplan()`: coach tendencies, plus what the roster is good at, plus the user's sliders.
-     The planned pass rate is 0.54 + `PASS_LEAN_SPREAD` (0.10) × the coach's pass lean + a roster lean (tanh, ±0.07),
+     The planned pass rate is `PASS_BASE` (0.553) + `PASS_LEAN_SPREAD` (0.108) × the coach's pass lean + a roster lean (tanh, ±0.07),
      squashed smoothly toward 0.24-0.78 (no hard clip), so the run-heaviest and pass-happiest systems land near the
      NFL's historical extremes once game script is added.
-     On 1st and 2nd down the coordinator's habit (`sit_early`) counts by `EARLY_LEAN` (0.5), because his pass lean already
+     On 1st and 2nd down the coordinator's habit (`sit_early`) counts by `EARLY_LEAN` (0.60), because his pass lean already
      carries most of it. Together these keep a season's pass attempts per team spread about as in the NFL (standard
      deviation 3.5 a game there, about 4.4 here), which is what keeps 50-touchdown passing seasons rare without a cap.
    - Each player gets a **game-day form** value. It comes from consistency, morale, motivation, home field and big-game ability, carried over from his last game (an AR(1) process) so that hot and cold streaks form.
+     Under it lies the **season he is having** (`season_form.py`, `Player.season_form`): about 4% of players, one starter a
+     club, get a career year worth 7-11 attribute points in every game until spring (less for men already near the top, `ROOM`, and for
+     quarterbacks and backs, `POS_LIFT`); everyone else a point or two either way,
+     with the average over all players at zero. That is what makes a different man dominate each year without moving the
+     league's averages (spreading more form over everyone did not). Weekly swings are scaled by `WEEKLY_FORM` (0.85) to
+     make room for it. Nothing shows who has one; the papers notice when his numbers reach the league's best.
    - The weather is rolled.
 2. **Every snap** (`snap()`):
    1. Handle kneel-downs (`_kneel_ok`: only when the kneels left in the series run the clock out, counting the defense's timeouts and the two-minute warning, never on a fourth down with time left; at the end of the first half only when the offense can't realistically reach field-goal range), end-of-half field goals and fourth-down decisions (go for it, punt, field goal, or a fake).
@@ -712,7 +718,7 @@ A club's style comes from its head coach's system and tendencies plus its roster
    3b. The defence makes its own call without seeing the offence's (`defense.choose_call`): a front (Over, Under, Eagle, Wide 9, Bear, Odd, Okie, Tite, Penny, Goal Line), a named coverage (Cover 0/1/1 Robber/2/Tampa 2/2-Man/3 Sky/Buzz/Match/Cloud/4/6/7/8/9, Palms, Cover 2 Invert, Three-High with three safeties on the field, Prevent, plus any custom coverages from playbook JSON via `defense.EXTRA_COVERAGES`), and sometimes a pressure (fire zone, nickel fire, edge zone blitz, corner blitz, Cover 1 and safety blitzes, double A-gap, cross dog, Cover 0), a simulated pressure (Creeper, Amoeba, Double Mug; `call["sim"]` is its name) or a line stunt (TEX, ET, Twist, Pirate). Each has small opposite-signed effects: coverage-vs-route "beaters" (`defense.COV_EDGE`), run-fit changes by front and shell, extra rushers who leave receivers uncovered, stunts that a sharp line passes off. `defense.DISGUISE` (0-1) says how much a coverage changes after the snap: it adds noise to the QB's reads (`1 + 0.45 × disguise × (1 − read skill)`) and blunts motion's read bonus. In man coverage a linebacker whose back stays in to block may rush too (green dog); Cover 7 brackets the top receiver about 90% of the time; a corner blitz rotates a safety onto the corner's man.
    3c. **Pre-snap motion** (`GameSim._motion`, `playbook.MOTIONS`/`SCHEME_MOTION`/`choose_motion`): the share of snaps with motion is `playbook.motion_share(plan["motion"])` (cut in the two-minute drill and the no-huddle), the kind (jet, orbit, across, shift) follows the system and whether it is a run or a pass, and a formation's `motion` list or a play's `motion` entry can fix it. Effects: less read noise for the QB (`MOTION_READ` by kind, scaled by `1 − disguise`), +2 openness (more against press) for the motion man against man coverage and +0.6 against zone, screens helped by jet and orbit motion, a jet fake that holds the backside on runs (`bd` +0.1-0.3 by the jet man's speed), orbit helping misdirection runs, across motion adding a blocker, shifts catching slow-reading linebackers. A three-high shell halves these (and play-action's bonus is ×0.65 against it). The jet sweep and wildcat require jet motion. Illegal motion/shift flags scale with the team's motion rate. Calls are reported as `oc|Motion: <kind>` and `oc|No motion`; the team stat `motion_snaps` counts them.
    4. Pick personnel and formation, then the defensive package (section 2c).
-   5. **Pass:** choose the concept (screen/short/medium/deep, play-action, flea-flicker). Pressure is a sigmoid of pass rush minus protection; under pressure the QB is sacked, scrambles (`SCRAMBLE_BASE` 0.08 + his speed) or throws it away. Each receiver gets an *openness* score from route skill vs coverage. The QB's read is a softmax over the receivers, sharper for better processors. Then roll completion, interception and drops, and draw yards after the catch from an exponential distribution plus breakaway chances.
+   5. **Pass:** choose the concept (screen/short/medium/deep, play-action, flea-flicker). Pressure is a sigmoid of pass rush minus protection; under pressure the QB is sacked, scrambles (`SCRAMBLE_BASE` 0.08 + his speed) or throws it away. Each receiver gets an *openness* score from route skill vs coverage. The QB's read is a softmax over the receivers, sharper for better processors. Then roll completion, interception (`INT_LEVEL`, and the gap between the defender's ball skills and the quarterback's decisions over `INT_SKILL`) and drops, and draw yards after the catch from an exponential distribution plus breakaway chances.
    6. **Run:** choose the concept (inside/outside zone, duo, split zone, power, counter, trap, lead, draw, toss, crack toss, pin and pull, buck sweep, jet sweep, reverse, wildcat, dart, wham, insert zone, designed QB counter, QB power and QB draw, and the option family: zone read, inverted veer, midline, speed and triple option) from the coach's system (`playbook.SCHEME_RUNS`). Split zone, wham and insert zone use the tight end or fullback as the kick-out or lead blocker and the QB runs use the back as a lead blocker (`lead` in `trenches.run_matchups`); crack toss depends on the receivers' run blocking; duo gains against two-high shells. Option plays read an unblocked defender: the QB's decision making against the defender's recognition decides give, keep or pitch and whether the read was right. Blocking vs the front (plus the defensive call) gives `bd`; carrier skill vs tacklers gives `rd`. These set the stuff chance, a short "sure" gain (Gaussian, mean `RUN_BASE_MEAN` 2.1 before blocking), a long-tailed extra (exponential) and breakaway chances — the NFL shape: median 3 yards, mean ~4.3, about 10% of runs going for 10+.
    7. Resolve: post-snap penalties, injuries, momentum swings, the clock, first downs and turnovers.
       Injuries (`GameSim._injury_check` → `injuries.py`, three separately calibrated systems; check with
@@ -806,15 +812,19 @@ A club's style comes from its head coach's system and tendencies plus its roster
    longer-developing plays (`PASS_RUSH_BASE` calibrates the pressure rate). The first winner is the pressure
    and the beaten blocker is charged. Run blocking pairs blockers and defenders at the point of attack (and on
    the backside); the average margin is the blocking edge `bd`.
+   `trenches.RUSH_SKILL` (14) is how far the best rushers stand out from the rest; `RUSH_POS` gives edge rushers the
+   shorter way home, so they lead the league in sacks and tackles inside mostly push the pocket. A rusher who is wrecking
+   a game draws help for each sack past his first (`SACK_HELP`), and a staff spares its quarterback after his sixth run of a
+   game (`QB_CARRIES`), on keepers and option reads alike.
 7. **Quarterback decisions.** Each receiver's read weight (`_receivers`) is his slot prior (WR1-4, TE1-2,
-   back) × `e^(RECV_DRAW × (grade at his slot − 74))` (`RECV_DRAW` 0.02, so a tight end and a receiver of the
+   back) × `e^(RECV_DRAW × (grade at his slot − 74))` (`RECV_DRAW` 0.022, so a tight end and a receiver of the
    same standing draw alike) × up to `REP_TOUCH` (8%) for reputation × the game plan's target weights ×
-   `busy` (within a game, a receiver past six targets draws extra attention, `busy` = 1 / (1 + 0.12 × targets over six); nothing looks at his season
+   `busy` (within a game, a receiver past six targets draws extra attention, `busy` = 1 / (1 + 0.11x + 0.015x²) for x targets over six (`BUSY`); nothing looks at his season
    totals). The concept, not only the pecking order, picks the first read: the read weight is shaken by a
    lognormal with sd `READ_ORDER_SD` (0.9), so the third receiver or the second tight end is the primary on
    some plays. **No stat caps:** carries, targets and sacks are never limited by a season count; extremes
    are rare because the mechanisms that produce them (talent, scheme, workload, coverage) are.
-   **Backfield split** (`Side._backfield`): the lead back's lean is `BACKFIELD_BASE` (0.70) − 0.30 × the
+   **Backfield split** (`Side._backfield`): the lead back's lean is `BACKFIELD_BASE` (0.715) − 0.30 × the
    coach's committee + a talent-gap term (smooth, tanh) + stamina + archetype + `REP_CARRY` per point of
    reputation edge − `BACKFIELD_LOAD` (0.012) × his carried-over workload (`Player.load`) × (0.5 + the coach's
    protectiveness), turned into a share by a logistic (`BACKFIELD_SLOPE` 4.4) with no floor or ceiling.
@@ -1047,7 +1057,8 @@ the stakes, the coach's protectiveness, the injury, the user's injury policy; ne
 CPU club that `front_office.eliminated` says is out of the race raises its youth credit to
 `ELIMINATED_KIDS`. After every game `season._apply_game` turns each player's end-of-game wear into
 workload (`Player.load`). Things that happen weekly, in `_post_week` (plus single-game records after
-every game):
+every game; season records that fall, and men closing in on one in the last three weeks, make the news through
+`records.season_record_news`, which keeps the marks to beat in `League.season_marks`):
 - teams on a bye shed most of their workload;
 - injuries heal (`season.injury_week`): the injury clock runs with occasional setbacks (strains most) and
   early returns (`injuries.weekly_progress`); a cleared player starts a return period (`start_return`:
@@ -1076,7 +1087,9 @@ At `end_season`:
 - contracts tick down;
 - every CPU club sets its plan for the coming year;
 - **eras evolve** (talent pipelines, coaching adaptation, scarcity feedback);
-- **the competition committee meets**;
+- **the competition committee meets** (it opens up the passing game when three seasons average under `STARVED_PPG` 20.8
+  points or `STARVED_NYA` 5.65 net yards a pass, so a dull league doesn't stay dull, and gives defenses latitude above
+  `RUNAWAY_PPG` 25);
 - the combine takes place;
 - the draft order is set (traded picks and compensatory picks included);
 - staff turn over;
