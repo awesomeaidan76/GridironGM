@@ -122,6 +122,15 @@ RATING_DESC = [
      "rarer every year, and he goes on aging from his new level."),
     ("Role ratings", "How well a player fits each role at his position (for example Power Back vs Receiving "
                      "Back). They use the same 1-99 scale but weight the attributes that role needs."),
+    ("Situations", "What kind of player he is, read from the ratings he already has: no new numbers. Each of his "
+     "position's football situations (quick slants, throwing under pressure, beating press, setting the edge ...) "
+     "is a blend of his ratings, and it is compared with the rest of his own game, against what is normal at the "
+     "position. Specialty: the thing he does best by a distance. Strength: clearly better at it than at the rest "
+     "of his game. Solid: like the rest of his game. Weakness: clearly worse. It says what kind of player he is, "
+     "never how good: a backup and an All-Pro can both be at their best from a clean pocket. In most situations it "
+     "counts on the field too, a little: when that situation comes up on a play he plays slightly better in a "
+     "strength and slightly worse in a weakness. Because every player is read against himself, it adds nothing to "
+     "a player or the league overall; it decides where he is at his best, and so how he should be used."),
     ("Scheme overall (Sch OVR)", "His rating in a particular club's system. Each offense and defense leans on "
      "some roles at a position more than others: a Power Run offense wants Power Backs, Workhorses and Maulers "
      "and gets less from Receiving Backs, an Air Raid wants Receiving Backs, Slot receivers and pass protectors, "
@@ -330,6 +339,78 @@ RATING_DESC = [
     ("Playing out the string", "A club that is out of the playoff race with a divided room (chemistry under 38) "
      "can stop playing for its coach: its form drops until the season ends."),
 ]
+
+# Football situations a player can be at his best or worst in (proficiency.py), by the name the profile shows
+SITUATION_DESC = {
+    "Quick game (slants, hitches)": "Getting the ball out on time to slants, hitches, sticks and drags.",
+    "Throws outside the numbers": "Outs, comebacks and back-shoulder balls to the sideline: arm strength and timing.",
+    "Anticipation throws": "Letting the ball go before the receiver breaks open, mostly against zone.",
+    "Reading underneath coverage": "Seeing linebackers and robbers underneath, so short and intermediate throws "
+                                   "against zone are not picked off.",
+    "Deep ball": "Throws 20 yards and more down the field: accuracy, arm and touch.",
+    "Throwing from a clean pocket": "Accuracy and reading the field when nobody is in his face.",
+    "Throwing under pressure": "Still delivering with a rusher getting home.",
+    "Play-action throws": "Selling the fake and hitting the throw behind the linebackers.",
+    "Screens and touch passes": "Screens and passes that need touch over the first wave.",
+    "Red-zone throws": "Inside the 20, where the field shrinks and windows close.",
+    "Third-down throws": "Keeping drives alive when it matters: composure and reading the coverage.",
+    "Inside runs": "Between the tackles: vision, balance and breaking the first tackle.",
+    "Outside runs": "Getting to the edge: speed, burst and making a man miss.",
+    "Short yardage": "Third and one, fourth and one, the goal line: falling forward through contact.",
+    "Breakaway runs": "Turning a good run into a long one in the open field.",
+    "Catching out of the backfield": "Routes and hands as a receiver from the backfield.",
+    "Pass protection": "Picking up blitzers and chipping rushers for the quarterback.",
+    "Lead blocking": "Leading through the hole for the ball carrier.",
+    "Quick routes": "Winning fast on short routes: getting off the line and out of the break.",
+    "Intermediate routes": "Digs, curls and crossers 10 to 19 yards down: route craft and separation.",
+    "Getting deep": "Running past the coverage on go routes, posts and fades.",
+    "Beating press": "Getting off a corner who jams him at the line in man coverage.",
+    "Finding holes in zones": "Settling in the open spot between zone defenders.",
+    "Contested catches": "Coming down with the ball with a defender draped on him.",
+    "Yards after the catch": "What he makes of it once the ball is in his hands.",
+    "Red-zone catches": "Winning in the tight spaces inside the 20.",
+    "Moving the chains": "The reliable target on third down: hands, routes and knowing where the sticks are.",
+    "In-line blocking": "Blocking defensive ends and linebackers from next to the tackle.",
+    "Pass protection against speed": "Kicking out in time to stay in front of a fast edge rusher.",
+    "Pass protection against quickness": "Staying square against quick interior rushers.",
+    "Anchoring against power": "Holding his ground when a bull rush comes straight at him.",
+    "Protecting on obvious passing downs": "Third and long, when the defense pins its ears back and rushes.",
+    "Zone runs": "Moving in step with the line to stretch and cut off a front.",
+    "Gap and power runs": "Down blocks, double teams and moving a man off the ball.",
+    "Pulling and getting to the second level": "Running to the play and finding a linebacker to block.",
+    "Short yardage push": "Getting low and moving the pile when a yard is needed.",
+    "Quickness rush": "Beating a guard with first-step quickness and hands.",
+    "Speed rush": "Bending around the tackle with speed and moves.",
+    "Power rush": "Driving the blocker back into the quarterback.",
+    "Rushing on passing downs": "Getting home when everyone knows a pass is coming.",
+    "Holding the point against the run": "Not giving ground against a run straight at him.",
+    "Taking on double teams": "Keeping two blockers busy so the linebackers run free.",
+    "Chasing down plays": "Running down plays away from him.",
+    "Setting the edge": "Keeping runs from getting outside him.",
+    "Dropping into coverage": "Dropping back into a zone on a zone blitz.",
+    "Fitting the run": "Being in the right gap and getting off blocks against the run.",
+    "Zone drops": "Reading the quarterback and covering a zone.",
+    "Covering backs and tight ends": "Staying with a back or tight end in man coverage.",
+    "Blitzing": "Timing a blitz and getting to the quarterback.",
+    "Running sideline to sideline": "Range against runs and passes to either sideline.",
+    "Press-man coverage": "Jamming a receiver at the line and staying on him.",
+    "Off-man coverage": "Playing off the line in man and closing on the throw.",
+    "Zone coverage": "Reading the quarterback and breaking on throws into his zone.",
+    "Carrying deep routes": "Staying on top of receivers running deep.",
+    "Playing the ball": "Taking the ball away: interceptions and breakups.",
+    "Run support": "Coming up to tackle against the run.",
+    "Covering the deep middle": "Range as the last line of defense deep.",
+    "Underneath zones": "Covering the short and middle zones in front of him.",
+    "Covering tight ends": "Matching up man to man on tight ends.",
+    "Playing in the box": "Playing near the line against the run like a linebacker.",
+    "Taking the ball away": "Interceptions and breakups from the safety spot.",
+    "Long field goals": "Kicks from 50 and beyond.",
+    "Chip shots and extra points": "Never missing the short ones.",
+    "Clutch kicks": "Kicks with the game on the line.",
+    "Booming punts": "Distance and hang time.",
+    "Pinning teams deep": "Dropping the ball inside the 20.",
+    "Punting under pressure": "Clean punts with a rush coming.",
+}
 
 CONTRACT_DESC = [
     ("How the salary cap is set", "The cap is the players' share of what the league earns: 48.8% of all revenue, less their "
@@ -1459,6 +1540,7 @@ for _k, _v in {
 }.items():
     COLUMN_DESC.setdefault(_k, _v)
 
+RATING_DESC += [(f"Situation: {k}", v) for k, v in SITUATION_DESC.items()]
 RATING_DESC += [
     ("College careers", "Every prospect played college football: a school in a conference, seasons as a starter, "
      "a backup or a redshirt, team records, injuries and transfers. His numbers come from how good he was then and "

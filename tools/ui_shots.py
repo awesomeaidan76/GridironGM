@@ -229,6 +229,8 @@ def main():
         shoot(win, "player")
         win.open_player(max((p for p in lg.user_team.roster if p.position == "QB"), key=lambda p: p.ovr).id)
         shoot(win, "player_qb")
+        win.screens["player"].open_tab("_attributes_tab")
+        shoot(win, "player_qb_attributes")
     if wanted("college") and lg.draft_class:
         # College careers: the draft board's production view, a prospect's College tab and a veteran's
         win.goto("draft")

@@ -93,6 +93,9 @@ stay UI-free (see `docs/ARCHITECTURE.md`).
 - Scheme overalls (fit spread by position, starting jobs fit decides, starters' fit by season, production vs fit):
   `python tools/scheme_probe.py [seasons] [seed]` (~25 s a season); tests `python -m pytest tests/test_scheme_ovr.py`.
 - Offensive system identity (pass rate, depth, personnel, shotgun, QB runs, motion per system): `python tools/schemes.py`.
+- Situational proficiency (strengths and weaknesses read from existing ratings, zero on average, small edges in the
+  engine): `python -m pytest tests/test_proficiency.py` (~4 s); spread and examples, or a refit of `proficiency.REF`:
+  `python tools/proficiency_probe.py [leagues] [seed] [--fit]` (~1 s a league).
 - Play library (every play, system and call has its data, words and effects; each call forced through games):
   `python -m pytest tests/test_playbook.py` (~3 s). A new system needs a row in every table that test lists.
 - Contract rules (tags, restricted free agents, offer sheets, fifth-year options, payrolls against the cap): `python tools/cap_probe.py

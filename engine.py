@@ -36,6 +36,7 @@ import packages
 import gameday
 import live_stats
 import substitutions as sub
+import proficiency
 from coach import sit_tendency, SCHEME_EXECUTION
 from ratings import play_grade_from_ca, OVR_MID
 
@@ -368,6 +369,9 @@ class GameSim:
                  user_abbr=None, scouting=None, iq=None):
         self.res = GameResult(home.abbr, away.abbr, week, season, playoff)
         self._adj = {}                  # pid -> {attr: change} at the slot he is playing (position_fit)
+        self._prof = {}                 # pid -> {situation: attribute points} (proficiency.py)
+        self._holding = False           # a tackler hurt during a play: his note goes after the play's own line
+        self._held_notes = []
         self._adj_cache = {}            # (pid, slot) -> that dict
         self._fam = {}                  # (pid, slot) -> familiarity at kickoff
         self._slot_now = {}             # pid -> slot he lined up at on the latest snap
@@ -605,6 +609,18 @@ class GameSim:
         out += lu["DT"][:2] + lu["EDGE"][:2] + lu["LB"][:2] + lu["CB"][:3] + lu["S"][:2]
         out += lu["K"][:1] + lu["P"][:1]
         return out
+
+    def prof(self, p, key):
+        """His situational edge in attribute points (proficiency.py): zero on average, small, his own type."""
+        if p is None:
+            return 0.0
+        d = self._prof.get(p.id)
+        if d is None:
+            d = self._prof[p.id] = proficiency.edges(p)
+        return d.get(key, 0.0)
+
+    def _prof_sum(self, p, keys, cap):
+        return _clip(sum(self.prof(p, k) for k in keys), -cap, cap)
 
     def e(self, p, attr):
         """Effective attribute for this game (talent + form + momentum - fatigue +/- slot fit)."""
@@ -946,6 +962,9 @@ class GameSim:
     def log(self, text, kind="play"):
         if not self.keep_pbp:
             return
+        if kind == "note" and self._holding:
+            self._held_notes.append(text)
+            return
         d = {1: "1st", 2: "2nd", 3: "3rd", 4: "4th"}.get(self.down, "")
         if kind in ("play",):
             togo = "Goal" if self.yl + self.togo >= 100 else str(self.togo)
@@ -965,6 +984,15 @@ class GameSim:
             diag["home"] = self.poss is self.home
             self.cur_diag = None
         self.res.diagrams.append(diag)
+        if kind == "play":
+            self._flush_notes()
+
+    def _flush_notes(self):
+        """Notes held back during a play (an injury on the tackle), written after the play's own line, so the
+        running box score of a watched game counts the play on its own line."""
+        notes, self._held_notes = self._held_notes, []
+        for text in notes:
+            self.log(text, "note")
 
     def add_score(self, side, pts, text):
         side.score += pts
@@ -1878,6 +1906,8 @@ class GameSim:
 
     def snap(self):
         self._snapn += 1
+        if self._held_notes:
+            self._flush_notes()
         self._journal.clear()               # what this play adds to the stat sheet, in case a flag wipes it out
         if self._knocks:
             self._knock_returns()
@@ -2869,7 +2899,8 @@ class GameSim:
                 if x["blockers"] and x["blockers"][0].id in self._bust:
                     x["blockers"] = x["blockers"][1:]
                     x["chip"] = False
-        probs = trenches.contest_pass(e, prot, PASS_RUSH_BASE, time_req, stunt=stunt)
+        probs = trenches.contest_pass(e, prot, PASS_RUSH_BASE, time_req, stunt=stunt, prof=self.prof,
+                                      pass_down=self.down >= 2 and self.togo >= 7)
         probs = [(_sig(math.log(max(1e-6, p) / max(1e-6, 1 - p)) + edge_add / 15.0), mg + edge_add)
                  for p, mg in probs]
         # Offenses slide and chip toward a rusher they fear (his name around the league) and toward one who is
@@ -2970,6 +3001,20 @@ class GameSim:
             acc = e(qb, "medium_accuracy") * 0.8 + e(qb, "touch") * 0.2
         else:
             acc = e(qb, "deep_accuracy") * 0.65 + e(qb, "throw_power") * 0.2 + e(qb, "touch") * 0.15
+        # Situational proficiency: the kind of throw, the pocket, the play-action fake, the red zone, third down
+        if ptype != "hail":
+            keys = ["pressure" if pressured else "clean_pocket"]
+            fam = proficiency.ROUTE_FAMILY.get(rt) if ptype in ("short", "medium") else None
+            keys.append({"screen": "screens", "deep": "deep_ball"}.get(ptype) or fam or "")
+            if ptype == "medium" and zone:
+                keys.append("anticipation")
+            if pa:
+                keys.append("play_action")
+            if to_goal <= 20:
+                keys.append("red_zone")
+            if self.down == 3:
+                keys.append("third_down")
+            acc += self._prof_sum(qb, keys, proficiency.CAP)
         acc += self.wx["acc"] + (self.wx["deep_acc"] if ptype in ("deep", "hail") else
                                  self.wx["deep_acc"] * 0.4 if ptype == "medium" else 0.0)
         base = {"screen": 0.75, "short": 0.655, "medium": 0.515, "deep": 0.355,
@@ -2982,6 +3027,11 @@ class GameSim:
                 # Winning at the catch point: height of the jump vs the defender's
                 catch += (e(rec, "jumping") - e(dfnd, "jumping")) * 0.06
         catch += self.wx["catch"]
+        if ptype != "hail":
+            # the receiver's situations: a contested ball, the red zone, third down (worth as much as accuracy)
+            rkeys = (["contested"] if openness < -2 else []) + (["red_zone"] if to_goal <= 20 else []) \
+                + (["third_down"] if self.down == 3 else [])
+            acc += self._prof_sum(rec, rkeys, proficiency.CAP)
         p_comp = base + 0.078 + (acc - 77) / 100.0 * 0.30 + openness / 100.0 * 0.46 \
             + (catch - 75) / 100.0 * 0.13 + locker_room.comp_edge(qb, rec)
         if dfnd is not None and openness < 4:
@@ -3003,6 +3053,10 @@ class GameSim:
                     "hail": 0.18}[ptype]
         ball = (e(dfnd, "interception") * 0.6 + e(dfnd, "anticipation") * 0.4) if dfnd else 50
         dec = e(qb, "decision_making")
+        if ptype in ("short", "medium") and zone:
+            dec += self.prof(qb, "underneath")
+        if dfnd is not None:
+            ball += self.prof(dfnd, "ball_skills")
         p_int = int_base * INT_LEVEL * max(0.1, 1 + (ball - dec) / INT_SKILL) * (1.45 if pressured else 1.0)
         p_int *= (1 + max(0.0, -openness) / 35.0) * self.to_rate
         p_int = _clip(p_int, 0.002, 0.30)
@@ -3188,6 +3242,11 @@ class GameSim:
         else:
             route = e(r, "deep_route_running") * 0.35 + e(r, "speed") * 0.35 \
                 + e(r, "separation") * 0.15 + e(r, "release") * 0.15
+        rk = {"short": "quick_routes", "medium": "intermediate", "deep": "deep_threat"}.get(ptype)
+        if r.position in ("RB", "FB"):
+            route += self.prof(r, "receiving")
+        elif rk:
+            route += self._prof_sum(r, (rk, "vs_zone" if zone else "vs_press"), proficiency.CAP)
         if d is None:
             cover = 35.0
         elif zone:
@@ -3196,6 +3255,17 @@ class GameSim:
         else:
             cover = e(d, "man_coverage") * 0.55 + e(d, "press_technique") * 0.1 * (1 + self.rx["press"]) \
                 + e(d, "speed") * 0.15 + e(d, "agility") * 0.1 + e(d, "anticipation") * 0.1
+        if d is not None and ptype != "screen":
+            if ptype == "deep":
+                dk = "deep" if d.position == "CB" else "deep_middle"
+            elif zone:
+                dk = "zone"
+            else:
+                dk = "man"
+            if d.position == "CB" and dk == "man":
+                cover += (self.prof(d, "press") + self.prof(d, "off_man")) / 2.0
+            else:
+                cover += self.prof(d, dk)
         if ptype == "deep" and d is not None:
             cover += (e(d, "speed") - e(r, "speed")) * 0.25
         o = (route - cover) * 0.72 + (4.0 if blitz else 0.0) + random.gauss(0, 9.0) + self.rx["openness"]
@@ -3212,7 +3282,7 @@ class GameSim:
         if ex and ptype in ("short", "screen"):
             yac_mean *= ex["short_yac"]
         skill = e(rec, "speed") * 0.28 + e(rec, "agility") * 0.22 + e(rec, "break_tackle") * 0.18 \
-            + e(rec, "acceleration") * 0.17 + e(rec, "vision") * 0.15
+            + e(rec, "acceleration") * 0.17 + e(rec, "vision") * 0.15 + self.prof(rec, "after_catch")
         tk = sum(e(t, "tackling") * 0.6 + e(t, "pursuit") * 0.4 for t in tacklers[:5]) \
             / max(1, min(5, len(tacklers)))
         m = max(0.8, yac_mean * (1 + (skill - tk) / 135.0))
@@ -3853,6 +3923,9 @@ class GameSim:
                 + e(carrier, "contact_balance") * 0.18 + e(carrier, "strength") * 0.10 \
                 + e(carrier, "acceleration") * 0.14 + e(carrier, "juke_spin") * 0.08 \
                 + e(carrier, "stiff_arm") * 0.08
+        push_play = self.togo <= 2 or 100 - self.yl <= 4
+        rskill += self._prof_sum(carrier, ("outside" if outside else "inside",) + (("short_yardage",) if push_play
+                                                                                  else ()), proficiency.CAP)
         tacklers = lbs + ss + cbs[:2]
         tk = sum(e(t, "tackling") * 0.6 + e(t, "pursuit") * 0.4 for t in tacklers[:5]) \
             / max(1, min(5, len(tacklers)))
@@ -3881,7 +3954,7 @@ class GameSim:
             extra = random.expovariate(1.0 / max(0.6, (ext_m + 0.70 * rd + 0.45 * bd) * sd_mult ** 0.5))
             yards = (base + extra) * self.run_mult
             ybc = int(base * self.run_mult)
-            brk = (0.026 + 0.009 * rd + 0.006 * bd + (e(carrier, "speed") - 85) / 1100.0) \
+            brk = (0.026 + 0.009 * rd + 0.006 * bd + (e(carrier, "speed") + self.prof(carrier, "breakaway") - 85) / 1100.0) \
                 * self.big_play * big_mult
             if random.random() < max(0.004, brk):
                 yards += 9 + random.expovariate(1 / 14.0) * (e(carrier, "speed") / 88.0)
@@ -4157,7 +4230,9 @@ class GameSim:
             self.st(tackler, "tkl_solo")
         if tfl:
             self.st(tackler, "tfl")
+        self._holding = True
         self._injury_check(tackler, "tackler")
+        self._holding = False
 
     # ── Resolving a play ─────────────────────────────────────────────────────
 
@@ -4455,6 +4530,8 @@ class GameSim:
     # ── Finish ───────────────────────────────────────────────────────────────
 
     def _finish(self):
+        if self._held_notes:
+            self._flush_notes()
         self._end_drive("End of game")
         res = self.res
         for side in (self.home, self.away):

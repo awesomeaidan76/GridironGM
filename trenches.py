@@ -131,23 +131,37 @@ def assign_protection(ol, extra, rushers, rng=random, pos=_own):
     return m
 
 
-def contest_pass(e, m, base, time_req, stunt=0.0, rng=random):
+def _no_prof(p, key):
+    return 0.0
+
+
+def contest_pass(e, m, base, time_req, stunt=0.0, rng=random, prof=None, pass_down=False):
     """
     Probability each rusher wins his matchup before the throw. Returns the list
-    of (prob, margin) per matchup.
+    of (prob, margin) per matchup. `prof(player, situation)` gives the small situational edges of
+    proficiency.py (speed or power rush against protection against it, obvious passing downs, blitzing).
     """
+    if prof is None:
+        prof = _no_prof
+    else:
+        # half strength here: a rusher gets several tries a game, and the odds curve turns spread into sacks
+        prof = (lambda f: lambda p, k: f(p, k) * RUSH_PROF)(prof)
     out = []
     for x in m:
         r = x["rusher"]
         style = rush_style(e, r)
         rv = rush_value(e, r, style)
+        # (his own best move is already in rush_value, so his speed or power rush proficiency is not added again:
+        # it shows in who wins, against a blocker who is weak or strong against that kind of rush)
+        rv += (prof(r, "passing_down") if pass_down else 0.0) + prof(r, "blitz")
         bl = x["blockers"]
         if not bl:
             # unblocked: he gets there unless the ball is out fast
             p = _sig(1.2 + time_req * 1.4)
             out.append((p, 25.0))
             continue
-        bv = block_value(e, bl[0], style)
+        bv = block_value(e, bl[0], style) + prof(bl[0], "vs_speed" if style == "speed" else "vs_power") \
+            + (prof(bl[0], "passing_down") if pass_down else 0.0)
         if len(bl) > 1:
             bv += 9.0 + (block_value(e, bl[1], style) - 70) * 0.15     # double team
         if x.get("chip"):
@@ -155,7 +169,8 @@ def contest_pass(e, m, base, time_req, stunt=0.0, rng=random):
         if x.get("pickup"):
             # backs and tight ends picking up a blitzer
             b = bl[0]
-            bv = e(b, "pass_block") * 0.55 + e(b, "awareness") * 0.25 + e(b, "strength") * 0.20
+            bv = e(b, "pass_block") * 0.55 + e(b, "awareness") * 0.25 + e(b, "strength") * 0.20 \
+                + prof(b, "pass_pro")
         margin = rv - bv + stunt
         p = _sig(base + margin / RUSH_SKILL + time_req + RUSH_POS.get(r.position, 0.0))
         out.append((p, margin))
@@ -165,7 +180,8 @@ def contest_pass(e, m, base, time_req, stunt=0.0, rng=random):
 RUSH_SKILL = 14.0       # points between rusher and blocker per step of the odds: how far the best stand out
 # Outside rushers have the shorter way to the quarterback: they make most of the sacks, tackles inside push the pocket
 RUSH_POS = {"EDGE": 0.03, "DT": -0.35}
-BEAT_FACTOR = 2.6       # a rusher "beats his block" far more often than he gets home
+BEAT_FACTOR = 2.6
+RUSH_PROF = 0.5         # share of a situational edge (proficiency.py) that counts in a pass-rush matchup       # a rusher "beats his block" far more often than he gets home
 
 
 def resolve_pass_rush(e, m, probs, rng=random):
