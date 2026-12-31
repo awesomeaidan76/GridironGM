@@ -191,6 +191,20 @@ def main():
         all_cut += cut
         all_names += total
         print(f"{key:10} {ms:5.0f} ms   names cut off {cut}/{total}")
+    if wanted("hover"):
+        # The card over a name on the Roster and on the draft board, opened by a real tooltip event
+        for key in ("roster", "draft"):
+            win.goto(key)
+            app.processEvents()
+            shoot_hover(app, win, win.screens[key].table, 4, os.path.join(args.out, f"hover_{key}.png"))
+    if wanted("columns"):
+        import ui_columns
+        scr = win.screens["roster"]
+        win.goto("roster")
+        dlg = ui_columns.ColumnChooser(win, scr.colset, scr.view, scr.table.columns)
+        dlg.show()
+        shoot(dlg, "columns")
+        dlg.close()
     if wanted("player"):
         win.goto("roster")
         win.open_player(max(lg.user_team.roster, key=lambda p: p.ovr).id)
@@ -273,6 +287,22 @@ def main():
     for name in sorted(set(watch.seen))[:20]:
         print("   ", name)
     return 1 if watch.seen else 0
+
+
+def shoot_hover(app, win, table, row, path):
+    from PyQt6.QtCore import QEvent
+    from PyQt6.QtGui import QHelpEvent, QPainter
+    col = next(c for c, name in enumerate(table.columns) if name in ("Name", "Player"))
+    at = table.visualRect(table.model().index(row, col)).center()
+    app.sendEvent(table.viewport(), QHelpEvent(QEvent.Type.ToolTip, at, table.viewport().mapToGlobal(at)))
+    app.processEvents()
+    card = win._hover_card
+    pic = win.grab()
+    paint = QPainter(pic)
+    paint.drawPixmap(win.mapFromGlobal(card.pos()), card.grab())
+    paint.end()
+    pic.save(path)
+    table._end_hover()
 
 
 def user_result(lg, has_live_data):

@@ -1336,3 +1336,30 @@ STATS_DESC += [
     ("Consistency", "How much a player's games differ from each other, from Very steady to Boom or bust. Two "
      "receivers can average 70 yards, one with 60 to 80 every week and the other with 20 or 140."),
 ]
+
+
+# Columns the player tables' column chooser can add (ui_columns.py)
+COLUMN_DESC.update({
+    "Ht": "Height in feet and inches.",
+    "Wt": "Weight in pounds.",
+    "Exp": "Seasons he has finished in the league (0 for a rookie).",
+    "Drafted": "Draft year, round and pick, or Undrafted.",
+    "Cap %": "His salary as a share of this season's salary cap.",
+    "Durability": "Injury resistance, 1-99: how well his body holds up to hits and a season's wear.",
+    "INT Thrown": "Interceptions thrown this season.",
+    "Cmp %": "Completion percentage this season.",
+    "Scrim Yds": "Yards from scrimmage this season: rushing plus receiving yards.",
+    "Total TD": "Touchdowns scored this season: rushing, receiving, returns and on defense (not passes thrown).",
+    "Def INT": "Interceptions made on defense this season.",
+    "FG": "Field goals made out of field goals tried this season.",
+    "Career GP": "Games played over his career, this season included.",
+    "Career Pass Yds": "Passing yards over his career, this season included.",
+    "Career Pass TD": "Touchdown passes over his career, this season included.",
+    "Career Rush Yds": "Rushing yards over his career, this season included.",
+    "Career Rec Yds": "Receiving yards over his career, this season included.",
+    "Career TD": "Touchdowns scored over his career, this season included.",
+    "Career Tkl": "Tackles over his career, this season included.",
+    "Career Sacks": "Sacks over his career, this season included.",
+    "Career INT": "Interceptions made over his career, this season included.",
+    "All-Pro": "Times named All-Pro, the best player at his position in a season.",
+})

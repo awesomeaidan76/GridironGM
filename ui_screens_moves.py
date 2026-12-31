@@ -12,7 +12,8 @@ import staff as staff_mod
 import free_agency as fa
 import front_office
 import trades
-from contracts import market_value
+import ui_columns
+import ui_hover
 from ratings import POSITIONS
 from settings import settings
 from ui_screens_club import Screen, POS_GROUP_FILTERS, pos_matches
@@ -20,8 +21,8 @@ from ui_art import badge_icon, face_icon
 from ui_card import PlayerCard, combine, interest, prospect_view
 from ui_menu import ShortLabel, label, panel
 from ui_theme import GAP, T, accent
-from ui_widgets import (DataTable, MeterBar, ovr_cell, fit_cell, pot_cell, speed_cell, trend_cell, cell, confirm,
-                        filter_chips, info, money, personality, USER_ROLE)
+from ui_widgets import (DataTable, MeterBar, ovr_cell, fit_cell, speed_cell, cell, confirm, filter_chips, info,
+                        money, personality, USER_ROLE)
 
 
 # ── Draft ─────────────────────────────────────────────────────────────────────
@@ -31,6 +32,12 @@ DRAFT_VIEWS = {
     "combine": ["Rank", "Name", "Pos", "Age", "OVR est", "40yd", "Bench", "Vert", "Archetype", "Personality", "Region"],
 }
 
+
+# Everything your scouts can tell about a prospect, for the column chooser
+DRAFT_COLUMNS = [(c, "Board") for c in ("Rank", "Name", "Pos", "Age", "College", "Region", "Proj", "Hype")] + \
+                [(c, "Scouting") for c in ("OVR est", "POT est", "Your Sch", "Speed", "Scouted", "Archetype",
+                                           "Personality")] + \
+                [(c, "Combine") for c in ("Ht", "Wt", "40yd", "Bench", "Vert")]
 
 # Left out first when the window is narrow; the card beside the board shows them all
 DRAFT_OPTIONAL = {"board": (("College",), ("Scouted",), ("Hype",), ("Speed",), ("Proj",), ("Your Sch",)),
@@ -53,8 +60,12 @@ class DraftScreen(Screen):
         self.outer.addLayout(tops)
         body = QHBoxLayout()
         body.setSpacing(1)
+        self.colset = ui_columns.ColumnSet("draft", DRAFT_VIEWS, only=DRAFT_COLUMNS)
         self.table = DataTable(DRAFT_VIEWS[self.view], stretch=1)
         self.table.on_activate = self.main.open_player
+        self.colset.connect(self.table, lambda: self.view, self.refresh)
+        ui_hover.attach(self.table, main)
+        tops.addWidget(ui_columns.columns_button(self.table))
         clock, lay = panel()
         row = QHBoxLayout()
         row.setSpacing(GAP)
@@ -146,10 +157,10 @@ class DraftScreen(Screen):
                                    + "".join(f" Part of {n[0].lower() + n[1:]}."
                                              for n in draft_classes.era_names(lg, lg.year + 1)))
             self.class_lbl.setToolTip("What the media make of this class from their draft board. They can be wrong.")
-        cols = DRAFT_VIEWS[self.view]
+        cols = self.colset.columns(self.view)
         if self.table.columns != cols:
             self.table.set_columns(cols)
-        self.table.optional = DRAFT_OPTIONAL[self.view]
+        self.table.optional = () if self.colset.chosen(self.view) else DRAFT_OPTIONAL[self.view]
         rows, keys = [], []
         focus = set(getattr(user, "scout_focus", []))
         for p in cls:
@@ -172,6 +183,7 @@ class DraftScreen(Screen):
                 "Bench": lambda: cell(c.get("bench", "—"), c.get("bench", 0)),
                 "Vert": lambda: cell(f"{c['vertical']:.1f}" if c.get("vertical") else "—", c.get("vertical", 0)),
                 "Archetype": lambda: p.archetype or "", "Personality": lambda: personality(p),
+                "Ht": lambda: cell(p.height_str, p.height), "Wt": lambda: p.weight,
             }
             rows.append([made[k]() for k in cols])
             keys.append(p.id)
@@ -260,6 +272,23 @@ class DraftScreen(Screen):
 
 # ── Free agency ───────────────────────────────────────────────────────────────
 
+FA_COLUMNS = ["Name", "Pos", "Age", "OVR", "Your Sch", "POT", "Speed", "Trend", "Asking", "Market Value", "Interest",
+              "Personality", "Archetype"]
+
+
+def _asking(p, ctx):
+    ask = fa.asking(ctx.lg, p)
+    return cell(money(ask), ask)
+
+
+def _interest(p, ctx):
+    word, appeal, color = interest(ctx.lg, ctx.user, p)
+    return cell(word, appeal, color=color)
+
+
+FA_OWN = {"Asking": _asking, "Interest": _interest}
+
+
 class FreeAgencyScreen(Screen):
 
     def __init__(self, main):
@@ -276,9 +305,12 @@ class FreeAgencyScreen(Screen):
         self.outer.addLayout(tops)
         body = QHBoxLayout()
         body.setSpacing(1)
-        self.table = DataTable(["Name", "Pos", "Age", "OVR", "Your Sch", "POT", "Speed", "Trend", "Asking",
-                                "Market", "Interest", "Personality", "Archetype"], stretch=0)
-        self.table.optional = (("Archetype",), ("Personality",), ("Speed", "Trend"))      # the card shows them too
+        self.colset = ui_columns.ColumnSet("fa", {"market": FA_COLUMNS},
+                                           extra=[("Asking", "Contract"), ("Interest", "Contract")])
+        self.table = DataTable(FA_COLUMNS, stretch=0)
+        self.colset.connect(self.table, lambda: "market", self.refresh)
+        ui_hover.attach(self.table, main, self._rating)
+        tops.addWidget(ui_columns.columns_button(self.table))
         self.table.on_activate = self.main.open_player
         body.addWidget(self.table, 1)
         self.card = PlayerCard(main, "Click a free agent to see him here.")
@@ -302,23 +334,19 @@ class FreeAgencyScreen(Screen):
 
     def refresh(self):
         lg, team = self.lg, self.user
-        cap = lg.salary_cap
         rows, keys = [], []
-        scouting = team.scouting
+        cols = self.colset.columns("market")
+        if self.table.columns != cols:
+            self.table.set_columns(cols)
+        # The card shows these too; columns the user picked himself are never left out for lack of room
+        self.table.optional = () if self.colset.chosen("market") else \
+            (("Archetype",), ("Personality",), ("Speed", "Trend"))
+        ctx = ui_columns.Context(lg, faces=True, rating=self._rating)
         seen = {p.id: self._rating(p) for p in lg.free_agents}
         for p in sorted(lg.free_agents, key=lambda x: -seen[x.id]):
             if not pos_matches(p, self.filter):
                 continue
-            word, appeal, color = interest(lg, team, p)
-            ask = fa.asking(lg, p)
-            rows.append([cell(p.name, icon=face_icon(p)), cell(p.position, POSITIONS.index(p.position)), p.age,
-                         ovr_cell(seen[p.id], settings["show_ca_number"]),
-                         fit_cell(p, team, seen[p.id], show=settings["show_ca_number"]),
-                         pot_cell(p, scouting), speed_cell(p, team), trend_cell(p, lg.year),
-                         cell(money(ask), ask),
-                         cell(money(market_value(p, cap)), market_value(p, cap)),
-                         cell(word, appeal, color=color),
-                         personality(p), p.archetype or ""])
+            rows.append([ui_columns.make(c, p, ctx, FA_OWN) for c in cols])
             keys.append(p.id)
             if len(rows) >= 400:
                 break
@@ -373,7 +401,7 @@ class TradeScreen(Screen):
         body.addWidget(left, 1)
 
         mid, lay = panel("The deal")
-        self.give_lbl, self.get_lbl = label("You give", "sub"), label("You get", "sub")
+        self.give_lbl, self.get_lbl = label("You give", "strong"), label("You get", "strong")
         self.give, self.get = asset_list(), asset_list()
         for lab, lw in ((self.give_lbl, self.give), (self.get_lbl, self.get)):
             lay.addWidget(lab)
@@ -723,6 +751,7 @@ def fill_asset_table(main, table, team, block=()):
         keys.append(f"pick:{y}:{r}:{o}")
     table.set_rows(rows, keys)
     table.on_activate = lambda k: None if isinstance(k, str) else main.open_player(k)
+    ui_hover.attach(table, main)
 
 
 # ── Trading block ─────────────────────────────────────────────────────────────
