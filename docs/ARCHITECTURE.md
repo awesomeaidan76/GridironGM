@@ -25,6 +25,7 @@ there, so porting is a matter of translating it, not inventing it.
 ├──────────────────────────────────────────────────────────────┤
 │ League systems                                               │
 │   free_agency.py, trades.py, market.py, draft.py,            │
+│   draft_classes.py,                                          │
 │   roster_rules.py, staff.py, development.py, awards.py,      │
 │   records.py, eras.py, committee.py, schedule.py,            │
 │   contracts.py, negotiation.py, capplan.py, glossary.py,     │
@@ -139,6 +140,12 @@ per point of ability. Grades of 93, 82, 74, 64 and 55 read 94, 84, 77, 71 and 65
 rosters, rank by rank, with published NFL player ratings, which run higher in
 the middle and at the bottom. Order never changes. New CPU rules must use `grade`, so the look of the scale can never
 move the sim. Team ratings are not raised (74 is still the average club).
+
+**A new league** (`worldgen.py`) opens at the talent level leagues settle at after about five seasons (mean shown
+overall 71, about 66 players at 90+, one or two at 99), so the first season plays like the tenth. `SLOT_MEANS` (by
+place in a club's depth), `SLOT_SD` and `AGE_EDGE` (players of 26 and up are better than their slot, younger ones a
+little worse) were fitted to settled leagues rank by rank; 300 free agents are on the market. Payrolls start at about
+86% of the cap (88-89% later on). Refit them if draft classes or growth change where leagues settle.
 
 **Team ratings.** `Team.unit_ratings()` averages the starters' slot ratings into units (QB, RB, WR, TE,
 OL, DL, LB, DB, ST) and OFF, DEF and OVR. The 1-99 team rating is the club's standing in its own league:
@@ -850,6 +857,30 @@ underplaying his rating with real snaps moves it by up to about 15% a year.
 `AGE_GAP x youth_gap x DEV_GAP[profile] + CEILING_GAP x (PA - 100)`, with a spread of 60% (`GAP_SPREAD`), so prospects
 with one rating have very different ceilings. `PA_MEAN` is set so that the league's talent level stays where the match
 engine is calibrated; re-check it with `tools/career_probe.py` after any change here.
+
+*Class identities* (`draft_classes.py`). `roll` picks a theme from `IDENTITIES` (29: single positions, combinations,
+and shapes such as one generational prospect, two rivals, weak, deep, no stars, hidden talent, or nothing special),
+likelier when its position group's pipeline runs hot (`PIPE_PULL`), rarely one seen in the last four classes, and about
+two times in five a flavor from `FLAVORS` (raw, pro-ready, speed, power: the mix of development profiles, ages and
+archetypes). `build` turns that into each position's share of the prospects (`depth`) and ceilings (`lift`), thin
+positions and headline prospects (`stars`). `_expectations` divides the averages back out, so league talent does not
+move; `TRIM` takes off what the wider spread adds at the top. Setting `draft_class_variety` scales it, 0 = uniform.
+The game never shows the theme: `describe` names the class from the consensus board (`BOARD_NORM`, what a typical
+board looks like) and can be wrong. `League.draft_classes[draft year]` keeps the name, the outlook and, from
+`JUDGE_AFTER` seasons on, how the class turned out (`judge`, against `TYPICAL`).
+
+*Draft eras.* `step_era` runs before each class. Every movement in `MOVEMENTS` that is running (at most two) gains or
+loses heat with what the league calls for (`_era_pull`: fame and money by position group, league averages, pipelines, a
+star over `STAR_FAME`), builds at first, tires a little more each year, and ends below `ERA_COLD`; the same pull weighs
+which one starts next. While it runs its positions get deeper and better at the others' expense, and its themes and
+flavor come up more. Nothing has a set length or order. The players feed back into play through rosters, `adapt_coaching`
+and archetype popularity. `League.draft_eras` keeps them all; `known` is set once scouts have noticed (news, History).
+
+CPU clubs respond to classes in two places: `pick_value_factor` (up to 12% on this spring's picks in rounds 1-3) and
+`run_value` (a needed position about to run dry on draft day). On the consensus board every prospect past the usual
+first-round jobs at his position slides (`draft.FIRST_ROUND_JOBS`). Measure with `tools/class_probe.py`; refit its
+`--baseline` tables after changing creation. `Player.draft["year"]` is the spring of the draft (the 2027 draft follows
+the 2026 season).
 
 *Late rounds and undrafted.* A class is `DRAFTABLE` (314) ordinary prospects, `CAMP_BODIES` (140) with low ceilings,
 and about `SLEEPERS` (70) future contributors everyone underrates: `Player.overlooked` CA points come off the ceiling

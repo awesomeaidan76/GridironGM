@@ -1326,6 +1326,8 @@ def board_value(lg, team, p, needs, est_ca, est_pa):
     v -= (p.age - 21) * (1.2 + (g.t("youth") if g else 0.5) * 1.6)
     bpa = g.t("bpa") if g else 0.5
     v += needs.get(p.position, 0) * 9 * (1.6 - 1.2 * bpa)
+    import draft_classes
+    v += draft_classes.run_value(lg, p, needs.get(p.position, 0))   # before his position runs dry
     v += fit_ca(team, p) * (1 - w_pa)     # how his game suits the system (his ceiling is still open)
     focus = focus_of(team)
     if p.position == "QB" and "Find a franchise QB" in focus:

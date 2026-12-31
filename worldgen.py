@@ -18,23 +18,28 @@ from ratings import ROSTER_TEMPLATE, POSITIONS
 from settings import settings
 from team import Team
 
-# Mean CA by depth slot for an average team
+# Mean CA by depth slot for an average team, before the age edge below. Fitted so a new league opens at the
+# level every league settles at after about five seasons (rank by rank within a club, 4 leagues).
 SLOT_MEANS = {
-    "QB":   [146, 102, 82],
-    "RB":   [128, 108, 92, 78],
-    "FB":   [102],
-    "WR":   [146, 131, 116, 101, 90, 80],
-    "TE":   [128, 104, 88],
-    "OT":   [142, 132, 102, 86],
-    "IOL":  [133, 127, 121, 100, 86],
-    "DT":   [138, 124, 108, 95, 82],
-    "EDGE": [146, 129, 109, 95, 82],
-    "LB":   [132, 121, 104, 90, 80],
-    "CB":   [142, 130, 116, 101, 88, 78],
-    "S":    [132, 120, 99, 85],
-    "K":    [128],
-    "P":    [124],
+    "QB":   [141, 109, 95],
+    "RB":   [137, 119, 105, 95],
+    "FB":   [100],
+    "WR":   [137, 127, 121, 111, 107, 105],
+    "TE":   [122, 98, 90],
+    "OT":   [133, 125, 102, 97],
+    "IOL":  [130, 124, 121, 102, 95],
+    "DT":   [131, 124, 112, 98, 94],
+    "EDGE": [137, 127, 115, 100, 95],
+    "LB":   [136, 126, 117, 106, 103],
+    "CB":   [140, 128, 122, 112, 103, 101],
+    "S":    [126, 119, 103, 95],
+    "K":    [125],
+    "P":    [119],
 }
+
+# Free agents still on the market when the first season opens: how many, and their mean CA and spread
+FREE_AGENTS = 300
+FREE_AGENT_CA = (108, 13)
 
 # Age profiles: (mean, sd) for starters vs depth
 AGE_PROFILE = {
@@ -43,6 +48,17 @@ AGE_PROFILE = {
     "EDGE": (26, 3), "LB": (26, 2.8), "CB": (26, 2.6), "S": (26, 2.8),
     "K": (29, 5), "P": (29, 5),
 }
+
+# Spread of a slot's rating: starters differ more than depth players
+SLOT_SD = (16, 12)
+
+# CA points a player's age is worth in his slot. In a league that has been running, the men still in it at
+# 27 are the ones who proved good enough, while most of the young are there on promise.
+AGE_EDGE = ((22, -6.0), (24, -1.0), (25, -8.0), (26, 6.0), (99, 11.0))     # (up to this age, points)
+
+
+def _age_edge(age):
+    return next(v for top, v in AGE_EDGE if age <= top)
 
 
 def _age_for(pos, depth_index):
@@ -63,10 +79,10 @@ def build_roster(team, strength, era, league):
         shift = league.pipeline.get(POS_GROUP[pos], 0.0)
         for i in range(n):
             mean = SLOT_MEANS[pos][min(i, len(SLOT_MEANS[pos]) - 1)]
-            sd = 15 if i == 0 else 11
-            target = int(round(random.gauss(mean + strength * (1.0 if i < 2 else 0.6) + shift, sd)))
-            target = max(45, min(198, target))
+            sd = SLOT_SD[0] if i == 0 else SLOT_SD[1]
             age = _age_for(pos, i)
+            target = int(round(random.gauss(mean + strength * (1.0 if i < 2 else 0.6) + shift + _age_edge(age), sd)))
+            target = max(45, min(198, target))
             # Young stars are rarer than prime-age stars
             if age <= 23 and target > 138:
                 target -= random.randint(5, 20)
@@ -162,10 +178,10 @@ def new_league(name="Gridiron Football League", user_abbr=None, seed=None, year=
                 i += 1
 
     # Free-agent pool: veterans and fringe players nobody signed
-    for _ in range(140):
+    for _ in range(FREE_AGENTS):
         pos = random.choices(POSITIONS, weights=[ROSTER_TEMPLATE[p] for p in POSITIONS])[0]
-        age = random.randint(23, 34)
-        target = int(max(45, min(140, random.gauss(92, 15))))
+        age = random.randint(24, 33)
+        target = int(max(45, min(145, random.gauss(*FREE_AGENT_CA))))
         p = generate_player(pos, age, target, archetype_weights=lg.archetype_weights.get(pos))
         lg.free_agents.append(p)
 

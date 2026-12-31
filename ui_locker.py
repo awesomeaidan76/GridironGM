@@ -96,6 +96,7 @@ class LockerRoomView(QWidget):
             while lay.count() > 1:            # keep the panel's title row
                 item = lay.takeAt(1)
                 if item.widget() is not None:
+                    item.widget().hide()
                     item.widget().deleteLater()
                 elif item.layout() is not None:
                     clear_layout(item.layout())

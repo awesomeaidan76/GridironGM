@@ -488,6 +488,9 @@ def pick_value(lg, year, rnd, orig):
     if years_out >= 1:
         v *= 0.80 ** years_out
         v = v * 0.85 + (52.0 * math.exp(-0.0185 * ((rnd - 1) * 32 + 16)) + 1.0) * 0.15
+    else:
+        import draft_classes
+        v *= draft_classes.pick_value_factor(lg, year, rnd)    # a strong coming class, a weak one
     return v
 
 

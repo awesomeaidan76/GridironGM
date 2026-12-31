@@ -235,8 +235,8 @@ def test_carousel_never_rehires_the_man_it_just_fired():
     assert len({id(t.coach) for t in lg.teams.values()}) == len(lg.teams)
 
 
-def test_a_fire_sale_can_cost_you_your_coach():
-    lg = new_league(seed=62, user_abbr="NOL")
+def _fire_sale(seed):
+    lg = new_league(seed=seed, user_abbr="NOL")
     while lg.phase != "regular" or lg.week < 2:
         advance(lg)
     t = lg.user_team
@@ -245,8 +245,16 @@ def test_a_fire_sale_can_cost_you_your_coach():
         coaching.on_departure(lg, t, next(p for p in t.roster if p.id == pid), "trading")
     for _ in range(8):
         advance(lg)
-    assert t.working < before and t.working < coaching.USER_LEAVE
-    t.coach.reputation, t.coach.team_seasons = 70, 3
+    assert t.working < before - 15
+    return lg
+
+
+def test_a_fire_sale_can_cost_you_your_coach():
+    # how far it falls also depends on the coach and the results, so not every sale ends in a break
+    broken = [lg for lg in map(_fire_sale, (62, 63, 64)) if lg.user_team.working < coaching.USER_LEAVE]
+    assert len(broken) >= 2
+    lg = broken[0]
+    lg.user_team.coach.reputation, lg.user_team.coach.team_seasons = 70, 3
     random.seed(1)
     assert any(coaching.user_coach_leaves(lg) for _ in range(20))
 

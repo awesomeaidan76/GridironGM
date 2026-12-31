@@ -449,7 +449,7 @@ def _drop(layout, index):
     item = layout.takeAt(index)
     w = item.widget()
     if w is not None:
-        w.setParent(None)
+        w.hide()                # hide, never setParent(None): see clear_layout
         w.deleteLater()
     elif item.layout() is not None:
         clear_layout(item.layout())

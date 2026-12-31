@@ -136,6 +136,7 @@ def test_prospect_hype_and_no_effect_on_random_numbers():
     random.seed(5)
     before = random.random()
     random.seed(5)
+    lg.class_identity = None
     cls = draft.generate_class(lg)
     pois = [p for p in cls if p.college_honour == "College Player of the Year"]
     assert len(pois) == 1 and pois[0].reputation >= rep.POY_REP[0]
@@ -146,6 +147,7 @@ def test_prospect_hype_and_no_effect_on_random_numbers():
     late = [p for p in cls if p.proj_rank > 200 and not p.college_honour]
     assert top.reputation > max(p.reputation for p in late)
     # hype draws its own numbers: the class itself is the same with or without it
+    lg.class_identity = None            # last year's class makes the same identity less likely this year
     random.seed(5)
     saved = rep.prospect_hype
     rep.prospect_hype = lambda lg_, ranked: None

@@ -9,7 +9,9 @@ stay UI-free (see `docs/ARCHITECTURE.md`).
 - UI smoke test (no display needed, uses the strict fake PyQt6 in `tests/fakeqt`):
   `python tools/ui_test.py` — clicks through every screen over two seasons. Must pass before committing.
 - Pictures of every screen (needs the real PyQt6, no display): `python tools/ui_shots.py OUT [--save league.pkl]
-  [--size 1440x900] [--theme dark|light] [--only home,roster]`; also prints ms per screen and names cut off. Take
+  [--size 1440x900] [--theme dark|light] [--only home,roster]`; also prints ms per screen, names cut off and stray
+  windows (must be 0: a parentless widget shown flashes on Windows as a little box; remove widgets with hide() +
+  deleteLater(), never setParent(None), and never setVisible(True) before a widget has a parent). Take
   before and after pictures for every interface change, and look at them.
 - Look checks (contrast in both themes, bundled fonts and icons, settings upgrade): `python -m pytest tests/test_theme.py`.
   Colors and spacing come from `ui_theme.py` only.
@@ -36,6 +38,7 @@ stay UI-free (see `docs/ARCHITECTURE.md`).
 - Vacation mode (the staff runs the user's club during multi-week sims: injuries, roster, trade offers, against the
   average CPU club): `python tools/vacation_probe.py [seeds] [first seed]` (~1 min for 4 seeds on 4 cores); tests
   `python -m pytest tests/test_vacation.py`.
+- New leagues open at the settled talent level, payrolls under the cap: `python -m pytest tests/test_worldgen.py` (~5 s).
 - Usage explorer (play lines against the box score, no effect on results, splits, staff read):
   `python -m pytest tests/test_player_usage.py` (~10 s); pictures: `tools/ui_shots.py OUT --weeks 12 --only usage`.
 - Search ranking (players, clubs, screens, glossary): `python -m pytest tests/test_search.py`.
@@ -61,6 +64,9 @@ stay UI-free (see `docs/ARCHITECTURE.md`).
 - Rookies who become regular starters by draft round, against the NFL (rounds 5 to undrafted, sleepers, talent):
   `python tools/rookie_probe.py [seasons] [seed] [--save f.pkl]`, then `--report f1.pkl f2.pkl` (~20 s a season; run
   seeds in parallel); tests `python -m pytest tests/test_sleepers.py`.
+- Draft class identities and draft eras (talent by position and identity against uniform classes, what the media call each):
+  `python tools/class_probe.py [classes per identity] [seed] [--baseline]` (~30 s for 50); tests
+  `python -m pytest tests/test_draft_classes.py`.
 - Substitutions over one season (snap shares by depth place and coach rotation style, backup QB snaps,
   injuries and knocks, questionable players who played, workloads): `python tools/subs_probe.py [seed]` (~20 s).
 - Game-day inactives (CPU choices, injuries, positional coverage, emergency QB, never on the field, old saves):

@@ -74,7 +74,7 @@ def start_new_season(lg, first=False):
         last = lg.year
         lg.year += 1
         lg.salary_cap = int(lg.salary_cap * (1.0 + settings["cap_growth"]))
-        drafted_now = lambda p: p.draft and p.draft.get("year") == last and p.years_pro == 0
+        drafted_now = lambda p: p.draft and p.draft.get("year") in (last, lg.year) and p.years_pro == 0
         for team in lg.teams.values():
             for p in team.roster:
                 if not drafted_now(p):
@@ -704,6 +704,8 @@ def end_season(lg):
     draft_mod.compute_order(lg)
     staff_mod.staff_offseason(lg)
     lg.gm_review = staff_mod.season_review(lg)
+    import draft_classes
+    draft_classes.judge(lg)             # how the classes of years ago have turned out
     lg.phase = "season_end"
 
 
@@ -1079,7 +1081,10 @@ def _advance(lg):
         lg.phase = "draft"
         import market
         market.offseason(lg, "draft")
-        lg.add_news("Draft", f"The {lg.year + 1} draft is about to begin.")
+        import draft_classes
+        known = draft_classes.named_after(lg, lg.year + 1)
+        lg.add_news("Draft", f"The {lg.year + 1} draft is about to begin"
+                             + (f": {draft_classes._mid(known)}, as scouts call it." if known else "."))
         return "Re-signing window closed. Draft day!"
     if ph == "draft":
         draft_mod.finish_draft(lg)
