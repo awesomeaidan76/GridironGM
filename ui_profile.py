@@ -18,6 +18,7 @@ import grades
 import identity
 import injuries as inj_mod
 import position_fit as fit
+import proficiency
 import reputation
 import scheme_ovr
 import skill_scale
@@ -162,6 +163,34 @@ def college_value(key, st, gp):
         return div("punt_yds", "punts", ".1f")
     v = st.get(key, 0)
     return f"{v:,g}" if isinstance(v, (int, float)) else v
+
+
+SITUATION_COLORS = {"Specialty": "gold", "Strength": "good", "Solid": None, "Weakness": "bad"}
+
+
+def situations_card(p):
+    """His position's football situations, best first, each as a word read against the rest of his game."""
+    from glossary import SITUATION_DESC
+    card = Card("Situations")
+    card.setToolTip(dict(RATING_DESC)["Situations"])
+    for key, name, z, tier, top in proficiency.profile(p):
+        line = QHBoxLayout()
+        line.setContentsMargins(0, 1, 0, 1)
+        line.addWidget(text_label(name, "sub"))
+        line.addStretch(1)
+        col = SITUATION_COLORS[tier]
+        line.addWidget(text_label(tier, "strong", T(col) if col else None))
+        w = QWidget()
+        w.setLayout(line)
+        field = (" On the field he plays a little better (or worse) when it comes up." if
+                 proficiency.on_field(p.position, key) else
+                 " Shown only: the game already weighs these ratings on those plays.")
+        w.setToolTip(f"{name}: {SITUATION_DESC.get(name, '')} Read from "
+                     + ", ".join(ATTRIBUTES[a][0].lower() for a in top) + " most of all, against the rest of his game."
+                     + field)
+        card.add(w)
+    card.body.addStretch(1)
+    return card
 
 
 def season_tiles(position, st):
@@ -469,6 +498,14 @@ class PlayerPage(DetailPage):
                 rows.append(("In the room", lr.role(club, p), dict(RATING_DESC)["Room roles"]))
         role, rv = p.best_role
         rows.append(("Best role", f"{role} {rv}", dict(RATING_DESC)["Role ratings"]))
+        if ui_columns.skills_known(p):
+            good, bad = proficiency.highlights(p)
+            if good:
+                rows.append(("Best at", good[0][1], "\n".join(r[1] for r in good) + "\n\n"
+                             + dict(RATING_DESC)["Situations"]))
+            if bad:
+                rows.append(("Weakest at", bad[0][1], "\n".join(r[1] for r in bad) + "\n\n"
+                             + dict(RATING_DESC)["Situations"]))
         best = sorted(((p.ovr_at(pos), pos) for pos in POSITIONS if pos not in ("K", "P")
                        or pos == p.position), reverse=True)[:3]
         rows.append(("Also plays", ", ".join(f"{pos} {v}" for v, pos in best if pos != p.position), ""))
@@ -613,6 +650,12 @@ class PlayerPage(DetailPage):
             n0 = len(groups)
             grid.addWidget(card, n0 // cols, n0 % cols)
             groups = groups + ["_roles"]
+            # Situations: what kind of player he is, read from these ratings (proficiency.py)
+            if ui_columns.skills_known(p) and proficiency.SITUATIONS.get(p.position):
+                card = situations_card(p)
+                n1 = len(groups)
+                grid.addWidget(card, n1 // cols, n1 % cols)
+                groups = groups + ["_situations"]
             # Personality
             card = Card("Personality")
             for trait, desc in HIDDEN_TRAITS.items():

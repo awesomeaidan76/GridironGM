@@ -14,6 +14,7 @@ from contracts import market_value
 from ratings import ATTRIBUTES, POSITION_NAMES, key_attributes, ovr_tier
 from settings import settings
 from stats import total_tackles, total_td
+import proficiency
 import ui_columns
 from ui_art import Face
 from ui_card import prospect_view
@@ -159,6 +160,9 @@ class HoverCard(QFrame):
             self._title("Top ratings")
             for key in best_ratings(p):
                 self.body.addWidget(AttrBar(ATTRIBUTES[key][0], p.skill(key)))
+            words = proficiency.summary(p)
+            if words:
+                self._line(words + ".")
 
     def _prospect(self, p, known):
         """Only what your scouts believe, as on the draft board."""
