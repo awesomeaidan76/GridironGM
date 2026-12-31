@@ -606,6 +606,8 @@ the simulation uses it, and the logging takes no random numbers, so results are 
   and back lined up and the routes he ran. Yards leave out penalty yards tacked on to a play. Not logged: plays wiped out
   by a penalty, kneels, spikes, last-second laterals and fake kicks. It lives with the season's results, so it is
   dropped when a new season starts (about 1 MB more in a full-season save).
+- **Cancelled plays.** `GameSim.st` and `ts` note each change to the stat sheet in `_journal`, cleared at every snap; when a
+  penalty wipes out the play, `_undo_play_stats` puts back every number for both teams. Only the snaps played stay.
 - **Reading it.** `plays_for` sorts a player's plays by role (passing, rushing, receiving, coverage, pass rush);
   `DIMENSIONS` lists the ways to split them; `baseline` pools everyone at his position (cached until another game is
   played); `consistency` compares his games with each other.
