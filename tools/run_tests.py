@@ -7,7 +7,9 @@ run_tests.py - every test file with one command, each in its own process and sev
     python tools/run_tests.py revenue tenders    only the files whose names contain these words
     -j N                                   files run at once (default: the number of cores)
 
-A file runs in a process of its own, so no test depends on what another file did before it.
+A file runs in a process of its own, so no test depends on what another file did before it. Each runs with
+PYTHONHASHSEED=0: a league's sim depends on the order of sets of names, which Python otherwise shuffles in every
+process, so a test on a close threshold could pass or fail at random.
 Prints one line a file (passed or failed, seconds), the output of each failure, and exits 1 if any failed.
 """
 import os
@@ -24,7 +26,8 @@ SLOW = {"test_inactives.py", "test_reputation.py", "test_playoffs.py", "test_sea
 
 def run(cmd):
     start = time.time()
-    p = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
+    env = {**os.environ, "PYTHONHASHSEED": os.environ.get("PYTHONHASHSEED", "0")}
+    p = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, env=env)
     return p.returncode == 0, time.time() - start, (p.stdout + p.stderr)[-4000:]
 
 

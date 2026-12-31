@@ -103,10 +103,15 @@ line shown it equals the official box score. The Box Score button opens that box
 (`LiveBoxDialog`); Final, or a match played to its end, goes on to the Game Center for that game (`show_box`, read by
 the main window after the dialog closes). CPU games and old saves have no tape: there the button plays the match out.
 
-**The depth chart.** `ui_depth.py` draws the lineup on a field, each starter with his backups in smaller lines under
-him (`formation.backups`), beside the list of the slot you clicked. Which men stand where is data in `formation.py`
-(no UI code): personnel groups and defensive packages, together covering every slot, filled in the order the engine
-uses (one spot per man, package lists set by hand first).
+**The depth chart.** `ui_depth.py` draws the lineup on a field the width of the screen (`Field`), each starter (`Spot`)
+with his backups in smaller lines under him (`formation.backups`). Two boxes in the open grass show how each group rates
+(`formation.group_ratings`) and what a coach would point at (`formation.notes`). The strip below holds the slot you
+clicked: its men as cards (`ManCard`) beside their key skills, or its full list with every button. Which men stand where
+is data in `formation.py` (no UI code): personnel groups and defensive packages, together covering every slot, filled in
+the order the engine uses (one spot per man, package lists set by hand first). Each unit stands in two bands, by the line
+of scrimmage and behind it. On offense nobody stands past the line and seven men are on it; the defense faces it from the
+other side. `Field._place` picks the largest faces that fit. Dropping a player on a spot, from the list, a card or
+another spot, starts him there (`_put_on_field`).
 
 **Faces and badges.** `faces.py` (no UI code) draws a person as SVG from their id with its own dice, so a face is
 always the same, needs nothing in the save and never disturbs the simulation. The parts in `assets/faces/` come from
