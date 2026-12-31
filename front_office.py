@@ -990,7 +990,7 @@ def lineup_loss(lg, team, incoming, outgoing, talent):
     if w <= 0:
         return 0.0
     loss = 0.0
-    for pos in {p.position for p in outgoing if not isinstance(p, tuple)}:
+    for pos in sorted({p.position for p in outgoing if not isinstance(p, tuple)}):
         n = STARTERS.get(pos, 1)
         before = sorted(team.players_at(pos), key=lambda p: -p.ca)[:n]
         after = _after(team, pos, incoming, outgoing)[:n]
@@ -1403,8 +1403,8 @@ TAG_WILL = 0.90           # how often a club that could tag such a player does
 TALKS_STALL = 0.32        # how often a player this good and his club can't agree in time, and it tags him instead
 TAG_DEAL = 0.50           # how often a tagged player and his club agree a long deal before camp
 OPTION_BAR = 0.95         # a fifth year is worth it from this share of its price in market value
-SHEET_WILL = 0.004        # how often the keenest rival bids for a restricted player worth his price, per wave
-SHEET_WILL_FREE = 0.18    # ...for one on the transition tag, who costs no pick
+SHEET_WILL = 0.002        # how often the keenest rival bids for a restricted player worth his price, per wave
+SHEET_WILL_FREE = 0.10    # ...for one on the transition tag, who costs no pick
 SHEET_OVERPAY = (1.04, 1.18)     # a bid has to be rich enough that his club may not match
 
 
@@ -1942,7 +1942,7 @@ def choose_inactives(lg, team, picks=None, eqb="auto", stakes=0.0):
     added = []
     # Healthy scratches, least valuable first, keeping enough at every spot
     depth_index = {}
-    for pos in set(p.position for p in dressed):
+    for pos in sorted({p.position for p in dressed}):
         for i, p in enumerate(q for q in team.depth(pos) if q.position == pos):
             depth_index.setdefault(p.id, i)
     import packages

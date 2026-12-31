@@ -21,3 +21,15 @@ def test_new_leagues_open_at_the_settled_level():
         assert len(lg.free_agents) >= 250
         for t in lg.teams.values():
             assert sum(p.salary for p in t.roster) <= lg.salary_cap
+            assert 0.72 * lg.salary_cap <= t.payroll <= lg.salary_cap      # no club opens with a mountain of room
+
+
+def test_a_seed_gives_the_same_schedule_every_time_the_game_starts():
+    """Python shuffles its sets differently on every start; nothing in the sim may depend on that."""
+    import subprocess
+    code = ("import random, sys; sys.path.insert(0, sys.argv[1]); from worldgen import new_league; "
+            "print(new_league(user_abbr='DAL', seed=5).schedule, random.random())")
+    home = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    runs = {subprocess.run([sys.executable, "-c", code, home], env=dict(os.environ, PYTHONHASHSEED=h),
+                           capture_output=True, text=True, check=True).stdout for h in ("1", "2")}
+    assert len(runs) == 1

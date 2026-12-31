@@ -431,7 +431,8 @@ CONTRACT_DESC = [
     ("Restructure", "Pays part of a player's salary now as a bonus. The cap charge is spread over the seasons left on his deal, "
      "so you gain room this season and lose it later. It works once a season on deals with two or more years left. If you "
      "trade him, the part not yet charged stays with you as dead money."),
-    ("Dead money", "Bonus and guaranteed money that still counts against your cap after a player has gone."),
+    ("Dead money", "Bonus and guaranteed money that still counts against your cap after a player has gone. "
+     "Rebuilding clubs often start a new league with some, left by players from before you arrived."),
     ("Post-June 1 release", "Splits a released player's dead money between this season and the next. Before training camp you "
      "can do it with two players a year. From camp on, every release works this way."),
     ("Unrestricted free agent", "A player with four or more seasons whose deal has run out. He can sign with anyone."),
