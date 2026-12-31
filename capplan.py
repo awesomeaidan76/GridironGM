@@ -31,10 +31,7 @@ def player_hits(p, n, what_if=None):
     if what_if and p.id in what_if:
         apy, years = what_if[p.id]
         return [apy if k < years else 0 for k in range(n)]
-    c = p.contract
-    if not c:
-        return [0] * n
-    return [c["salary"] if c["years"] > k else 0 for k in range(n)]
+    return nego.yearly(p.contract, n)
 
 
 def extension_estimate(lg, team, p):

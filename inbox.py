@@ -4,7 +4,7 @@ the news feed. No UI code; screens read `action_items(lg)` and call
 `act(lg, item, action)` for the actions that can be taken inline.
 
 Each item is a plain dict:
-    kind      'offer', 'system', 'holdout', 'expiring', 'extension', 'ir', 'depth', 'roster', 'cap', 'draft'
+    kind      'offer', 'sheet', 'option', 'tag', 'system', 'holdout', 'expiring', 'extension', 'ir', 'depth', 'roster', 'cap', 'draft'
     priority  1 = act now (something happens automatically if you don't), 2 = soon, 3 = worth a look
     title     one line
     detail    one or two sentences of context
@@ -16,6 +16,7 @@ import free_agency as fa
 import identity
 import market
 import roster_rules as rr
+import tenders
 import trades
 from contracts import fmt_money
 from settings import settings
@@ -67,6 +68,38 @@ def action_items(lg):
             [("accept_offer", "Accept"), ("decline_offer", "Decline"), ("go_trades", "Trades")],
             offer=o))
 
+    # Rivals' offer sheets to your restricted players
+    for s in lg.offer_sheets:
+        p = lg.find_player(s["pid"])
+        if p is None or p.team != team.abbr:
+            continue
+        rnd = tenders.compensation(p)
+        out.append(_item(
+            "sheet", 1, f"The {lg.teams[s['from']].name} want {p.position} {p.name}",
+            f"He signed their offer sheet: {s['years']} years at {fmt_money(s['apy'])} a year, "
+            f"{fmt_money(s['guaranteed'])} guaranteed. Match it to keep him on those terms, or let him go "
+            + (f"for their next round {rnd} pick" if rnd else "for nothing")
+            + ". Your staff decides if you haven't by the next signing wave.",
+            [("match_sheet", "Match"), ("let_go", "Let Him Go"), ("open_player", "Profile")], pid=p.id, offer=s))
+
+    # First-round picks with a fifth-year option to decide
+    for p in team.roster:
+        if tenders.option_open(lg, p):
+            out.append(_item(
+                "option", 1, f"{p.position} {p.name}'s fifth-year option",
+                f"Age {p.age}, OVR {p.ovr}. Picking it up guarantees him {fmt_money(tenders.option_amount(lg, p))} in "
+                f"{lg.year + 2}. With no answer when the re-signing window closes, it is declined.",
+                [("option:use", "Pick Up"), ("option:decline", "Decline"), ("open_player", "Profile")], pid=p.id))
+
+    # Tagged players: the deadline for a long deal
+    if ph in ("draft", "free_agency"):
+        for p in team.roster:
+            if p.tender and p.tender["kind"] in tenders.TAG_TOP:
+                out.append(_item(
+                    "tag", 2, f"{p.position} {p.name} is playing on the {tenders.TAG_NAMES[p.tender['kind']]}",
+                    f"{fmt_money(p.salary)} for one year. You can agree a long deal with him until training camp opens.",
+                    [("negotiate", "Negotiate"), ("open_player", "Profile")], pid=p.id))
+
     # Your coach wants to change systems (identity.offseason)
     ask = identity.pending_ask(lg)
     if ask:
@@ -92,19 +125,22 @@ def action_items(lg):
     # Re-signing window: expiring contracts
     if ph in ("season_end", "resign"):
         exp = sorted((p for p in team.roster if p.id in lg.expiring), key=lambda p: -fa.player_value(p))
-        tag_ok = getattr(team, "tag_year", None) != lg.year
         key = [p for p in exp if p.id in starters or p.grade >= 70]
         for p in key:
             actions = [("negotiate", "Re-sign")]
-            if tag_ok:
-                actions.append(("tag", "Tag"))
+            held = tenders.options(lg, team, p)
+            if any(o["ok"] for o in held):
+                actions.append(("tag", "Tag or Tender"))
             actions.append(("open_player", "Profile"))
             starter = p.id in starters
             out.append(_item(
                 "expiring", 1 if starter else 2,
                 f"{p.position} {p.name}'s contract is expiring",
                 f"Age {p.age}, OVR {p.ovr}{', a starter' if starter else ''}. He becomes a free "
-                f"agent when the re-signing window closes unless you re-sign or tag him.",
+                f"agent when the re-signing window closes unless you re-sign him"
+                + {"exclusive": ", or tender him at the minimum: he has too few seasons to talk to other clubs.",
+                   "restricted": ", or tender him as a restricted free agent.",
+                   "unrestricted": " or tag him."}[tenders.status(lg, p)],
                 actions, pid=p.id))
         rest = [p for p in exp if p not in key]
         if rest:
@@ -218,6 +254,9 @@ def act(lg, item, action):
         return False, "That player is no longer here."
     if action == "place_ir":
         return rr.place_ir(lg, lg.user_team, p)
-    if action == "tag":
-        return rr.apply_tag(lg, lg.user_team, p)
+    if action in ("match_sheet", "let_go"):
+        left, msg = tenders.answer(lg, item["offer"], action == "match_sheet")
+        return item["offer"] not in lg.offer_sheets, msg
+    if ":" in action:
+        return tenders.run(lg, lg.user_team, p, action)
     return False, f"Unknown action {action}"

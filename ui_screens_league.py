@@ -1691,7 +1691,8 @@ class GlossaryScreen(Screen):
                                [(k.replace("_", " ").title(), d, "") for k, d in TRAIT_DESC.items()]))
         from glossary import STATS_DESC, PLAYBOOK_DESC, GAMEDAY_DESC
         self.sections.append(("Game day: fatigue, rotation and game plans", [(n, d, "") for n, d in GAMEDAY_DESC]))
-        from glossary import LINE_DESC, COACHING_DESC
+        from glossary import LINE_DESC, COACHING_DESC, CONTRACT_DESC
+        self.sections.append(("Contracts: tags, tenders and options", [(n, d, "") for n, d in CONTRACT_DESC]))
         self.sections.append(("Line play and grades", [(n, d, "") for n, d in LINE_DESC]))
         self.sections.append(("Coaching decisions and quarterback play", [(n, d, "") for n, d in COACHING_DESC]))
         from glossary import front_office_desc

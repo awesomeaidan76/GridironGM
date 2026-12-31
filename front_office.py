@@ -1226,14 +1226,14 @@ def tests_market(lg, team, p, rng=random):
 
 def resign_choices(lg, team, rng=random):
     """
-    Which expiring players this club keeps: [(player, salary, years)], plus the ones it wanted
-    who turned it down, in the order it made its calls.
+    Which expiring players this club keeps: [(player, salary, years)], the ones it wanted who
+    turned it down, in the order it made its calls, and whom it tags instead: (player, kind) or None.
     """
     from contracts import asking_salary, contract_length
     from free_agency import player_value
     expiring = [p for p in team.roster if p.contract and p.contract["years"] <= 0]
     if not expiring:
-        return [], []
+        return [], [], None
     soft, hard = cap_plan(lg, team, leaving=expiring)
     wanted = []
     for p in expiring:
@@ -1242,7 +1242,7 @@ def resign_choices(lg, team, rng=random):
             wanted.append(p)
     import trades
     wanted.sort(key=lambda p: -trades.trade_value(p, lg, team))
-    keep, walked = [], []
+    keep, walked, tag = [], [], None
     for p in wanted:
         ask = int(asking_salary(p, lg.salary_cap, 1.0) * rng.uniform(0.92, 1.03))
         # A star, or a cheap starter, is worth stretching the budget for (up to the hard cap)
@@ -1253,13 +1253,23 @@ def resign_choices(lg, team, rng=random):
         room = hard if core else soft
         if ask > room:
             continue
-        if tests_market(lg, team, p, rng):
-            walked.append(p)
-            continue
+        leaves = tests_market(lg, team, p, rng)
+        if leaves or (p.grade >= TAG_OVR and rng.random() < TALKS_STALL):
+            kind = None if tag else tag_choice(lg, team, p, hard, rng)
+            if kind:
+                import tenders
+                tag = (p, kind)
+                amt = tenders.tag_amount(lg, p, kind)
+                soft -= amt
+                hard -= amt
+                continue
+            if leaves:
+                walked.append(p)
+                continue
         keep.append((p, ask, contract_length(p)))
         soft -= ask
         hard -= ask
-    return keep, walked
+    return keep, walked, tag
 
 
 def rising(lg, team, p):
@@ -1297,6 +1307,129 @@ def extension_targets(lg, team, rng=random):
         out.append((p, apy, years))
         soft -= raise_
     return out
+
+
+# ── Tags, tenders, offer sheets and options (the rules are in tenders.py) ────
+
+TAG_OVR = 80              # a club tags a player at least this good (quarterbacks EXTEND_QB)...
+TAG_PREMIUM = 1.55        # ...while the tag costs no more than this times his market price
+TAG_WILL = 0.90           # how often a club that could tag such a player does
+TALKS_STALL = 0.32        # how often a player this good and his club can't agree in time, and it tags him instead
+TAG_DEAL = 0.50           # how often a tagged player and his club agree a long deal before camp
+OPTION_BAR = 0.95         # a fifth year is worth it from this share of its price in market value
+SHEET_WILL = 0.006        # how often the keenest rival bids for a restricted player worth his price, per wave
+SHEET_WILL_FREE = 0.25    # ...for one on the transition tag, who costs no pick
+SHEET_OVERPAY = (1.04, 1.18)     # a bid has to be rich enough that his club may not match
+
+
+def worth_on(lg, team, p, apy, years):
+    """What the player is worth to this club (trade value) on these terms."""
+    import trades
+    old = p.contract
+    p.contract = {"salary": int(apy), "years": int(years)}
+    try:
+        return trades.trade_value(p, lg, team)
+    finally:
+        p.contract = old
+
+
+def tag_choice(lg, team, p, room, rng=random):
+    """Does a CPU club tag a player it could not agree a deal with? 'franchise', 'transition' or None."""
+    import tenders
+    from contracts import market_value
+    from ratings import AGE_CURVES
+    if p.grade < (EXTEND_QB if p.position == "QB" else TAG_OVR) or p.age > AGE_CURVES[p.position][1] + 2:
+        return None
+    if rng.random() > TAG_WILL * (0.5 if plan_of(team) in SELLERS else 1.0):
+        return None
+    most = min(room, market_value(p, lg.salary_cap) * TAG_PREMIUM)
+    for kind in tenders.TAG_TOP:               # the transition tag only when the franchise tag costs too much
+        if tenders.tag_amount(lg, p, kind) <= most and tenders.can_tag(lg, team, p, kind)[0]:
+            return kind
+    return None
+
+
+def tender_choice(lg, team, p):
+    """The tender a CPU club puts on a restricted or exclusive rights player, or None."""
+    import tenders
+    from contracts import market_value
+    from free_agency import player_value
+    group = sorted(team.players_at(p.position, include_inactive=True), key=lambda x: -player_value(x))
+    if not resign_wanted(lg, team, p, group.index(p)):
+        return None
+    if tenders.status(lg, p) == "exclusive":
+        return "exclusive"
+    value = market_value(p, lg.salary_cap)
+    expiring = [x for x in team.roster if x.contract and x.contract["years"] <= 0]
+    soft, _ = cap_plan(lg, team, leaving=expiring)
+    for level in ("first", "second", "match"):
+        amt = tenders.tender_amount(lg, p, level)
+        if amt <= value * 1.05 and amt <= soft:
+            return level
+    return None
+
+
+def sheet_bid(lg, p, rng=random):
+    """The CPU club that signs a restricted player to an offer sheet: (club, apy, years) or None."""
+    import roster_rules as rr
+    import tenders
+    import trades
+    from contracts import asking_salary, contract_length, min_salary
+    ask = asking_salary(p, lg.salary_cap, 1.0)
+    years = max(2, contract_length(p))
+    best = None
+    for club in lg.teams.values():
+        if club.abbr in (lg.user_abbr, p.team) or plan_of(club) == "Cap Reset":
+            continue
+        ahead = sum(1 for x in club.players_at(p.position) if x.grade >= p.grade - 1)
+        if ahead >= STARTERS.get(p.position, 1) or not tenders.can_sheet(lg, club, p)[0]:
+            continue
+        apy = int(ask * rng.uniform(*SHEET_OVERPAY))
+        if apy > club.cap_space(lg.salary_cap) - cap_reserve(lg, club) - 4 * min_salary(lg.salary_cap):
+            continue
+        pick = tenders.sheet_pick(lg, club, p)
+        cost = trades.trade_value(("pick",) + pick, lg, club) if pick else 0.0
+        gain = worth_on(lg, club, p, apy, years) - cost
+        if gain > 0 and (best is None or gain > best[0]):
+            best = (gain, club, apy, years)
+    if best is None:
+        return None
+    will = SHEET_WILL if tenders.compensation(p) else SHEET_WILL_FREE
+    return best[1:] if rng.random() < will else None
+
+
+def match_sheet(lg, team, p, sheet):
+    """Does his club match the offer sheet? The player on those terms against the pick it would get."""
+    import tenders
+    import trades
+    if not tenders.can_match(lg, team, p, sheet):
+        return False
+    pick = tenders.sheet_pick(lg, lg.teams[sheet["from"]], p)
+    price = trades.trade_value(("pick",) + pick, lg, team) if pick else 0.0
+    return worth_on(lg, team, p, sheet["apy"], sheet["years"]) > price
+
+
+def tag_deal(lg, team, p, rng=random):
+    """The long deal a CPU club and its tagged player agree before camp: (salary, years) or None."""
+    from contracts import asking_salary, contract_length
+    if plan_of(team) in ("Tank", "Rebuild") or rng.random() > TAG_DEAL:
+        return None
+    apy = int(asking_salary(p, lg.salary_cap) * rng.uniform(0.98, 1.08))
+    if apy > team.cap_space(lg.salary_cap) + p.salary:
+        return None
+    return apy, max(3, min(5, contract_length(p) + 1))
+
+
+def wants_option(lg, team, p, amount):
+    """Is a first-round pick's fifth year worth its guaranteed price, given where he is heading?"""
+    from contracts import market_value
+    from ratings import grade_from_ca
+    value = market_value(p, lg.salary_cap)
+    heading = grade_from_ca(seen_peak(lg, team, p), p.position)
+    hope = 1.0 + max(0.0, min(0.35, (heading - p.grade) * 0.05))      # still growing: it is two seasons away
+    if p.position == "QB":
+        hope += 0.15
+    return value * hope >= amount * OPTION_BAR
 
 
 # ── Development choices ──────────────────────────────────────────────────────

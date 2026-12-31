@@ -1203,6 +1203,23 @@ and `lineup_loss` apply) come from each club's own people. `tools/fo_probe.py` c
 starting QB) and fair swaps against every CPU club, and with `--season` a season's trades, young stars lost
 in re-signing, extensions and payrolls.
 
+### Tags, tenders and options: `tenders.py`
+
+Rules and prices only; what CPU clubs want is in `front_office.py` (constants next to `TAG_OVR`).
+
+- `Player.tender` = `{"kind", "year", "club"}` marks the one-year deal he is held on; it is cleared when a season ends, when he signs
+  a new deal or when he leaves. `tag_count` and `tag_last` count straight tags.
+- Status by accrued seasons (`Player.years_pro`): under 3 exclusive rights, 3 restricted, 4+ unrestricted.
+- Tag price: `League.tag_shares` keeps each position's top-5 and top-10 average as a share of the cap for five seasons.
+- Season flow: `finalize_resign` runs `ai_tenders`, `ai_resign` (which may tag, `fo.tag_choice`), `ai_extensions`, `ai_options` for each
+  CPU club. `fa_next_wave` first settles sheets the user left open, then `sheet_wave` lets rivals bid in the first two waves.
+  `camp_opens` is the deadline for long deals with tagged players.
+- An offer sheet that isn't matched moves the bidder's own pick in the next draft (`roster_rules.transfer_pick`), and earns no
+  compensatory pick. Sheets for the user's players wait in `League.offer_sheets` and show in the inbox.
+- The fifth-year option lives in the contract: `option` ("used" or "declined") and `next_salary`, which `negotiation.tick` turns into
+  his salary when the option season starts. `negotiation.yearly` gives the cap hit of each season.
+- `tools/cap_probe.py` counts all of this over seasons.
+
 ### Injury cover
 `front_office.injury_cover` (from `free_agency.in_season_moves`) looks once at each CPU starter newly out
 `INJ_EVAL_WEEKS` (3) or more: the next man up against the best healthy free agent at the position. It signs

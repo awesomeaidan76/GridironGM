@@ -331,6 +331,29 @@ RATING_DESC = [
      "can stop playing for its coach: its form drops until the season ends."),
 ]
 
+CONTRACT_DESC = [
+    ("Unrestricted free agent", "A player with four or more seasons whose deal has run out. He can sign with anyone."),
+    ("Restricted free agent", "A player with exactly three seasons whose deal has run out. His club can tender him for one "
+     "year. Other clubs may still sign him to an offer sheet early in free agency, but his club can match it. The higher "
+     "the tender, the better the draft pick a rival gives up if his club lets him go: a first-round tender (2.7% of the "
+     "cap), a second-round tender (1.9%) or right of first refusal (1.2%, no pick)."),
+    ("Exclusive rights free agent", "A player with fewer than three seasons whose deal has run out. If his club offers a "
+     "one-year deal at the league minimum, nobody else may sign him."),
+    ("Franchise tag", "Keeps an expiring player for one season. He is paid the average of the five highest salaries at his "
+     "position, or 20% more than he made if that is higher. Each club has one tag a year, franchise or transition. A second "
+     "year in a row costs 20% more than the last, a third 44% more and at least the quarterback price. Ambitious players "
+     "dislike being tagged. He can still sign a long deal until training camp opens; after that he plays on the tag."),
+    ("Transition tag", "A cheaper tag, at the average of the ten highest salaries at his position. Other clubs may sign him "
+     "to an offer sheet. His club can match it, but gets no pick if it lets him go."),
+    ("Offer sheet", "A contract a restricted or transition-tagged player signs with another club. His own club can match it "
+     "and keep him on those terms, or let him go and take the pick his tender was worth. They come in the first two signing "
+     "waves of free agency and are rare, because most are matched. You need your own pick in that round to make one."),
+    ("Fifth-year option", "After a first-round pick's third season his club can add a fifth year to his deal. The price is "
+     "guaranteed and depends on what he has done: the franchise tag price after two All-Pro seasons, the transition tag "
+     "price after one, and otherwise an average of the 3rd to 20th best salaries at his position for a regular, or the 3rd "
+     "to 25th for a part-time player. Declined options leave him in the last year of his deal."),
+]
+
 STATS_DESC = [
     ("EPA (Expected Points Added)", "Every down, distance and field position is worth a number of points "
      "on average (1st-and-10 at your own 25 is worth about +0.8, 1st-and-goal at the 2 about +5.5). EPA is how "
@@ -826,6 +849,8 @@ COLUMN_DESC = {
     "Market Value": "What he would command on the open market each season.",
     "Value / Cost": "Market value divided by salary. Above 1.0x he is a bargain; below 0.8x he is overpaid.",
     "Asking": "What he is asking for per season.",
+    "Rights": "Free, or the club that holds the rights to a restricted player. It may match your offer sheet and keep "
+              "him; if it doesn't, you give up your next draft pick in the round shown.",
     "Interest": "How keen he is on your club (Keen, Open or Reluctant): whether you contend, whether he "
                 "would start, your coach's reputation and your fan support.",
     "Cap Space": "Salary cap minus payroll (including dead money).",
@@ -1007,8 +1032,8 @@ COLUMN_DESC = {
            "tackle, IOL interior offensive line (guard or center), DT defensive tackle, EDGE edge rusher, "
            "LB linebacker, CB cornerback, S safety, K kicker, P punter.",
     "#": "Jersey number.",
-    "Status": "His roster status: injured, on injured reserve, on the practice squad, holding out or "
-              "questionable for the next game.",
+    "Status": "His roster status: injured, on injured reserve, on the practice squad, holding out, "
+              "questionable for the next game, or playing on a tag or tender.",
     "Cut now": "What releasing him today would save against this season's cap, and the dead money left behind.",
     "Line": "His stat line in the game.",
     "Opp": "Opponent.", "Wk": "Week.",

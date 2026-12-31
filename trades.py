@@ -64,7 +64,8 @@ def trade_value(p, lg, team=None):
         v += (fut - v) * UPSIDE_SHARE * UPSIDE_DECAY ** max(1.0, p.years_to_peak())
     v *= max(0.2, 1.0 - max(0, p.age - AGE_CURVES[p.position][1]) * AGE_DECAY)
     if p.contract:
-        surplus = (market_value(p, lg.salary_cap) - p.salary) / lg.salary_cap * 100
+        sal = (p.salary + p.contract["next_salary"]) / 2 if p.contract.get("next_salary") else p.salary
+        surplus = (market_value(p, lg.salary_cap) - sal) / lg.salary_cap * 100
         v += surplus * min(3, p.contract["years"]) * 0.6
     if team is not None:
         need = fo.needs(team).get(p.position, 0)

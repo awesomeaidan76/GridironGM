@@ -11,6 +11,8 @@ import capplan
 import free_agency as fa
 import inbox
 import roster_rules as rr
+import negotiation as nego
+import tenders
 import menu_summary
 import ui_columns
 import ui_hover
@@ -141,11 +143,14 @@ def run_inbox_action(main, item, action):
         return
     if action == "accept_offer" and not confirm(main, "Accept offer", "Accept this trade?"):
         return
-    if action == "tag" and p is not None and not confirm(
-            main, "Franchise tag", f"Tag {p.name} for one season at {money(rr.tag_amount(lg, p))}?"):
+    if action == "tag":
+        if p is not None:
+            from ui_dialogs import KeepDialog
+            if KeepDialog(main, p).exec():
+                main.refresh_all()
         return
     ok, msg = inbox.act(lg, item, action)
-    if not ok or action in ("accept_offer", "tag"):
+    if not ok or action in ("accept_offer", "match_sheet", "let_go"):
         info(main, "Inbox", msg)
     main.status(msg)
     main.refresh_all()
@@ -848,9 +853,9 @@ class FinancesScreen(Screen):
         ext.setObjectName("primary")
         ext.clicked.connect(self._extend)
         row.addWidget(ext)
-        tag = QPushButton("Franchise Tag…")
-        tag.setToolTip("Once a year, in the re-signing window: keep an expiring player for one season "
-                       "at the average of the top five salaries at his position")
+        tag = QPushButton("Tag or Tender…")
+        tag.setToolTip("In the re-signing window: tag an expiring player, tender one with three seasons or fewer, "
+                       "or decide a first-round pick's fifth-year option")
         tag.clicked.connect(self._tag)
         row.addWidget(tag)
         rel = QPushButton("Release…")
@@ -867,17 +872,13 @@ class FinancesScreen(Screen):
         p = self._selected()
         if p is None:
             return
-        ok, why = rr.can_tag(self.lg, self.user, p)
-        if not ok:
-            info(self, "Franchise tag", why)
+        if not tenders.options(self.lg, self.user, p):
+            info(self, "Tag or tender", "Select a player whose contract is expiring, or a first-round pick with one year "
+                                        "left, during the re-signing window.")
             return
-        amt = rr.tag_amount(self.lg, p)
-        if not confirm(self, "Franchise tag", f"Tag {p.name} for one season at {money(amt)}? "
-                                              f"Players who want long-term security may be unhappy."):
-            return
-        ok, msg = rr.apply_tag(self.lg, self.user, p)
-        info(self, "Franchise tag", msg)
-        self.main.refresh_all()
+        from ui_dialogs import KeepDialog
+        if KeepDialog(self.main, p).exec():
+            self.main.refresh_all()
 
     def refresh(self):
         lg, team = self.lg, self.user
@@ -887,7 +888,7 @@ class FinancesScreen(Screen):
         space = team.cap_space(cap)
         self.t_space.set(money(space), color=T("good") if space >= 0 else T("bad"))
         self.t_dead.set(money(team.dead_cap), "Released players this season")
-        nxt = sum(p.salary for p in team.roster if p.contract and p.contract["years"] >= 2)
+        nxt = sum(nego.yearly(p.contract, 2)[1] for p in team.roster)
         self.t_next.set(money(nxt), f"{money(cap - nxt)} projected space")
         cols = self.colset.columns("contracts")
         if self.table.columns != cols:
@@ -917,7 +918,9 @@ class FinancesScreen(Screen):
 
     def _contract_status(self, p, ctx):
         expiring = p.id in ctx.lg.expiring or (p.contract and p.contract["years"] <= 0)
-        text = "HOLDOUT" if p.holdout else "EXPIRING" if expiring else "Rookie" if p.on_rookie_deal else ""
+        text = "HOLDOUT" if p.holdout else "EXPIRING" if expiring else \
+            tenders.tag_word(p) or ("Option used" if p.contract and p.contract.get("option") == "used" else
+                                    "Rookie" if p.on_rookie_deal else "")
         return cell(text, color=T("bad") if p.holdout else T("warn") if expiring else None)
 
     def _spending(self):

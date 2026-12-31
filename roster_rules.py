@@ -6,8 +6,7 @@ roster_rules.py — the league's roster rules beyond the 53-man limit.
     a limited number of players per season.
   * Practice squad: young players (and a few veterans) who practise but don't
     count against the 53. Other teams can sign them to their active roster.
-  * Franchise tag: once a year, during the re-signing window, a team can keep
-    one expiring player on a one-year deal priced at the top of his position.
+  * Tags, tenders, offer sheets and the fifth-year option are in tenders.py.
   * Compensatory picks: teams that lose more free agents than they sign get
     extra picks at the end of rounds 3-7 of the next draft.
   * Draft picks as assets: the next two drafts' picks can be traded.
@@ -378,62 +377,6 @@ def season_end_ps(lg):
                 p.contract = make_contract(min_salary(lg.salary_cap), 1, lg.year + 1)
                 if p.id in lg.expiring:
                     lg.expiring.remove(p.id)
-
-
-# ── Franchise tag ─────────────────────────────────────────────────────────────
-
-def tag_amount(lg, p):
-    sal = sorted((x.salary for t in lg.teams.values() for x in t.roster
-                  if x.position == p.position and x.contract), reverse=True)[:5]
-    avg = sum(sal) / len(sal) if sal else min_salary(lg.salary_cap) * 10
-    return int(max(avg, p.salary * 1.2))
-
-
-def can_tag(lg, team, p):
-    if lg.phase not in ("season_end", "resign"):
-        return False, "The franchise tag can only be used in the re-signing window."
-    if getattr(team, "tag_year", None) == lg.year:
-        return False, "You have already used the franchise tag this year."
-    if p.id not in lg.expiring:
-        return False, f"{p.name}'s contract isn't expiring."
-    amt = tag_amount(lg, p)
-    space = team.cap_space(lg.salary_cap) + p.salary
-    if settings["hard_cap"] and amt > space:
-        return False, f"The tag costs {fmt_money(amt)} — not enough cap space."
-    return True, ""
-
-
-def apply_tag(lg, team, p, quiet=False):
-    ok, msg = can_tag(lg, team, p)
-    if not ok:
-        return False, msg
-    amt = tag_amount(lg, p)
-    p.contract = make_contract(amt, 1, lg.year)
-    p.on_rookie_deal = False
-    p.tag_count = getattr(p, "tag_count", 0) + 1
-    team.tag_year = lg.year
-    if p.hidden.get("ambition", 50) >= 60:
-        p.morale = max(1, p.morale - 12)        # wanted a long-term deal
-    if p.id in lg.expiring:
-        lg.expiring.remove(p.id)
-    lg.add_transaction(f"{team.abbr} placed the franchise tag on {p.position} {p.name} "
-                       f"({fmt_money(amt)})")
-    if not quiet or team.abbr == lg.user_abbr:
-        lg.add_news("Contract", f"{team.full_name} franchise-tag {p.position} {p.name} "
-                                f"({fmt_money(amt)} for one year)", team.abbr)
-    return True, f"{p.name} is franchise-tagged: one year, {fmt_money(amt)}."
-
-
-def ai_tags(lg):
-    for team in lg.teams.values():
-        if team.abbr == lg.user_abbr:
-            continue
-        exp = [p for p in team.roster if p.id in lg.expiring]
-        exp = [p for p in exp if p.grade >= 86 and p.age <= 30]
-        if not exp or random.random() > 0.35:
-            continue
-        p = max(exp, key=lambda x: x.grade)
-        apply_tag(lg, team, p, quiet=True)
 
 
 # ── Draft picks as assets ─────────────────────────────────────────────────────

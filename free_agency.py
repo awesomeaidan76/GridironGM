@@ -96,6 +96,7 @@ def sign(lg, team, p, salary, years, quiet=False, bonus=None, guaranteed=None):
     import coaching
     coaching.on_arrival(lg, team, p)
     p.on_rookie_deal = False
+    p.tender = None
     p.ps = False
     p.ir = None
     rr.record_fa_move(lg, p, team.abbr, salary)
@@ -121,6 +122,7 @@ def release(lg, team, p, quiet=False):
     team.remove_player(p)
     p.contract = None
     p.on_rookie_deal = False
+    p.tender = None
     p.ps = False
     p.ir = None
     p.morale = max(1, p.morale - 15)
@@ -142,7 +144,7 @@ def player_value(p):
 
 def ai_resign(lg, team):
     """AI decides which expiring contracts to keep (the decisions are front_office.resign_choices)."""
-    keep, walked = fo.resign_choices(lg, team)
+    keep, walked, tag = fo.resign_choices(lg, team)
     kept = []
     for p, ask, yrs in keep:
         bonus, guar = nego.default_structure(p, int(ask), yrs)
@@ -151,6 +153,9 @@ def ai_resign(lg, team):
         kept.append(p)
         if p.ca >= 145:
             lg.add_transaction(f"{team.abbr} re-signed {p.position} {p.name}")
+    if tag:
+        import tenders
+        tenders.apply_tag(lg, team, *tag)
     g = fo.gm_of(team)
     mode = fo.plan_of(team)
     for p in list(team.roster):
@@ -405,6 +410,7 @@ def resign(lg, team, p, salary, years, bonus=None, guaranteed=None):
         team.dead_cap += int(p.contract.get("bonus", 0) / max(1, p.contract["length"])
                              * max(0, p.contract["years"] - 1))
     p.contract = nego.make(salary, years, lg.year, bonus, guaranteed)
+    p.tender = None
     p.on_rookie_deal = False
     if getattr(p, "holdout", False):
         p.holdout = False

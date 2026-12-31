@@ -724,6 +724,9 @@ class MainWindow(QMainWindow):
     def _auto_resign(self):
         """When auto-simming, keep the most valuable expiring players if affordable."""
         lg, team = self.lg, self.lg.user_team
+        import tenders
+        tenders.ai_tenders(lg, team)
+        tenders.ai_options(lg, team)
         exp = [p for p in team.roster if p.id in lg.expiring]
         exp.sort(key=lambda p: -fa.player_value(p))
         for p in exp:
