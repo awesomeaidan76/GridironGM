@@ -629,9 +629,12 @@ the simulation uses it, and the logging takes no random numbers, so results are 
 
 1. **Setup.**
    - Each side gets a game plan from `Team.gameplan()`: coach tendencies, plus what the roster is good at, plus the user's sliders.
-     The planned pass rate is 0.54 + `PASS_LEAN_SPREAD` (0.15) × the coach's pass lean + a roster lean (tanh, ±0.07),
+     The planned pass rate is 0.54 + `PASS_LEAN_SPREAD` (0.10) × the coach's pass lean + a roster lean (tanh, ±0.07),
      squashed smoothly toward 0.24-0.78 (no hard clip), so the run-heaviest and pass-happiest systems land near the
      NFL's historical extremes once game script is added.
+     On 1st and 2nd down the coordinator's habit (`sit_early`) counts by `EARLY_LEAN` (0.5), because his pass lean already
+     carries most of it. Together these keep a season's pass attempts per team spread about as in the NFL (standard
+     deviation 3.5 a game there, about 4.4 here), which is what keeps 50-touchdown passing seasons rare without a cap.
    - Each player gets a **game-day form** value. It comes from consistency, morale, motivation, home field and big-game ability, carried over from his last game (an AR(1) process) so that hot and cold streaks form.
    - The weather is rolled.
 2. **Every snap** (`snap()`):
