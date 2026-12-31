@@ -262,15 +262,23 @@ def stylesheet():
     QWidget#feed {{ background: {p['card']}; }}
     QFrame#feedrow {{ background: {p['card']}; border: none; border-bottom: 1px solid {p['border_soft']}; }}
     QWidget#fieldbar {{ background: {p['bg1']}; }}
-    QPushButton#spot, QPushButton#spoton, QPushButton#spothurt {{ background: {p['card']}; border-radius: 6px;
-        padding: 0; border: 2px solid {p['card']}; }}
-    QPushButton#spothurt {{ border-color: {p['bad']}; }}
-    QPushButton#spoton {{ border-color: {a}; }}
+    QPushButton#spot, QPushButton#spoton, QPushButton#spothurt {{ background: {p['card']}; border-radius: 5px;
+        padding: 0; border: 1px solid {p['border']}; text-align: left; }}
+    QPushButton#spothurt {{ border: 1px solid {p['bad']}; }}
+    QPushButton#spoton {{ border: 2px solid {a}; }}
     QPushButton#spot:hover, QPushButton#spoton:hover, QPushButton#spothurt:hover {{ background: {p['hover']}; }}
     QPushButton#spot:focus {{ border-color: {p['text2']}; }}
+    QLabel#spotname {{ font-weight: 700; font-size: {f}px; }}
+    QLabel#spotpos {{ color: {p['muted']}; font-size: {f - 3}px; font-weight: 700; }}
     QLabel#spotovr {{ color: {p['ink']}; border-radius: 3px; padding: 0; font-weight: 700; }}
-    QLabel#spottag {{ background: {p['bad']}; color: {p['ink']}; border-radius: 3px; padding: 0 5px;
-                      font-size: {f - 2}px; font-weight: 700; }}
+    QLabel#spottag {{ color: {p['bad']}; font-size: {f - 3}px; font-weight: 700; }}
+    QWidget#spotbk {{ background: transparent; border-top: 1px solid {p['border_soft']}; }}
+    QLabel#spotbkname {{ color: {p['text2']}; font-size: {f - 2}px; background: transparent; }}
+    QLabel#spotbkovr {{ font-size: {f - 2}px; font-weight: 700; background: transparent; }}
+    QPushButton#unitbtn {{ background: transparent; border: none; border-bottom: 2px solid transparent;
+                           border-radius: 0; padding: 3px 10px; color: {p['text2']}; font-weight: 600; }}
+    QPushButton#unitbtn:hover {{ color: {p['text']}; }}
+    QPushButton#unitbtn:checked {{ color: {p['text']}; font-weight: 700; border-bottom-color: {a}; }}
     QLabel#story {{ font-size: {f + 1}px; font-weight: 700; }}
     QLabel#kind {{ font-size: {f - 1}px; font-weight: 700; }}
     QLabel#menunote {{ color: #ffffff; font-size: {f - 1}px; }}
