@@ -11,6 +11,7 @@ from PyQt6.QtWidgets import (QApplication, QDialog, QFrame, QHBoxLayout, QInputD
                              QMainWindow, QMenu, QMessageBox, QPushButton, QStackedWidget,
                              QToolButton, QVBoxLayout, QWidget)
 
+import bidding
 import free_agency as fa
 import save_manager
 import search
@@ -607,6 +608,13 @@ class MainWindow(QMainWindow):
                                  f"{len(n)} of your players have expiring contracts and will become "
                                  f"free agents ({', '.join(p.name for p in n[:6])}"
                                  f"{'…' if len(n) > 6 else ''}). Continue?"):
+                return False
+        if lg.phase == "free_agency" and bidding.is_open(lg):
+            left, mine = bidding.LAST_ROUND - lg.fa_wave, len(bidding.user_offers(lg))
+            if not confirm(self, "Finish free agency",
+                           f"{left} round{'s' if left > 1 else ''} of free agency {'are' if left > 1 else 'is'} still to come. Continuing plays them all"
+                           + (", and you can't raise your open offers." if mine else ".")
+                           + " To go one round at a time, use the button on the Free Agency screen. Continue?"):
                 return False
         if lg.phase == "draft":
             left = [o for o in lg.draft_order[lg.draft_index:] if o[2] == lg.user_abbr]

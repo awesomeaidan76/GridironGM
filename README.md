@@ -180,6 +180,8 @@ people and personalities on top of a simulation that is now checked against 27 y
   offensive and defensive systems. Running offenses look for mobile quarterbacks.
 - **Smarter front offices**: trade values on the draft-pick chart's scale, packages judged by what they add,
   scouting fog on other clubs' young players, and realistic re-signing and payrolls.
+- **A free agency that fights back**: the market opens before the draft and runs in five rounds. Clubs bid against each
+  other and against you, players pick the offer that suits them best, and if you're outbid you get one chance to raise.
 - **Leagues that start ready**: new leagues open at the talent level they settle at, with seven playoff teams per
   conference by default, as in today's NFL.
 - **One fixed experience**: the difficulty setting and the "owner can fire you" switch are gone. Every owner can
