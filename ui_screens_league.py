@@ -12,6 +12,8 @@ from PyQt6.QtWidgets import (QCheckBox, QComboBox, QFrame, QGridLayout, QHBoxLay
 
 import draft_classes
 import records
+import ui_columns
+import ui_hover
 import ui_stats
 from glossary import group_tips
 import weather
@@ -19,7 +21,6 @@ from ui_live import has_live_data
 from eras import TREND_KEYS
 from ratings import POSITIONS
 from season import playoff_pairs, playoff_round_name
-from contracts import market_value
 from settings import settings
 from stats import fantasy_like_value, summary_line, total_tackles
 from ui_screens_club import Screen, scrolled, story_row
@@ -27,8 +28,8 @@ from ui_theme import GAP, ROW, T, accent, result_color
 from ui_art import badge_icon, face_icon
 from ui_card import PlayerCard
 from ui_menu import ShortLabel, label, panel
-from ui_widgets import (ALIGN_CENTER, ALIGN_RIGHT, Card, DataTable, LineChart, TeamBadge, ovr_cell, fit_cell, pot_cell, speed_cell,
-                        trend_cell, team_cell, cell, clear_layout, filter_chips, h_label, mine_color, money, personality)
+from ui_widgets import (ALIGN_CENTER, ALIGN_RIGHT, Card, DataTable, LineChart, TeamBadge, team_cell, cell,
+                        clear_layout, filter_chips, h_label, mine_color, money)
 
 
 # ── Schedule ──────────────────────────────────────────────────────────────────
@@ -429,6 +430,7 @@ class GameCenterScreen(Screen):
                 table.set_rows(rows, keys)
                 table.fit_height()
                 table.on_activate = self.main.open_player
+                ui_hover.attach(table, self.main)
                 col.addWidget(table)
             col.addStretch(1)
             scroll.setWidget(inner)
@@ -662,6 +664,7 @@ class StandingsScreen(Screen):
         keep = [i for i, c in enumerate(self.COLS) if (c != "T" or ties) and (sortable or c not in ("Home", "Away"))]
         t = DataTable([title] + [self.COLS[i] for i in keep[1:]], stretch=0, sortable=sortable)
         t.header_tips = {title: "Double-click a club to open its page."}
+        t.spread = True
         t.optional = (("PF", "PA"), ("Conf",), ("Diff",), ("Div",))
         t.set_rows([[r[i] for i in keep] for r in rows], keys)
         t.keep_names(225)
@@ -714,6 +717,7 @@ class StatsScreen(Screen):
         self.outer.addLayout(bar)
         self.table = DataTable(["Player"], stretch=0)
         self.table.on_activate = self._activate
+        ui_hover.attach(self.table, main)
         self.outer.addWidget(self.table, 1)
         self._loading = False
 
@@ -985,8 +989,12 @@ class PlayersScreen(Screen):
         self.outer.addLayout(bar)
         body = QHBoxLayout()
         body.setSpacing(1)
+        self.colset = ui_columns.ColumnSet("players", PLAYER_VIEWS)
         self.table = DataTable(PLAYER_VIEWS[self.view], stretch=0)
         self.table.on_activate = self.main.open_player
+        self.colset.connect(self.table, lambda: self.view, self.refresh)
+        ui_hover.attach(self.table, main)
+        bar.addWidget(ui_columns.columns_button(self.table))
         body.addWidget(self.table, 1)
         self.card = PlayerCard(main)
         self.card.follow(self.table)
@@ -1012,10 +1020,8 @@ class PlayersScreen(Screen):
         q = self.name.text().strip().lower()
         pos = self.pos.currentData()
         tf = self.team.currentData()
-        user = lg.user_team
-        scouting = user.scouting if user else 10
-        show, cap = settings["show_ca_number"], lg.salary_cap
-        cols = PLAYER_VIEWS[self.view]
+        cols = self.colset.columns(self.view)
+        ctx = ui_columns.Context(lg)
         if self.table.columns != cols:
             self.table.set_columns(cols)
         found = []
@@ -1030,28 +1036,13 @@ class PlayersScreen(Screen):
                 continue
             if tf and tf not in ("FA", "SHORT") and p.team != tf:
                 continue
-            ovr = p.scouted_ovr(scouting)
+            ovr = ctx.ovr(p)
             if p.age > self.age.value() or ovr < self.min_ca.value():
                 continue
             found.append((ovr, p))
         found.sort(key=lambda x: -x[0])
         del found[1500:]
-        rows = []
-        for ovr, p in found:
-            club = lg.teams.get(p.team) if p.team else None
-            role = p.best_role
-            made = {
-                "Name": lambda: p.name, "Pos": lambda: cell(p.position, POSITIONS.index(p.position)),
-                "Team": lambda: cell(p.team, icon=badge_icon(club)) if club else "FA", "Age": lambda: p.age,
-                "OVR": lambda: ovr_cell(ovr, show), "Sch OVR": lambda: fit_cell(p, club, ovr, show),
-                "Your Sch": lambda: fit_cell(p, user, ovr, show), "POT": lambda: pot_cell(p, scouting),
-                "Speed": lambda: speed_cell(p, user), "Trend": lambda: trend_cell(p, lg.year),
-                "Best Role": lambda: cell("{} {}".format(*role), role[1]), "Personality": lambda: personality(p),
-                "Salary": lambda: cell(money(p.salary) if p.contract else "—", p.salary),
-                "Yrs": lambda: p.contract_years, "Rep": lambda: p.reputation,
-                "Market Value": lambda: cell(money(market_value(p, cap)), market_value(p, cap)),
-            }
-            rows.append([made[c]() for c in cols])
+        rows = [[ui_columns.make(c, p, ctx) for c in cols] for _ovr, p in found]
         self.card.fill(rows, [p.id for _ovr, p in found])
         self.set_subtitle(f"{len(rows)} players match · double-click for the full profile")
 
@@ -1269,7 +1260,7 @@ class PlayoffsScreen(Screen):
     def _round(self, title, slots, byes, seeds):
         box, lay = panel()
         lay.setSpacing(ROW)
-        lay.addWidget(ShortLabel(title, "sub"))
+        lay.addWidget(ShortLabel(title, "h3"))
         for a in byes:
             t = self.lg.teams[a]
             row = QHBoxLayout()

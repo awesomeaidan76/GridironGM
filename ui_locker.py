@@ -8,6 +8,7 @@ from PyQt6.QtWidgets import QHBoxLayout, QPushButton, QVBoxLayout, QWidget
 
 import locker_room as lr
 import reputation
+import ui_hover
 from glossary import RATING_DESC
 from ui_menu import label, panel
 from ui_screens_club import Screen
@@ -59,6 +60,7 @@ class LockerRoomView(QWidget):
         mid_box, mid = panel("The room")
         self.table = DataTable(["Name", "Pos", "Room role", "Voice", "Morale", "With club"], stretch=0)
         self.table.on_activate = main.open_player
+        ui_hover.attach(self.table, main)
         mid.addWidget(self.table, 1)
         if editable:
             row = QHBoxLayout()
@@ -116,7 +118,7 @@ class LockerRoomView(QWidget):
             q = label("Out of the race and no longer playing for the coach.", "sub", T("bad"))
             q.setWordWrap(True)
             self.chem_box.addWidget(q)
-        self.chem_box.addWidget(label("What it is heading toward", "muted"))
+        self.chem_box.addWidget(label("What it is heading toward", "strong"))
         for _k, name, v in lr.factors(lg, team):
             line = QHBoxLayout()
             line.addWidget(label(name, "sub"))
@@ -136,7 +138,7 @@ class LockerRoomView(QWidget):
             b = QPushButton(f"{p.name}  ·  {p.position}  ·  {unit}")
             b.setObjectName("link")
             b.clicked.connect(lambda _=False, pid=p.id: self.main.open_player(pid))
-            self.cap_box.addWidget(b)
+            self.cap_box.addWidget(b, 0, Qt.AlignmentFlag.AlignLeft)
         if not caps:
             self.cap_box.addWidget(label("None named.", "muted"))
         who = "You named them." if getattr(team, "user_captains", False) else "Named by the head coach."

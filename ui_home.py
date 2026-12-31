@@ -220,7 +220,7 @@ class HomeScreen(Screen):
         lines.setSpacing(0)
         lay.addLayout(lines)
         if ahead:
-            lines.addWidget(label("Coming up", "sub"))
+            lines.addWidget(label("Coming up", "h3"))
             for w, h, a in ahead[:9]:
                 opp = lg.teams[a if h == me else h]
                 lines.addWidget(self._game_row(f"Wk {w + 1}", h == me, opp, lg.standings[opp.abbr].wlt()))
@@ -318,7 +318,7 @@ class HomeScreen(Screen):
         table.setColumnStretch(1, 1)
         lay.addLayout(table)
         lay.addSpacing(5)
-        lay.addWidget(label("Your best players", "muted"))
+        lay.addWidget(label("Your best players", "h3"))
         tops = sorted(((fantasy_like_value(line), pid, line) for pid, line in g.player_stats.items()
                        if g.player_meta[pid][2] == me), key=lambda x: -x[0])
         for _v, pid, line in tops[:3]:
@@ -380,7 +380,7 @@ class HomeScreen(Screen):
         col = QVBoxLayout()
         col.setSpacing(0)
         col.addStretch(1)
-        col.addWidget(ShortLabel(f"{title} · {p.position}", "muted"))
+        col.addWidget(ShortLabel(f"{title} · {p.position}", "caps"))
         col.addWidget(ShortLabel(p.name, "strong"))
         big = label(f"<b style='color:{accent()}; font-size:{settings['font_size'] + 3}px'>{value}</b> "
                     f"<span style='color:{T('muted')}'>{unit}</span>")
