@@ -42,6 +42,9 @@ COVERAGES = {
                           "quarters to the weak side"),
     "Cover 9": (False, 1, "Shows two deep safeties, then one spins down at the snap into a three-deep zone: "
                           "a disguise for the quarterback who read two-high"),
+    "Cover 3 Cloud": (False, 1, "Cover 3 with the corner to the strong side squatting in the flat (a cloud) and "
+                                "the safety over him taking the deep third: hard on the flat, softer in "
+                                "the seams"),
     "Three-High": (False, 3, "Three safeties deep (big nickel): the deep middle and both halves are capped, "
                              "but the run and the short middle are softer"),
 }
@@ -97,6 +100,8 @@ COV_EDGE = {
     "Cover 8": {"go": -3, "post": -2, "seam": -2, "corner": -1, "flat": -1, "hitch": 2, "curl": 2, "dig": 1,
                 "drag": 2, "out": 1},
     "Cover 9": {"seam": 3, "flat": 2, "curl": 1, "hook": 1, "go": -2, "post": -2, "fade": -2},
+    "Cover 3 Cloud": {"flat": -3, "quick out": -2, "arrow": -2, "bubble": -2, "now": -2, "hitch": -1,
+                      "corner": 2, "seam": 3, "dig": 1, "go": -2, "fade": -1, "over": 2, "out": -1, "curl": 1},
     "Three-High": {"go": -5, "post": -4, "seam": -4, "skinny post": -4, "fade": -3, "corner": -3,
                    "sluggo": -3, "post-corner": -3, "leak": -2, "dig": -1, "hitch": 3, "curl": 3, "drag": 3,
                    "flat": 2, "stick": 2, "spot": 2, "checkdown": 3, "angle": 2, "out": 1},
@@ -107,6 +112,27 @@ for _cov, _edges in {
     "Cover 3": {"banana": 2, "leak": 2, "pop": 2}, "Cover 2": {"banana": 2, "leak": 1},
     "Cover 4": {"banana": -1, "leak": -1, "pop": -2}, "Fire Zone": {"jailbreak": 2, "pop": 2},
     "Cover 3 Match": {"leak": -1}, "Palms": {"banana": 2}, "Prevent": {"jailbreak": 3},
+}.items():
+    COV_EDGE[_cov].update(_edges)
+# Routes added with the Dec 2026 playbook (out, over, drift, dino, jerk, back-shoulder, now, shovel)
+for _cov, _edges in {
+    "Cover 0": {"jerk": 3, "now": 2, "shovel": 2, "back-shoulder": 2, "over": 2},
+    "Cover 1": {"jerk": 3, "over": 2, "back-shoulder": 1, "dino": 1, "drift": -1},
+    "Cover 1 Robber": {"over": -2, "drift": -2, "jerk": 1, "back-shoulder": 2},
+    "2-Man": {"jerk": 1, "back-shoulder": -2, "dino": -2, "over": 1, "shovel": 2},
+    "Cover 2": {"dino": 3, "over": 2, "drift": 2, "now": -1, "back-shoulder": 1},
+    "Tampa 2": {"dino": 3, "drift": -2, "over": 1},
+    "Cover 3": {"over": 3, "drift": 2, "dino": 2, "now": 2, "back-shoulder": -1, "jerk": -1},
+    "Cover 3 Sky": {"over": 2, "drift": 1, "now": -1},
+    "Cover 3 Buzz": {"over": 2, "drift": -2, "now": 1},
+    "Cover 3 Match": {"over": 1, "jerk": 2, "drift": -1},
+    "Cover 4": {"over": -2, "dino": -2, "drift": 2, "now": 3, "jerk": 1},
+    "Cover 6": {"over": -1, "now": 2},
+    "Fire Zone": {"now": 3, "shovel": 2, "drift": 2, "jerk": 1},
+    "Prevent": {"over": 1, "now": 4, "back-shoulder": -4, "dino": -5},
+    "Palms": {"now": -2, "dino": 1},
+    "Cover 7": {"jerk": 2, "over": 2},
+    "Three-High": {"dino": -3, "over": -1, "now": 2, "drift": 1},
 }.items():
     COV_EDGE[_cov].update(_edges)
 
@@ -128,6 +154,12 @@ FRONTS = {
                   "desc": "Three-man front with the ends inside the tackles (4i-0-4i) to stop zone runs"},
     "Goal Line": {"three": False, "run_in": 4.0, "run_out": -1.0, "rush": 0.5,
                   "desc": "Heavy goal-line front with extra linemen and linebackers"},
+    "Okie":      {"three": True, "run_in": -0.5, "run_out": 1.5, "rush": 0.0,
+                  "desc": "3-4 front with the ends outside the tackles (5-0-5): sets a hard edge, but the "
+                          "guards get free runs at the linebackers"},
+    "Eagle":     {"three": False, "run_in": 1.0, "run_out": 0.0, "rush": -0.3,
+                  "desc": "4-3 with a 3-4 look: the strongside end over the tackle and a linebacker on the "
+                          "line; strong against inside runs, a little slower rush"},
     "Penny":     {"three": True, "run_in": 2.5, "run_out": -0.5, "rush": 0.0,
                   "desc": "Five on the line (a nose and two 4i tackles between the edges) and one linebacker: "
                           "how a three-safety defense stops the run"},
@@ -150,6 +182,9 @@ PRESSURES = {
     "Corner Blitz":     {"rush": 5, "cov": "Cover 3", "who": ["CB"],
                          "desc": "A corner blitzes off the edge and a safety rotates over to his receiver; "
                                  "three deep behind it"},
+    "Cross Dog":        {"rush": 6, "cov": "Cover 0", "who": ["LB", "LB"],
+                         "desc": "Both linebackers walk up and cross at the snap, one looping behind the other "
+                                 "through the A gaps; the guards and center have to pass them off. Man with no help"},
     "Edge Zone Blitz":  {"rush": 5, "cov": "Fire Zone", "who": ["LB"], "edge": True,
                          "desc": "Five-man zone pressure from the wide side: a linebacker comes off the edge "
                                  "and the end drops into the flat"},
@@ -207,7 +242,16 @@ SCHEME_CALLS["Press Man"].update({"Cover 7": 1.8})
 SCHEME_CALLS["Zone Blitz"].update({"Edge Zone Blitz": 2.2, "Corner Blitz": 1.6, "Amoeba": 1.6, "Double Mug": 1.3})
 SCHEME_CALLS["46 Blitz"].update({"Double Mug": 1.6, "Corner Blitz": 1.3})
 SCHEME_CALLS["3-4 Two Gap"].update({"Edge Zone Blitz": 1.3})
-SCHEME_CALLS["4-3 Over"].update({"Cover 9": 1.2})
+SCHEME_CALLS["4-3 Over"].update({"Cover 9": 1.2, "Eagle": 1.3})
+SCHEME_CALLS["Wide 9 Attack"] = {"Wide 9": 3.0, "Stunt: TEX": 1.8, "Stunt: ET": 1.8, "Stunt: Twist": 1.4,
+                                 "Cover 3": 1.5, "Cover 1": 1.4, "Cover 3 Cloud": 1.3, "Cross Dog": 1.4}
+SCHEME_CALLS["Sim Pressure"] = {"Creeper": 3.0, "Amoeba": 2.5, "Double Mug": 2.2, "Cover 9": 1.8,
+                                "Cover 2 Invert": 1.6, "Cover 3 Match": 1.4, "Okie": 1.6, "Cover 3 Cloud": 1.3,
+                                "Palms": 1.3}
+SCHEME_CALLS["3-4 Two Gap"].update({"Okie": 1.4})
+SCHEME_CALLS["Cover 3"].update({"Cover 3 Cloud": 1.6})
+SCHEME_CALLS["46 Blitz"].update({"Cross Dog": 1.5})
+SCHEME_CALLS["Press Man"].update({"Cross Dog": 1.3})
 
 
 def _pick(rng, opts, likes, prefs):
@@ -237,14 +281,14 @@ def choose_call(dplan, sit, scheme=None, prefs=None, rng=random):
     if goal_line or (short and to_goal <= 10):
         front = "Goal Line" if goal_line else "Bear"
     elif dplan.get("front") == "3-4":
-        opts = {"Odd": 3.0, "Tite": 2.0 + (1.5 if sit.get("n_cb", 2) >= 3 else 0.0)}
+        opts = {"Odd": 3.0, "Tite": 2.0 + (1.5 if sit.get("n_cb", 2) >= 3 else 0.0), "Okie": 0.8}
         if sit.get("n_s", 2) >= 3:
             opts["Penny"] = 1.2
         if short:
             opts["Bear"] = 3.0
         front = _pick(rng, opts, likes, prefs)
     else:
-        opts = {"Over": 3.0, "Under": 2.5, "Wide 9": 0.8 + (2.0 if pass_down else 0.0)}
+        opts = {"Over": 3.0, "Under": 2.5, "Wide 9": 0.8 + (2.0 if pass_down else 0.0), "Eagle": 0.6}
         if short:
             opts["Bear"] = 2.5
         front = _pick(rng, opts, likes, prefs)
@@ -277,7 +321,7 @@ def choose_call(dplan, sit, scheme=None, prefs=None, rng=random):
                     "Corner Blitz": 0.8}
         else:
             six = 0.35 + (0.25 if goal_line else 0.0)
-            opts = {"Cover 1 Blitz": 3.0 * (1 - six), "Safety Blitz": 1.5 * (1 - six),
+            opts = {"Cover 1 Blitz": 3.0 * (1 - six), "Safety Blitz": 1.5 * (1 - six), "Cross Dog": 1.2 * six,
                     "Double A-Gap": 1.5 * six * (1.5 if pass_down else 1.0), "Cover 0 Blitz": 2.0 * six}
         name = _pick(rng, opts, likes, prefs)
         pz = PRESSURES[name]
@@ -290,7 +334,7 @@ def choose_call(dplan, sit, scheme=None, prefs=None, rng=random):
         opts = {"Cover 2": 3.0, "Cover 4": 4.0, "Cover 6": 2.0, "Tampa 2": 1.5, "Palms": 1.2, "Cover 8": 0.8,
                 "Cover 2 Invert": 0.6, "Cover 9": 0.6}
     elif zone:
-        opts = {"Cover 3": 2.0, "Cover 3 Sky": 1.5, "Cover 3 Buzz": 1.2, "Cover 3 Match": 1.0}
+        opts = {"Cover 3": 2.0, "Cover 3 Sky": 1.5, "Cover 3 Buzz": 1.2, "Cover 3 Match": 1.0, "Cover 3 Cloud": 0.6}
     elif two_high:
         # most man teams play it with one safety deep; 2-Man is a long-yardage call
         opts = {"2-Man": 1.0 + (1.5 if pass_down else 0.0), "Cover 1": 1.8, "Cover 1 Robber": 0.6,

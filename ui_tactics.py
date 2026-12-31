@@ -108,6 +108,7 @@ class TacticsScreen(Screen):
                                      "Type": "What kind of call it is: run, pass, screen, blitz, coverage, "
                                              "kickoff and so on."}
         self.pb_table.optional = (("Type",),)
+        self.pb_table.itemSelectionChanged.connect(self._pb_selected)
         lay.addWidget(self.pb_table, 1)
         foot = QVBoxLayout()
         foot.setContentsMargins(12, 4, 12, 10)
@@ -185,7 +186,13 @@ class TacticsScreen(Screen):
                     routes += f" · from {'/'.join(play['forms'])}"
                 if play.get("motion"):
                     routes += f" · {play['motion']['slot']} in {play['motion']['kind']} motion"
-                out.append((play["name"], play["name"], typ, likes.get(play["name"], 1.0), routes))
+                desc = pb.play_desc(play)
+                if play.get("rz"):
+                    typ += " · red zone"
+                elif play.get("two_min"):
+                    typ += " · two-minute"
+                out.append((play["name"], play["name"], typ, likes.get(play["name"], 1.0),
+                            f"{desc}. Routes: {routes}" if desc else routes))
         elif kind == 1:
             likes = pb.SCHEME_RUNS.get(team.coach.off_scheme, {})
             for name, desc in pb.RUN_CONCEPT_INFO.items():

@@ -84,6 +84,8 @@ stay UI-free (see `docs/ARCHITECTURE.md`).
 - Scheme overalls (fit spread by position, starting jobs fit decides, starters' fit by season, production vs fit):
   `python tools/scheme_probe.py [seasons] [seed]` (~25 s a season); tests `python -m pytest tests/test_scheme_ovr.py`.
 - Offensive system identity (pass rate, depth, personnel, shotgun, QB runs, motion per system): `python tools/schemes.py`.
+- Play library (every play, system and call has its data, words and effects; each call forced through games):
+  `python -m pytest tests/test_playbook.py` (~3 s). A new system needs a row in every table that test lists.
 - Check several calibrate seeds before trusting a change: league talent landscapes vary a lot.
 
 ## Design rules the owner has set

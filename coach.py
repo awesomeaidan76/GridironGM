@@ -46,6 +46,12 @@ OFFENSIVE_SCHEMES = {
     # Outside zone, bootlegs and play-action shots, with motion on almost every snap
     "Wide Zone":     dict(pass_lean=-0.05, deep=0.20, outside=0.85, qb_run=0.05,
                           heavy=0.55, tempo=0.40, screen=0.45, motion=0.92),
+    # One-word concepts (Stick, Dagger, Pivot) run from any formation, so the plan changes every week
+    "Erhardt-Perkins": dict(pass_lean=0.12, deep=0.00, outside=0.40, qb_run=0.05,
+                            heavy=0.45, tempo=0.55, screen=0.40, motion=0.70),
+    # Very wide splits, inside zone and RPOs, then the vertical shot when the safeties come down
+    "Veer and Shoot": dict(pass_lean=0.15, deep=0.70, outside=0.35, qb_run=0.45,
+                           heavy=0.05, tempo=0.90, screen=0.45, motion=0.20),
 }
 
 # How much each system splits carries between backs (0 = one bell-cow,
@@ -54,6 +60,7 @@ SCHEME_COMMITTEE = {
     "West Coast": 0.50, "Air Coryell": 0.40, "Air Raid": 0.60, "Run and Shoot": 0.55,
     "Spread Option": 0.50, "Power Run": 0.22, "Zone Run": 0.50, "Pro Style": 0.38,
     "Pistol": 0.40, "Wing-T": 0.70, "Flexbone": 0.80, "Wide Zone": 0.50,
+    "Erhardt-Perkins": 0.55, "Veer and Shoot": 0.45,
 }
 
 # Concept mix by scheme: play-action rate, RPO rate, appetite for trick plays
@@ -70,6 +77,8 @@ SCHEME_CONCEPTS = {
     "Wing-T":        dict(play_action=0.80, rpo=0.05, trick=0.60),
     "Flexbone":      dict(play_action=0.85, rpo=0.05, trick=0.45),
     "Wide Zone":     dict(play_action=0.85, rpo=0.10, trick=0.40),
+    "Erhardt-Perkins": dict(play_action=0.50, rpo=0.15, trick=0.35),
+    "Veer and Shoot": dict(play_action=0.45, rpo=0.70, trick=0.35),
 }
 
 # Situational play-calling by system (each coordinator varies around these):
@@ -89,6 +98,8 @@ SCHEME_SITUATIONAL = {
     "Wing-T":        dict(sit_early=-0.06, sit_short=-0.15, sit_rz=-0.10, sit_shot=0.55, sit_long=0.30),
     "Flexbone":      dict(sit_early=-0.08, sit_short=-0.18, sit_rz=-0.12, sit_shot=0.70, sit_long=0.15),
     "Wide Zone":     dict(sit_early=-0.02, sit_short=-0.06, sit_rz=-0.03, sit_shot=0.55, sit_long=0.35),
+    "Erhardt-Perkins": dict(sit_early=0.03, sit_short=0.04, sit_rz=0.03, sit_shot=0.35, sit_long=0.40),
+    "Veer and Shoot": dict(sit_early=0.03, sit_short=0.00, sit_rz=0.00, sit_shot=0.70, sit_long=0.25),
 }
 SIT_KEYS = ("sit_early", "sit_short", "sit_rz", "sit_shot", "sit_long")
 
@@ -107,6 +118,8 @@ SCHEME_EXECUTION = {
     "Pistol": dict(short_comp=0.0, short_yac=1.0, run_edge=0.06),
     "Spread Option": dict(short_comp=0.01, short_yac=1.05, run_edge=0.05),
     "Wide Zone": dict(short_comp=0.01, short_yac=1.10, run_edge=0.04),
+    "Erhardt-Perkins": dict(short_comp=0.02, short_yac=1.05, run_edge=0.0),
+    "Veer and Shoot": dict(short_comp=0.0, short_yac=1.0, run_edge=0.04),   # wide splits open the run lanes
 }
 
 
@@ -142,6 +155,10 @@ DEFENSIVE_SCHEMES = {
     "Zone Blitz":    dict(blitz=0.45, zone=0.65, front="3-4", two_high=0.40),
     # Three safeties on the field against everything but heavy sets; a five-man line against the run
     "Three-High":    dict(blitz=0.25, zone=0.75, front="3-4", two_high=0.80),
+    # One-gap 4-3 that attacks upfield: ends wide, line games, single-high behind it
+    "Wide 9 Attack": dict(blitz=0.20, zone=0.45, front="4-3", two_high=0.35),
+    # Four-man pressures from anywhere and coverages that rotate after the snap
+    "Sim Pressure":  dict(blitz=0.20, zone=0.70, front="3-4", two_high=0.60),
 }
 
 COACH_RATINGS = ["offense", "defense", "development", "motivation",

@@ -81,9 +81,12 @@ A custom route with the same name as a built-in one replaces it.
   into the flat when no one blitzes.
 - `schemes` (optional) makes coaches of those systems call the play more often; 1.0 is normal.
 - Scheme names: Air Raid, West Coast, Pro Style, Air Coryell, Run and Shoot, Spread Option, Pistol,
-  Power Run, Zone Run, Wide Zone, Wing-T, Flexbone.
+  Power Run, Zone Run, Wide Zone, Erhardt-Perkins, Veer and Shoot, Wing-T, Flexbone.
 - `pa: true` (optional) makes it a play-action pass; `rpo: true` makes it the pass half of a
   run-pass option; `forms: ["Wing-T"]` (optional) limits it to those formations.
+- `rz: true` (optional) marks a red-zone play (called mostly inside the 20); `two_min: true` marks a
+  two-minute play (called mostly in a hurry-up).
+- `desc` (optional) is a plain-English description shown in Tactics → Playbook.
 - `motion: {"slot": "SL", "kind": "jet"}` (optional) puts that player in motion every time the play
   is called (when the slot is on the field). Otherwise the coach's motion tendency and system decide.
 

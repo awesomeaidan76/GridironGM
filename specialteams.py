@@ -21,6 +21,8 @@ KICKOFFS = {
                          "to be returned; short of the zone gives the ball away at the 40, in the end zone "
                          "in the air is a touchback",
 }
+KICKOFFS["Corner Kick"] = ("Dynamic kickoff aimed at a corner of the landing zone: the sideline helps the coverage, "
+                           "but a miss goes out of bounds and gives the ball away at the 40")
 FREE_KICKS = {
     "Safety Punt": "After a safety the team that gave it up punts (or kicks) from its own 20; it can be "
                    "returned or fair-caught like a punt",
@@ -34,6 +36,8 @@ KICK_RETURNS = {
     "Kickoff Reverse": "Hand-off to a second returner going the other way; boom or bust",
     "Return to the Field": "Blockers set up away from the sideline the kick is aimed at; beats directional "
                            "kicks, a little worse against a kick down the middle",
+    "Cross-Block Return": "Blockers cross and trap the coverage men from the side: a crease when it is timed "
+                          "right, a short return when it isn't",
     "Throwback": "The returner draws the coverage to one side, then throws a lateral across the field to "
                  "a teammate; big plays and the odd fumble",
 }
@@ -44,6 +48,10 @@ PUNTS = {
     "Pooch Punt": "Short, high punt near midfield, aimed to pin the ball inside the 10",
     "Coffin Corner Punt": "Aim the punt out of bounds inside the 10: no return, but a miss is a touchback "
                           "or a short punt",
+    "Sky Punt": "Extra hang time for a little less distance: the gunners are there when it comes down, so it is "
+                "usually a fair catch",
+    "Shield Punt": "Three big blockers form a shield in front of the punter and everyone else releases at once: "
+                   "better coverage, but a little easier to block",
     "Quick Kick": "A surprise punt on third down from the shotgun: nobody is back to return it, so it rolls",
 }
 PUNT_RETURNS = {
@@ -51,6 +59,8 @@ PUNT_RETURNS = {
     "Return Wall": "Set up a wall to one sideline",
     "Punt Block": "Bring extra rushers to block the punt; risky against a fake",
     "Punt Safe": "Keep the defence on the field and watch for a fake",
+    "Twin Returners": "Two men deep to cover the whole field: takes away directional and rugby punts, with one "
+                      "blocker fewer on an ordinary one",
     "Hold-Up Return": "Double-team both gunners: fewer fair catches and longer returns, but more "
                       "block-in-the-back flags and no rush on the punter",
 }
@@ -98,7 +108,7 @@ def choose_kickoff(sit, prefs=None, rng=random):
     if sit.get("dynamic"):
         # onside kicks must be declared, so no surprises; a touchback is worth more the further out it goes
         tb = sit.get("tb_spot", 30)
-        opts = {"Landing Zone Kick": 6.0, "Deep Kickoff": 0.6 + 2.5 * danger + max(0, 35 - tb) * 1.5,
+        opts = {"Landing Zone Kick": 5.4, "Corner Kick": 0.6 + 0.5 * danger, "Deep Kickoff": 0.6 + 2.5 * danger + max(0, 35 - tb) * 1.5,
                 "Squib Kick": 0.15 + (2.5 if sit.get("late_half") else 0.0) + 0.3 * danger}
         return _pick(rng, opts, prefs)
     surprise = 0.0012 * (0.4 + 1.6 * sit.get("aggression", 0.45)) * prefs.get("st:Surprise Onside", 1.0)
@@ -111,7 +121,7 @@ def choose_kickoff(sit, prefs=None, rng=random):
 
 def choose_kick_return(prefs=None, rng=random):
     opts = {"Middle Return": 3.0, "Sideline Wall": 2.2, "Wedge Return": 1.0, "Kickoff Reverse": 0.12,
-            "Return to the Field": 1.0, "Throwback": 0.08}
+            "Return to the Field": 1.0, "Cross-Block Return": 0.6, "Throwback": 0.08}
     return _pick(rng, opts, prefs or {})
 
 
@@ -119,7 +129,7 @@ def choose_punt(sit, prefs=None, rng=random):
     """sit: to_goal (yards to the receiving goal line), wind (mph), accuracy (punter)."""
     prefs = prefs or {}
     tg = sit["to_goal"]
-    opts = {"Spread Punt": 6.0, "Directional Punt": 1.5, "Rugby Punt": 0.4}
+    opts = {"Spread Punt": 5.0, "Directional Punt": 1.5, "Rugby Punt": 0.4, "Sky Punt": 0.6, "Shield Punt": 0.5}
     if tg <= 48:
         opts["Pooch Punt"] = 5.0
         opts["Directional Punt"] += 2.0
@@ -133,7 +143,7 @@ def choose_punt(sit, prefs=None, rng=random):
 def choose_punt_return(sit, prefs=None, rng=random):
     """sit: togo, to_goal (punting team's yards to the opponent's goal), fake_threat (0-1)."""
     prefs = prefs or {}
-    opts = {"Punt Return": 4.5, "Return Wall": 2.5, "Punt Block": 0.8, "Punt Safe": 0.6,
+    opts = {"Punt Return": 4.5, "Return Wall": 2.5, "Punt Block": 0.8, "Punt Safe": 0.6, "Twin Returners": 0.4,
             "Hold-Up Return": 1.0 + max(0.0, sit.get("returner", 75) - 85) / 5.0}
     if sit["togo"] <= 4 and 35 <= sit["to_goal"] <= 70:
         opts["Punt Safe"] += 3.0 * (0.5 + sit.get("fake_threat", 0.5))

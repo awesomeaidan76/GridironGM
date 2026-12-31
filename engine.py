@@ -1273,6 +1273,12 @@ class GameSim:
                 land_at = random.uniform(0, 6) if short else -5      # receiving yard line where it lands
             elif kind == "Squib Kick":
                 land_at = random.gauss(15, 4)
+            elif kind == "Corner Kick" and random.random() < 0.03 + max(0, 75 - acc) / 400.0:
+                self.log(f"{_short(k.name)} corner kick goes OUT OF BOUNDS.", "note")
+                self.ts(kicking, "ko_oob")
+                self._start_drive(recv, 40)
+                self._ko_drive(recv, 40)
+                return
             else:
                 land_at = random.gauss(7 - (acc - 70) * 0.03, _clip(5.5 - (acc - 60) / 20.0, 2.5, 7.0))
             if land_at < 0:
@@ -1334,9 +1340,10 @@ class GameSim:
         scheme = st_lib.choose_kick_return(getattr(recv.team, "play_prefs", None))
         mean_adj, sd, big = {"Middle Return": (0.0, 6.0, 1.0), "Sideline Wall": (-0.5, 6.5, 1.3),
                              "Wedge Return": (1.0, 5.0, 0.7), "Kickoff Reverse": (-2.5, 9.0, 2.4),
-                             "Return to the Field": (-0.5, 6.0, 1.1), "Throwback": (-3.0, 10.0, 2.6)}[scheme]
-        if kind == "Directional Kickoff":
-            mean_adj -= 2.5
+                             "Return to the Field": (-0.5, 6.0, 1.1), "Throwback": (-3.0, 10.0, 2.6),
+                             "Cross-Block Return": (-0.8, 7.5, 1.4)}[scheme]
+        if kind in ("Directional Kickoff", "Corner Kick"):
+            mean_adj -= 2.5 if kind == "Directional Kickoff" else 1.5
             if scheme == "Return to the Field":
                 mean_adj += 3.0                 # the blockers were already set up away from the boundary
         elif kind == "Squib Kick":
@@ -1382,7 +1389,8 @@ class GameSim:
             return
         how = {"Squib Kick": "squib kicks", "Directional Kickoff": "kicks toward the sideline",
                "Pooch Kick": "pooch kicks", "Safety Punt": "free kicks after the safety",
-               "Landing Zone Kick": "kicks into the landing zone"}.get(kind, "kicks off")
+               "Landing Zone Kick": "kicks into the landing zone",
+               "Corner Kick": "kicks for the corner"}.get(kind, "kicks off")
         extra = {"Kickoff Reverse": " on a reverse", "Sideline Wall": " behind a sideline wall",
                  "Throwback": " on a throwback lateral", "Return to the Field": " to the wide side"}.get(scheme, "") \
             if gain >= 30 else ""
@@ -1438,6 +1446,8 @@ class GameSim:
         block_p = {"Punt Block": 0.022, "Punt Safe": 0.002, "Hold-Up Return": 0.0015}.get(rcall, 0.004)
         if kind == "Rugby Punt":
             block_p *= 0.5
+        elif kind == "Shield Punt":
+            block_p *= 1.4
         if random.random() < block_p * (1 + 0.2 * self._st_edge(self.dfn, self.poss)):
             self.st(p, "punts")
             self.ts(self.dfn, "punt_blocks")
@@ -1465,6 +1475,8 @@ class GameSim:
         gross = int(round(random.gauss(41.0 + power * 0.125 + self.wx["punt"], 5.5)))
         if kind == "Directional Punt":
             gross -= 3
+        elif kind == "Sky Punt":
+            gross -= 4
         elif kind == "Rugby Punt":
             gross += int(random.gauss(-4, 3))
         elif kind == "Pooch Punt":
@@ -1499,6 +1511,8 @@ class GameSim:
         fair_p += {"Punt Block": 0.15, "Punt Safe": 0.10, "Hold-Up Return": -0.12}.get(rcall, 0.0)
         if kind == "Pooch Punt":
             fair_p += 0.25
+        elif kind == "Sky Punt":
+            fair_p += 0.28
         oob = (kind == "Directional Punt" and random.random() < 0.22) or \
             (kind == "Coffin Corner Punt" and random.random() < _clip(0.45 + (acc - 70) / 60.0, 0.25, 0.85))
         rugby_dead = kind == "Rugby Punt" and random.random() < 0.40
@@ -1510,11 +1524,12 @@ class GameSim:
         else:
             rr = ret.return_rating + self.form.get(ret.id, 0)
             mean_adj, big = {"Return Wall": (0.8, 1.25), "Punt Block": (-3.0, 0.6),
-                             "Punt Safe": (-1.5, 0.8), "Hold-Up Return": (1.6, 1.2)}.get(rcall, (0.0, 1.0))
-            if kind == "Directional Punt":
-                mean_adj -= 2.5
-            elif kind == "Rugby Punt":
-                mean_adj -= 2.0
+                             "Punt Safe": (-1.5, 0.8), "Hold-Up Return": (1.6, 1.2), "Twin Returners": (-0.8, 0.95)}.get(rcall, (0.0, 1.0))
+            if kind in ("Directional Punt", "Rugby Punt"):
+                if rcall != "Twin Returners":      # the second man deep is already there
+                    mean_adj -= 2.5 if kind == "Directional Punt" else 2.0
+            elif kind == "Shield Punt":
+                mean_adj -= 1.5
             edge = self._st_edge(self.dfn, self.poss)
             gain = max(-2, int(random.gauss(9.1 + (rr - 75) * 0.18 + mean_adj + edge * 0.6, 6)))
             if random.random() < (0.0085 + max(0, rr - 78) * 0.0007) * self.big_play * big * (1 + 0.15 * edge):
@@ -1550,7 +1565,8 @@ class GameSim:
         if yl <= 20:
             self.st(p, "punts_in20")
         how = {"Rugby Punt": "rugby-style punt", "Directional Punt": "punts toward the sideline",
-               "Pooch Punt": "pooch punt", "Coffin Corner Punt": "punts for the coffin corner"}.get(kind, "punts")
+               "Pooch Punt": "pooch punt", "Coffin Corner Punt": "punts for the coffin corner",
+               "Sky Punt": "punts it high"}.get(kind, "punts")
         self.log(f"{_short(p.name)} {how} {gross} yards, {text}.", "play")
         self.turnover_on_spot("Punt", yl)
         if fair:
@@ -2615,7 +2631,8 @@ class GameSim:
                                         scheme=off.team.coach.off_scheme)
         play = pb.choose_pass_play(off.team.coach.off_scheme, ptype, pa=pa,
                                    trick=call.get("trick") == "flea",
-                                   prefs=off.prefs, rpo=bool(call.get("rpo")), form=form_name)
+                                   prefs=off.prefs, rpo=bool(call.get("rpo")), form=form_name,
+                                   sit={"rz": to_goal <= 20, "hurry": self.urgency(off) == "hurry"})
         self._ocall = play["name"]
         self._track_form(off, pers, form_name)
         if pa:
@@ -2803,6 +2820,9 @@ class GameSim:
         if dc["name"] in ("Corner Blitz", "Edge Zone Blitz"):
             # pressure from the wide side is the hardest for a back to pick up
             edge_add += 1.0 - (e(qb, "awareness") - 70) * 0.05
+        elif dc["name"] == "Cross Dog":
+            # crossing linebackers: an inexperienced interior line loses one of them
+            edge_add += 0.8 - (ol_aw - 70) * 0.06
         if dc["rush"] == 3:
             edge_add -= 6.0
         stunt = 0.0
@@ -3400,10 +3420,16 @@ class GameSim:
         "crack toss":    {"run_block": 0.30, "agility": 0.35, "pulling": 0.25, "awareness": 0.10},
         "wildcat":       {"run_block": 0.40, "pulling": 0.20, "strength": 0.25, "awareness": 0.15},
     })
+    RUN_BLOCK.update({
+        "dart":          {"run_block": 0.40, "pulling": 0.25, "strength": 0.15, "awareness": 0.20},
+        "wham":          {"run_block": 0.40, "impact_block": 0.20, "strength": 0.15, "awareness": 0.25},
+        "insert zone":   {"run_block": 0.45, "impact_block": 0.20, "strength": 0.15, "awareness": 0.20},
+        "qb draw":       {"pass_block": 0.35, "run_block": 0.35, "awareness": 0.30},
+    })
     OUTSIDE = ("outside zone", "toss", "jet sweep", "reverse", "buck sweep", "speed option", "pin and pull",
                "crack toss")
     OPTION = ("zone read", "inverted veer", "triple option", "midline", "speed option")
-    QB_DESIGNED = ("qb counter", "qb power")
+    QB_DESIGNED = ("qb counter", "qb power", "qb draw")
     # How much each kind of motion sharpens the quarterback's pre-snap read (less read noise)
     MOTION_READ = {"jet": 0.12, "orbit": 0.12, "across": 0.18, "shift": 0.10}
 
@@ -3466,6 +3492,11 @@ class GameSim:
         })
         if fbp is not None or tes:
             w["split zone"] = 0.08 + 0.25 * out      # needs a tight end or fullback to come across
+            w["wham"] = 0.03 + 0.04 * plan["heavy"]   # the tight end or fullback kicks out a tackle
+            w["insert zone"] = 0.03 + 0.08 * plan["heavy"] * (1.0 - out)
+        w["dart"] = 0.03 + 0.06 * plan["qb_run"]
+        if self.down >= 2 and self.togo >= 7:
+            w["qb draw"] = (0.002 + 0.03 * plan["qb_run"]) * mob
         if len(wrs) >= 2:
             w["crack toss"] = 0.03 + 0.05 * out      # needs receivers to crack down
         for k, add in pb.SCHEME_RUNS.get(scheme, {}).items():
@@ -3551,8 +3582,8 @@ class GameSim:
             carrier = fast or (wrs[0] if wrs else rb)
         elif concept in self.QB_DESIGNED and qb is not None:
             carrier, lead_blocker = qb, rb      # the back becomes a lead blocker
-        elif concept == "split zone":
-            lead_blocker = fbp if fbp is not None else (tes[0] if tes else None)   # the kick-out man
+        elif concept in ("split zone", "wham", "insert zone"):
+            lead_blocker = fbp if fbp is not None else (tes[0] if tes else None)   # the kick-out / insert man
         elif concept == "lead" and fbp is not None and random.random() < 0.06:
             carrier = fbp
         elif concept in ("midline", "triple option") and fbp is not None:
@@ -3722,6 +3753,21 @@ class GameSim:
             if dc["blitz"] or dc["stunt"]:
                 bd += 0.15                   # the backside crash is exactly what the kick-out is for
             sd_mult, big_mult = 1.05, 1.05
+        elif concept == "dart":
+            # one puller for the linebacker: good against a light two-high box, hurt by a blitzer in the gap
+            bd += (0.15 if dc["two_high"] else 0.0) - (0.15 if dc["blitz"] else 0.0)
+            sd_mult, big_mult = 1.05, 1.05
+        elif concept == "wham":
+            bd += (0.0 + ((e(lead, "impact_block") + e(lead, "run_block")) / 2.0 - 60) / 200.0
+                   if lead is not None else -0.20)
+            if dc["blitz"] or dc["stunt"]:
+                bd += 0.40                   # the penetrating tackle runs right into the kick-out
+            sd_mult, stuff_add, big_mult = 1.0, 0.01, 1.05
+        elif concept == "insert zone":
+            bd += 0.10 if lead is not None else -0.10
+            sd_mult, big_mult = 0.95, 0.95
+            if self.togo <= 2:
+                stuff_add -= 0.01
         elif concept == "pin and pull":
             bd += 0.0 if not dc["blitz"] else -0.20   # a blitzer through the vacated gap blows it up
             sd_mult, stuff_add, big_mult = 1.15, 0.02, 1.15
@@ -3730,6 +3776,9 @@ class GameSim:
             if concept == "qb counter":
                 bd += 0.20 if dc["blitz"] else -0.05
                 sd_mult, stuff_add, big_mult = 1.15, 0.02, 1.15
+            elif concept == "qb draw":
+                bd += (0.45 if pass_down else -0.50) + (0.30 if dc["blitz"] or dc["rush"] == 3 else 0.0)
+                sd_mult, big_mult = 1.1, 1.1
             else:
                 sd_mult, big_mult = 0.9, 0.9
                 if self.togo <= 2:

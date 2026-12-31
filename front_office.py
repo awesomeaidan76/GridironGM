@@ -1011,7 +1011,7 @@ MOBILE_QB_WEIGHT = 0.75
 
 
 def wants_mobile_qb(team):
-    """Does the head coach's offense run through the quarterback's legs (Spread Option, Pistol, Flexbone)?"""
+    """Does the head coach's offense run through the quarterback's legs (Spread Option, Pistol, Flexbone, Veer and Shoot)?"""
     scheme = scheme_ovr.scheme_for(team, "QB")
     return "Dual Threat" in scheme_ovr.wanted_roles(scheme, "QB")[0]
 

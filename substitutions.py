@@ -56,7 +56,7 @@ def style_weights(off_scheme, front, age):
     w = dict(STYLE_WEIGHTS)
     if front == "4-3":
         w["Rotates the front"] *= 1.35
-    if off_scheme in ("Air Raid", "Run and Shoot", "Spread Option", "Wide Zone", "Zone Run"):
+    if off_scheme in ("Air Raid", "Run and Shoot", "Spread Option", "Wide Zone", "Zone Run", "Veer and Shoot"):
         w["Rotates the skill spots"] *= 1.35
     if age >= 58:
         w["Rides his starters"] *= 1.2
