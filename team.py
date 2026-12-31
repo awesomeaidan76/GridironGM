@@ -115,6 +115,9 @@ class Team:
     interim_base = None      # (w, l, t) when an interim head coach took over this season
     lost_room_year = None
     backed_year = None
+    identity_history = None  # [{year, off, def, off_scheme, def_scheme, coach, pct}] (identity.record_season)
+    tradition = None         # {identity: strength} what the club is known for (identity.py)
+    system_ask = None        # your coach's request to change systems (identity.offseason), answered in the inbox
     force_gm_out = False     # an owner who sided with his coach in a power struggle lets the GM go
 
     def __init__(self, abbr, city, name, conference, division, colors):

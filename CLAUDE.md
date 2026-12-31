@@ -38,6 +38,8 @@ stay UI-free (see `docs/ARCHITECTURE.md`).
 - Coaches and executives (job security, in-season firings and interim coaches, buy-in, coach-GM working relationships,
   power struggles, coach growth, against NFL coaching changes): `python tools/coach_probe.py [seasons] [seed]`
   (~22 s a season); tests `python -m pytest tests/test_coaching.py`.
+- Team identities (what clubs are named for by season, traditions, coaches changing systems, league style):
+  `python tools/identity_probe.py [seasons] [seed]` (~30 s a season; run seeds in parallel); tests `python -m pytest tests/test_identity.py`.
 - Vacation mode (the staff runs the user's club during multi-week sims: injuries, roster, trade offers, against the
   average CPU club): `python tools/vacation_probe.py [seeds] [first seed]` (~1 min for 4 seeds on 4 cores); tests
   `python -m pytest tests/test_vacation.py`.

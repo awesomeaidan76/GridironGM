@@ -23,6 +23,7 @@ import staff as staff_mod
 import roster_rules as rr
 import eras
 import front_office as fo
+import identity
 import free_agency as fa
 import position_fit as fit
 import substitutions as sub
@@ -98,6 +99,7 @@ def start_new_season(lg, first=False):
         for c in [t.coach for t in lg.teams.values()] + lg.coach_pool:
             c.age += 1
         coaching.offseason(lg)              # coaches learn on the job, or slow down with age
+        identity.offseason(lg)              # some coaches move to a new system for the roster they have
         # CPU staffs move players to new positions before camp
         fo.offseason_conversions(lg)
         # AI rosters must be legal
@@ -632,6 +634,7 @@ def end_season(lg):
         "schemes": Counter(t.coach.off_scheme for t in lg.teams.values()),
     }
     lg.history.append(entry)
+    identity.record_season(lg, regular)            # what each club was this season, and its traditions
 
     # Team & coach histories
     for team in lg.teams.values():
@@ -940,7 +943,7 @@ def hire_coach(lg, team, elite=None):
     def score(entry):
         coach, _, prior, _, _ = entry
         return (fo.coach_fit(lg, team, coach) + prior * 10 + coaching.pendulum(team, coach)
-                + random.gauss(0, 1.6))
+                + identity.hire_appeal(team, coach) + random.gauss(0, 1.6))
     new, how, _, kind, extra = max(slate, key=score)
     if kind == "pool":
         lg.coach_pool.remove(new)

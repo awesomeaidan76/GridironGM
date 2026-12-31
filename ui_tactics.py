@@ -7,6 +7,7 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (QComboBox, QGridLayout, QHBoxLayout, QLabel, QPushButton, QScrollArea, QSlider,
                              QVBoxLayout, QWidget)
 
+import identity
 from team import TACTIC_SLIDERS
 from ui_art import Face
 from ui_menu import ShortLabel, label, panel
@@ -454,6 +455,8 @@ class GamePlanScreen(Screen):
         rec = self.lg.standings.get(opp.abbr)
         col.addWidget(ShortLabel(f"Week {wk}" + (f" · {rec.wlt()}" if rec else ""), "strong"))
         col.addWidget(ShortLabel(f"{opp.coach.off_scheme} offense · {opp.coach.def_scheme} defense", "muted"))
+        if identity.known_for(opp):
+            col.addWidget(ShortLabel(identity.known_text(opp), "muted"))
         row.addLayout(col, 1)
         lay.addLayout(row)
         self.scout.addWidget(box)
