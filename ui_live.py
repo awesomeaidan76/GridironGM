@@ -163,7 +163,7 @@ def slot_position(slot, d):
 def match_side(d, text):
     """The diagram on the side of the field the play-by-play names (the engine draws a side at random)."""
     import playbook as pb
-    side = re.search(r"\b(?:pass|rush)\b.*?\b(left|right)\b(?= to | for |,|$| incomplete| \(keep\))", text)
+    side = re.search(r"\b(?:pass|rush)\b.*?\b(left|right)\b(?= to | for |,|$| incomplete| \((?:keep|pitch|jet give)\))", text)
     if not side:
         return d
     sign = -1 if side.group(1) == "left" else 1

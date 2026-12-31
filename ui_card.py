@@ -185,7 +185,7 @@ class PlayerCard(QFrame):
         rookie = p.years_pro == 0 and p.team is None
         if not rookie:
             for key in key_attributes(p.position, 6):
-                self.body.addWidget(AttrBar(ATTRIBUTES[key][0], p.attrs[key]))
+                self.body.addWidget(AttrBar(ATTRIBUTES[key][0], p.skill(key)))
             self.body.addSpacing(4)
         cap = lg.salary_cap
         rows = []

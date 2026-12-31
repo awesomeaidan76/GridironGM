@@ -287,7 +287,7 @@ class TacticsScreen(Screen):
                 ("Two-high shells", f"{plan['two_high'] * 100:.0f}%")):
             self.proj[name].set_text(text)
         if rbs:
-            self.proj["Backfield"].setToolTip(f"Lead back {rbs[0].name} (stamina {rbs[0].a('stamina')}).")
+            self.proj["Backfield"].setToolTip(f"Lead back {rbs[0].name} (stamina {rbs[0].skill('stamina')}).")
 
     def refresh(self):
         team = self.user
@@ -491,7 +491,7 @@ class GamePlanScreen(Screen):
             row.setSpacing(GAP)
             row.addWidget(Face(p, opp, 28))
             row.addWidget(ShortLabel(p.name, "strong"), 1)
-            row.addWidget(label(p.position + (f" · speed {p.attrs.get('speed', 0)}" if p.position == "QB" else ""), "muted"))
+            row.addWidget(label(p.position + (f" · speed {p.skill('speed')}" if p.position == "QB" else ""), "muted"))
             row.addWidget(label(ovr_cell(p.ovr)["text"], "h3", overall_color(p.ovr)))
             lay.addLayout(row)
         self.scout.addWidget(box)

@@ -136,7 +136,7 @@ and playbooks from another game folder without replacing anything.
 
 | Object | Key fields |
 |---|---|
-| **Player** | `attrs` (≈60 attributes, 1-100), `hidden` traits (consistency, work_rate, temperament, adaptability, ambition, big_game), `pa`, cached `_ca` (1-200), position, archetype, age, `curve_shift` (personal growth/decline ages), contract `{salary, years, signed, length, bonus, guaranteed, guar_left}`, injury `{name, region, tier, weeks, total, est, season_ending, lasting}`, `recovery` (return period), `recur` (recurrence by region), `cond` (conditioning), `inj_clock`, `lasting`, morale, reputation, `season_stats`/`playoff_stats` (counters), `career` {year: stats}, flags `ps` (practice squad), `ir` (injured reserve), `holdout`, `inactive` (game day only), `potw` |
+| **Player** | `attrs` (≈60 raw attributes, 1-99; shown through `skill()`), `hidden` traits (consistency, work_rate, temperament, adaptability, ambition, big_game), `pa`, cached `_ca` (1-200), position, archetype, age, `curve_shift` (personal growth/decline ages), contract `{salary, years, signed, length, bonus, guaranteed, guar_left}`, injury `{name, region, tier, weeks, total, est, season_ending, lasting}`, `recovery` (return period), `recur` (recurrence by region), `cond` (conditioning), `inj_clock`, `lasting`, morale, reputation, `season_stats`/`playoff_stats` (counters), `career` {year: stats}, flags `ps` (practice squad), `ir` (injured reserve), `holdout`, `inactive` (game day only), `potw` |
 | **Team** | roster (list of Player; PS and IR players stay in it with flags), `depth_overrides`, `tactics` (user sliders 0-100), coach, `staff` {role: StaffMember}, `scouts`, `owner`, facilities, scouting, dead_cap, history |
 | **Coach** | ratings 1-20 (offense, defense, development, motivation, game_management, adaptability, discipline), offensive and defensive scheme, `tendencies` (pass_lean, deep, outside, qb_run, heavy, tempo, screen, committee, play_action, rpo, trick, blitz, zone, two_high, aggression) |
 | **League** | teams, structure (conference → division → teams), phase, week, schedule, results, standings, draft class and order (`draft_order` (round, pick, owner), `draft_orig`, `draft_comp`), `pick_owner`, free_agents, history, news, `pipeline` (talent per position group), `archetype_weights`, `rules` (competition committee), `gm` (owner confidence, reputation, history), `game_records`, `weekly_awards`, `negotiations` |
@@ -172,6 +172,20 @@ per point of ability. Grades of 93, 82, 74, 64 and 55 read 94, 84, 77, 71 and 65
 rosters, rank by rank, with published NFL player ratings, which run higher in
 the middle and at the bottom. Order never changes. New CPU rules must use `grade`, so the look of the scale can never
 move the sim. Team ratings are not raised (74 is still the average club).
+
+**What the skills read** (`skill_scale.py`). The engine plays raw `attrs`. A raw 70 does not mean the same at every
+position (receivers and corners are so fast that an average starter's technique sits in the high 60s), so the screens,
+hover cards and the JSON export show `Player.skill(key)`: `SKILL_SCALE` holds, per position and skill, the raw number of an
+average starter and what it should read next to the rest of the league (receivers' hands 83, tight ends 79, backs 68,
+corners 60). 99 stays 99, the order never changes, below the average starter a raw point reads as 0.8. A converting
+player moves from his old position's scale to the new one as his familiarity grows. Nothing in the sim may read this
+file, so a reading can be moved without changing a result; new screens must use `skill()`, never `attrs`.
+
+**Same rating, different player.** `generate_player` gives every man his own strength or weakness in each group of
+related skills at his position (`player.PROFILE_GROUPS`, `PROFILE_SD`, `PROFILE_SD_BODY` for the body, and for half of
+them a `QUIRK`: one skill far above and one far below the rest), on top of the archetype, then moves everything together until
+the ability is on target. A 92 receiver's hands read anywhere from the high 70s to 99. Players already in a save keep
+what they have; new leagues and new draft classes have the variety.
 
 **A new league** (`worldgen.py`) opens at the talent level leagues settle at after about five seasons (mean shown
 overall 71, about 66 players at 90+, one or two at 99), so the first season plays like the tenth. `SLOT_MEANS` (by

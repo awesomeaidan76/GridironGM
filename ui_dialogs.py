@@ -370,7 +370,7 @@ class CompareDialog(BaseDialog):
         for attr, w in sorted(weights.items(), key=lambda kv: -kv[1]):
             if w <= 0:
                 continue
-            line(ATTRIBUTES[attr][0], p.attrs.get(attr, 0), o.attrs.get(attr, 0))
+            line(ATTRIBUTES[attr][0], p.skill(attr), o.skill(attr))
         self.table.set_rows(rows)
 
 

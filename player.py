@@ -13,6 +13,7 @@ from collections import Counter
 
 import names
 import position_fit
+import skill_scale
 from ratings import (ATTRIBUTES, PHYSICAL_ATTRS, MENTAL_ATTRS, ATHLETIC_ATTRS,
                      POSITION_WEIGHTS, HIDDEN_TRAITS, AGE_CURVES,
                      compute_ca, average_for_ca, stars_for, ca_tier,
@@ -277,6 +278,77 @@ ARCHETYPES = {
     },
 }
 
+# What makes two players of the same rating different. Each player gets his own strength or weakness in every
+# one of these groups of related skills, on top of his archetype: one receiver is slow with great routes and
+# hands, another runs away from people and rounds off his breaks. generate_player then moves everything
+# together until his rating is right, so a strength is always paid for somewhere else.
+PROFILE_GROUPS = {
+    "QB": (("throw_power", "deep_accuracy"), ("short_accuracy", "medium_accuracy", "touch", "screen_accuracy"),
+           ("awareness", "decision_making", "progression_reads", "play_action"),
+           ("pocket_presence", "throw_under_pressure", "composure"), ("speed", "acceleration", "agility")),
+    "RB": (("break_tackle", "contact_balance", "stiff_arm", "strength"), ("juke_spin", "agility"),
+           ("speed", "acceleration"), ("catching", "short_route_running", "separation", "medium_route_running",
+                                       "release", "catch_in_traffic"),
+           ("vision", "awareness"), ("ball_security",), ("pass_block",), ("stamina",)),
+    "FB": (("run_block", "impact_block", "pass_block"), ("catching", "short_route_running"),
+           ("break_tackle", "contact_balance", "vision"), ("strength",), ("speed", "acceleration")),
+    "WR": (("speed", "acceleration"), ("agility", "separation", "release"),
+           ("short_route_running", "medium_route_running", "deep_route_running"),
+           ("catching", "catch_in_traffic", "spectacular_catch"), ("jumping", "strength"),
+           ("break_tackle", "juke_spin", "vision"), ("awareness",), ("ball_security",)),
+    "TE": (("catching", "catch_in_traffic", "spectacular_catch"),
+           ("short_route_running", "medium_route_running", "deep_route_running", "release", "separation"),
+           ("run_block", "impact_block"), ("pass_block",), ("speed", "acceleration", "agility", "jumping"),
+           ("strength",), ("awareness",)),
+    "OT": (("pass_block", "footwork"), ("run_block", "impact_block"), ("strength",),
+           ("agility", "acceleration", "pulling"), ("awareness",)),
+    "IOL": (("pass_block", "footwork"), ("run_block", "impact_block"), ("strength",),
+            ("agility", "acceleration", "pulling"), ("awareness",)),
+    "DT": (("power_move", "strength"), ("finesse_move", "acceleration", "agility"),
+           ("run_stop", "block_shedding", "gap_awareness"), ("tackling", "pursuit"),
+           ("pass_rush_iq", "play_recognition"), ("speed", "stamina")),
+    "EDGE": (("power_move", "strength"), ("finesse_move", "agility"), ("speed", "acceleration", "pursuit"),
+             ("run_stop", "block_shedding", "gap_awareness", "tackling"), ("pass_rush_iq", "play_recognition")),
+    "LB": (("run_stop", "block_shedding", "strength", "hit_power"),
+           ("zone_coverage", "man_coverage", "pass_breakup", "interception"),
+           ("speed", "acceleration", "agility", "pursuit"), ("play_recognition", "awareness", "gap_awareness"),
+           ("tackling",), ("pass_rush_iq", "power_move", "finesse_move")),
+    "CB": (("speed", "acceleration"), ("agility",), ("man_coverage", "press_technique"),
+           ("zone_coverage", "anticipation"), ("interception", "catching"), ("pass_breakup", "jumping"),
+           ("tackling", "hit_power", "pursuit"), ("awareness", "play_recognition")),
+    "S": (("zone_coverage", "anticipation"), ("man_coverage", "agility"), ("speed", "acceleration"),
+          ("tackling", "hit_power", "strength"), ("interception", "pass_breakup", "catching", "jumping"),
+          ("play_recognition", "awareness", "pursuit")),
+    "K": (("kick_power",), ("kick_accuracy",), ("composure",)),
+    "P": (("punt_power",), ("punt_accuracy",), ("composure",)),
+}
+PROFILE_SD = 8.5            # spread of a group of skills between players of the same rating
+PROFILE_SD_BODY = 5.5       # the same for speed, strength and the rest of the body, which vary less in the league
+QUIRK = (0.5, 6.0, 13.0)    # half of all players also have one skill far above, and one far below, the rest
+
+
+TYPE_KEEPS = 0.3            # how much of a draw against his archetype counts: a deep threat may not be a slow one
+
+
+def random_strengths(position, arch_mods=None, rng=random):
+    """{attribute: points} that make a player his own: a draw for each group of skills, and maybe a quirk."""
+    out = {}
+    for group in PROFILE_GROUPS.get(position, ()):
+        z = max(-2.2, min(2.2, rng.gauss(0, 1)))
+        for a in group:
+            out[a] = z * (PROFILE_SD_BODY if a in PHYSICAL_ATTRS else PROFILE_SD)
+    chance, lo, hi = QUIRK
+    craft = [a for a in POSITION_WEIGHTS[position] if a not in PHYSICAL_ATTRS]
+    if len(craft) > 4 and rng.random() < chance:
+        best, worst = rng.sample(craft, 2)
+        out[best] = out.get(best, 0.0) + rng.uniform(lo, hi)
+        out[worst] = out.get(worst, 0.0) - rng.uniform(lo, hi)
+    for a, m in (arch_mods or {}).items():
+        if abs(m) >= 4 and out.get(a, 0.0) * m < 0:
+            out[a] *= TYPE_KEEPS
+    return out
+
+
 ARCHETYPE_SIZE = {   # (height in, weight lb) adjustments
     "Power Back": (0, 14), "Elusive Back": (-1, -8), "Speed Back": (0, -6),
     "Contested Catch": (2, 14), "Slot": (-2, -12), "Deep Threat": (0, -6),
@@ -540,6 +612,10 @@ class Player:
     def a(self, key):
         return self.attrs.get(key, 30)
 
+    def skill(self, key):
+        """One of his skills as the manager sees it, on his position's scale (skill_scale.py). Display only."""
+        return skill_scale.skill(self, key)
+
     @property
     def return_rating(self):
         g = self.attrs.get
@@ -777,11 +853,12 @@ def generate_player(position, age, target_ca, pa=None, archetype=None,
     weights = POSITION_WEIGHTS[position]
     cross = CROSS_SKILLS.get(position, {})
     phys = dict(zip(_PHYS_KEYS, PHYS_MEANS[position]))
+    own = random_strengths(position, arch_mods)
 
     q = average_for_ca(target_ca)
     attrs = {}
     for attr in ATTRIBUTES:
-        mod = arch_mods.get(attr, 0) + _age_modifier(attr, position, age)
+        mod = arch_mods.get(attr, 0) + own.get(attr, 0.0) + _age_modifier(attr, position, age)
         if attr in phys:
             scale = 0.45 if attr in weights else 0.3
             mean = phys[attr] + scale * (q - 70) + mod

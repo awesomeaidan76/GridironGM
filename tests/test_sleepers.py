@@ -22,7 +22,7 @@ def test_a_class_fills_the_draft_and_a_large_undrafted_group():
 
 def test_most_sleepers_are_projected_late_or_undrafted():
     s = [p for c in CLASSES for p in c if p.overlooked]
-    assert 35 * 4 <= len(s) <= 80 * 4
+    assert 35 * 4 <= len(s) <= 90 * 4           # 72 a class on average, 54-90
     assert sum(p.proj_round >= 5 for p in s) >= 0.6 * len(s)
     assert sum(p.proj_round == 1 for p in s) <= 0.08 * len(s)
 

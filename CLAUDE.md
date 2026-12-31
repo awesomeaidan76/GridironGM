@@ -83,6 +83,8 @@ stay UI-free (see `docs/ARCHITECTURE.md`).
 - Is a position locked high or low (90+ and 95+ players, top 25, strongest group by position): `python tools/talent_probe.py
   [seasons] [seed] [--save f.json]` (~30 s a season; run seeds in parallel), then `--report f1.json f2.json` to pool leagues or
   `--fit ...` to refit `ratings.OVR_ANCHORS`; tests `python -m pytest tests/test_rating_scale.py`.
+- What skills read by position, and how different players of the same overall are (display scale in `skill_scale.py`,
+  never read by the sim; screens use `Player.skill()`, never `attrs`): `python -m pytest tests/test_skill_scale.py`.
 - Scheme overalls (fit spread by position, starting jobs fit decides, starters' fit by season, production vs fit):
   `python tools/scheme_probe.py [seasons] [seed]` (~25 s a season); tests `python -m pytest tests/test_scheme_ovr.py`.
 - Offensive system identity (pass rate, depth, personnel, shotgun, QB runs, motion per system): `python tools/schemes.py`.
