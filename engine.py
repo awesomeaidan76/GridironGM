@@ -370,6 +370,8 @@ class GameSim:
         self.res = GameResult(home.abbr, away.abbr, week, season, playoff)
         self._adj = {}                  # pid -> {attr: change} at the slot he is playing (position_fit)
         self._prof = {}                 # pid -> {situation: attribute points} (proficiency.py)
+        self._holding = False           # a tackler hurt during a play: his note goes after the play's own line
+        self._held_notes = []
         self._adj_cache = {}            # (pid, slot) -> that dict
         self._fam = {}                  # (pid, slot) -> familiarity at kickoff
         self._slot_now = {}             # pid -> slot he lined up at on the latest snap
@@ -960,6 +962,9 @@ class GameSim:
     def log(self, text, kind="play"):
         if not self.keep_pbp:
             return
+        if kind == "note" and self._holding:
+            self._held_notes.append(text)
+            return
         d = {1: "1st", 2: "2nd", 3: "3rd", 4: "4th"}.get(self.down, "")
         if kind in ("play",):
             togo = "Goal" if self.yl + self.togo >= 100 else str(self.togo)
@@ -979,6 +984,15 @@ class GameSim:
             diag["home"] = self.poss is self.home
             self.cur_diag = None
         self.res.diagrams.append(diag)
+        if kind == "play":
+            self._flush_notes()
+
+    def _flush_notes(self):
+        """Notes held back during a play (an injury on the tackle), written after the play's own line, so the
+        running box score of a watched game counts the play on its own line."""
+        notes, self._held_notes = self._held_notes, []
+        for text in notes:
+            self.log(text, "note")
 
     def add_score(self, side, pts, text):
         side.score += pts
@@ -1892,6 +1906,8 @@ class GameSim:
 
     def snap(self):
         self._snapn += 1
+        if self._held_notes:
+            self._flush_notes()
         self._journal.clear()               # what this play adds to the stat sheet, in case a flag wipes it out
         if self._knocks:
             self._knock_returns()
@@ -4214,7 +4230,9 @@ class GameSim:
             self.st(tackler, "tkl_solo")
         if tfl:
             self.st(tackler, "tfl")
+        self._holding = True
         self._injury_check(tackler, "tackler")
+        self._holding = False
 
     # ── Resolving a play ─────────────────────────────────────────────────────
 
@@ -4512,6 +4530,8 @@ class GameSim:
     # ── Finish ───────────────────────────────────────────────────────────────
 
     def _finish(self):
+        if self._held_notes:
+            self._flush_notes()
         self._end_drive("End of game")
         res = self.res
         for side in (self.home, self.away):

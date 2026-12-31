@@ -693,6 +693,31 @@ A club's style comes from its head coach's system and tendencies plus its roster
 - Nothing here changes the match engine directly. Weekly plans for each opponent are in `gameday.offense_plan` and
   `defense.scout`. Check with `tools/identity_probe.py`.
 
+## 2l. Situational proficiency: `proficiency.py`
+
+What kind of player he is, from the ratings he already has (no new attributes are stored). `SITUATIONS` holds, for
+each position, its football situations (quick game, throwing under pressure, beating press, speed rush, press man,
+long field goals ...) as weights over existing attributes. A situation's blend is taken against the player's own
+average over his position's situations, then read as a z-score against `REF` (mean and spread among starters of
+settled leagues, fitted by `tools/proficiency_probe.py --fit`; refit after changing a blend or player creation).
+Tiers: Specialty (z >= 1.6), Strength (>= 0.8), Solid, Weakness (<= -0.8). Shown on the player page (Situations card
+on Attributes, "Best at" and "Weakest at" on Overview) and as one line on hover cards, only once a player has pro film.
+
+On the field (`GameSim.prof`, cached per game from base attributes): `EDGE_PER_SD` (2) attribute points per standard
+deviation, z capped at 2.5, the situations of one play together capped at `CAP` (6). Where it is added:
+the quarterback's accuracy (pocket clean or pressured, route family `ROUTE_FAMILY` / deep / screen, anticipation on
+medium throws against zone, play action, red zone, third down) and his decisions against underneath zone (interceptions);
+the receiver's route in `_openness` (route depth, against zone or man) and his catch (contested, red zone, third
+down) and yards after the catch; the defender's coverage in `_openness` (zone, man, press and off man for corners,
+deep) and his ball skills; the runner's inside, outside, short-yardage and breakaway running; the pass-rush matchup
+in `trenches.contest_pass` at half strength (`RUSH_PROF`; rushers on passing downs and blitzers, blockers against the
+rusher's style and on passing downs, backs and tight ends picking up blitzes). A rusher's own speed or power rush is
+not added there: his best move already counts in `rush_value`. Run blocking, run defense and kicking situations are
+`READ_ONLY`: the run game already weighs those ratings by concept. Every player is read against himself and the
+league's starters are centred on zero, so league averages stay where they were (8,000 calibration games against
+main: completion and interceptions unchanged, sacks about 2% higher, yards a carry about 1% higher).
+Tests: `tests/test_proficiency.py`.
+
 ## 3. A game: `engine.GameSim`
 
 1. **Setup.**

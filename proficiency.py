@@ -12,7 +12,7 @@ tools/proficiency_probe.py --fit).
 So proficiency says what kind of player he is, never how good: an elite passer and a backup can both be
 "especially good from a clean pocket". How good he is stays the job of his overall and his skills.
 
-The match engine uses it a little (GameSim._prof_edge): in the situations it can see on a play, a player plays
+The match engine uses it a little (GameSim.prof): in the situations it can see on a play, a player plays
 up to EDGE_PER_SD attribute points better per standard deviation of proficiency, worse in his weak ones. Because
 every player's situations are read against his own average, the edges add up to about nothing over his game and
 over the league: they move who does well where, not how much the league produces.
