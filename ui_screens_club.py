@@ -10,11 +10,13 @@ from PyQt6.QtWidgets import (QComboBox, QDoubleSpinBox, QFrame, QHBoxLayout, QLa
 import capplan
 import crowd
 import free_agency as fa
+import coordinators
 import inbox
 import revenue
 import roster_rules as rr
 import negotiation as nego
 import tenders
+import waivers
 import menu_summary
 import ui_columns
 import ui_hover
@@ -135,6 +137,8 @@ def run_inbox_action(main, item, action):
     lg = main.lg
     if action in inbox.GO:
         main.goto(inbox.GO[action])
+        if item["kind"] == "wire":
+            main.screens["fa"].show_kind("waivers")
         if action == "go_inactives":
             main.screens["depth"].show_game_day()
         return
@@ -170,7 +174,7 @@ def run_inbox_action(main, item, action):
     main.refresh_all()
 
 
-KIND_NAMES = {"system": "Coach",
+KIND_NAMES = {"system": "Coach", "raid": "Practice squad", "wire": "Waivers",
               "offer": "Trade offer", "holdout": "Holdout", "expiring": "Contract", "extension": "Contract",
               "ir": "Injury", "depth": "Depth chart", "roster": "Roster", "cap": "Salary cap", "draft": "Draft"}
 
@@ -373,8 +377,10 @@ class RosterScreen(Screen):
                 return
             if not confirm(self, "Practice squad",
                            f"Move {p.name} to the practice squad? His contract becomes a one-year "
-                           f"practice-squad deal ({money(rr.ps_salary(self.lg.salary_cap))}) and other "
-                           f"teams may sign him away."):
+                           f"practice-squad deal ({money(rr.ps_salary(self.lg.salary_cap))})"
+                           + (". He goes through waivers first: another club can claim him before the next game"
+                              if waivers.subject(self.lg, p) else "")
+                           + ". During the season other clubs can sign him to their active roster."):
                 return
             ok, msg = rr.move_to_ps(self.lg, self.user, p)
         info(self, "Practice squad", msg)
@@ -436,6 +442,9 @@ def _drop(layout, index):
         clear_layout(item.layout())
 
 
+SHORT_ROLE = {"OC": "Off. Coordinator", "DC": "Def. Coordinator"}
+
+
 class StaffScreen(Screen):
     subtitle = ("Coordinators call the plays, position coaches develop players, scouts learn the "
                 "draft class and the owner judges you.")
@@ -490,21 +499,26 @@ class StaffScreen(Screen):
         al.setContentsMargins(0, ROW, 0, 0)
         al.setSpacing(GAP)
         mine = Card("Your Coaching Staff")
-        self.staff_table = DataTable(["Role", "Name", "Age", "Overall", "Teaching", "Tactics",
+        self.staff_table = DataTable(["Role", "Name", "System", "Age", "Overall", "Teaching", "Tactics",
                                       "Motivation", "Seasons"], stretch=1, sortable=False)
-        self.staff_table.optional = (("Seasons",), ("Age",))
+        self.staff_table.optional = (("Seasons",), ("Age",), ("Motivation",))
         self.staff_table.itemSelectionChanged.connect(self._staff_selected)
         mine.add(self.staff_table)
+        self.runs = QLabel("")
+        self.runs.setObjectName("sub")
+        self.runs.setWordWrap(True)
+        mine.add(self.runs)
         note = QLabel("Coordinators' tactics drive play-calling; teaching drives development at "
-                      "the positions each coach looks after.")
+                      "the positions each coach looks after. A coordinator's system counts when your head coach "
+                      "leaves that side to him.")
         note.setObjectName("muted")
         note.setWordWrap(True)
         mine.add(note)
         al.addWidget(mine, 3)
         avail = Card("Available")
-        self.avail_table = DataTable(["Name", "Role", "Age", "Overall", "Teaching", "Tactics",
+        self.avail_table = DataTable(["Name", "Role", "System", "Age", "Overall", "Teaching", "Tactics",
                                       "Motivation"], stretch=0)
-        self.avail_table.optional = (("Age",),)
+        self.avail_table.optional = (("Age",), ("Role",), ("Motivation",))
         avail.add(self.avail_table)
         hire_s = QPushButton("Hire for Selected Role")
         hire_s.setObjectName("primary")
@@ -625,11 +639,14 @@ class StaffScreen(Screen):
         rows, keys = [], []
         for role, (title, poss, _) in staff_mod.STAFF_ROLES.items():
             m = team.staff[role]
-            rows.append([cell(title, bold=role in ("OC", "DC")), cell(m.name, icon=face_icon(m, team, coach=True)), m.age,
+            rows.append([cell(SHORT_ROLE.get(role, title.replace(" Coach", "")), bold=role in ("OC", "DC")), cell(m.name, icon=face_icon(m, team, coach=True)),
+                         m.scheme or "", m.age,
                          cell(f"{m.overall:.1f}", m.overall, bold=True), m.r("teaching"),
                          m.r("tactics"), m.r("motivation"), m.seasons])
             keys.append(role)
         self.staff_table.set_rows(rows, keys)
+        self.runs.setText(f"Offense: {coordinators.who_text(team, 'off')}.\n"
+                          f"Defense: {coordinators.who_text(team, 'def')}.")
         self._staff_selected()
         # Scouts
         rows, keys = [], []
@@ -696,9 +713,19 @@ class StaffScreen(Screen):
         words.setSpacing(0)
         words.addWidget(ShortLabel(c.name, "h2"))
         words.addWidget(ShortLabel(f"Age {c.age} · {c.record_str} career · {c.titles} titles", "strong"))
-        words.addWidget(ShortLabel(f"{c.off_scheme} / {c.def_scheme}", "sub"))
+        if rival is not None:
+            words.addWidget(ShortLabel(f"{c.off_scheme} / {c.def_scheme}", "sub"))
         head.addLayout(words, 1)
         lay.addLayout(head)
+        if rival is None:
+            lines = [f"Offense: {coordinators.who_text(self.user, 'off')}.",
+                     f"Defense: {coordinators.who_text(self.user, 'def')}."]
+        else:
+            lines = [coordinators.hands_text(c)]
+        for text in lines:
+            line = label(text, "sub")
+            line.setWordWrap(True)
+            lay.addWidget(line)
         for r in COACH_RATINGS:
             row = QHBoxLayout()
             row.addWidget(AttrBar(COACH_SHORT.get(r, COACH_RATING_LABELS[r]), c.ratings[r] * 5, tip=f"{c.ratings[r]}/20", rating=False), 1)
@@ -728,7 +755,7 @@ class StaffScreen(Screen):
         pool = [m for m in self.lg.staff_pool if role is None or m.role == role]
         rows, keys = [], []
         for m in sorted(pool, key=lambda x: -x.overall):
-            rows.append([cell(m.name, icon=face_icon(m, self.user, coach=True)), m.title, m.age, cell(f"{m.overall:.1f}", m.overall, bold=True),
+            rows.append([cell(m.name, icon=face_icon(m, self.user, coach=True)), m.title, m.scheme or "", m.age, cell(f"{m.overall:.1f}", m.overall, bold=True),
                          m.r("teaching"), m.r("tactics"), m.r("motivation")])
             keys.append(id(m))
         self.avail_table.set_rows(rows, keys)
@@ -761,7 +788,8 @@ class StaffScreen(Screen):
         if m is None:
             return
         old = self.user.staff[m.role]
-        if not confirm(self, "Hire coach", f"Replace {old.name} with {m.name} as {m.title.lower()}?"):
+        if not confirm(self, "Hire coach", f"Replace {old.name} with {m.name} as {m.title.lower()}? "
+                       + coordinators.effect_text(self.lg, self.user, m)):
             return
         staff_mod.hire_staff(self.lg, self.user, m)
         self.main.refresh_all()

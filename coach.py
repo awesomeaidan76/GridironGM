@@ -188,6 +188,8 @@ class Coach:
     hired_by = None          # name of the GM who hired him, or "user"
     fired_year = None        # season he was last fired
     last_change = None       # [(rating, change)] in his last offseason (coaching.offseason)
+    hands = None             # {"off"/"def": True if his coordinator runs it} (coordinators.hands)
+    own = None               # {side: (system, habits)} what he would run himself on a side he handed over
     system_log = None        # [(season, club, "off"/"def", old system, new system, why)] (identity.offseason)
 
     def __init__(self, name=None, age=None):

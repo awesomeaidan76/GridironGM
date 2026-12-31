@@ -188,6 +188,9 @@ class League:
         # Roster rules
         self.pick_owner = {}       # "year-round-origteam" -> owner abbr (traded picks)
         self.fa_moves = []         # (fa year, from, to, salary, name, pos) for comp picks
+        self.waiver_claims = []    # the user's claims, first choice first: {"pid", "drop"} (waivers.py)
+        self.ps_bids = []          # clubs that want one of the user's practice-squad players: {"pid", "from"}
+        self.ps_build = False      # practice squads still to be formed once the cut-day waivers are settled
         self.draft_orig = []       # original team for each slot of draft_order
         self.draft_comp = set()    # overall pick numbers that are compensatory
         self.comp_awards = []

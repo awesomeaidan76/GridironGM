@@ -724,6 +724,18 @@ league's starters are centred on zero, so league averages stay where they were (
 main: completion and interceptions unchanged, sacks about 2% higher, yards a carry about 1% higher).
 Tests: `tests/test_proficiency.py`.
 
+### Coordinators with their own systems: `coordinators.py`
+
+- `StaffMember.scheme` / `habits`: the system a coordinator teaches and his habits in it.
+- `Coach.hands` {side: True when his coordinator runs it}: set once per coach from his offense and defense ratings.
+- **What a club plays is still read from `Coach.off_scheme`, `def_scheme` and `tendencies`.** On a side he hands over, those
+  hold the coordinator's system; what the head coach would run waits in `Coach.own` and is put back by `release` when he leaves
+  (`coaching.note_departure`). Code that wants "the system being played" needs no change; code that wants the head coach's own
+  taste uses `coordinators.own_system`.
+- `sync` installs new coordinators' systems in the offseason (`staff.staff_offseason`, `season.start_new_season`);
+  `Team.installed` remembers whose is in place. `new_head_coach` settles both sides after a hire. Interim coaches change nothing.
+- `ensure` fills in old saves and new leagues with its own dice and never changes what a club plays.
+
 ## 3. A game: `engine.GameSim`
 
 1. **Setup.**
@@ -1250,6 +1262,17 @@ Rules and prices only; what CPU clubs want is in `front_office.py` (constants ne
 - The fifth-year option lives in the contract: `option` ("used" or "declined") and `next_salary`, which `negotiation.tick` turns into
   his salary when the option season starts. `negotiation.yearly` gives the cap hit of each season.
 - `tools/cap_probe.py` counts all of this over seasons.
+
+### Waivers and other clubs' practice squads: `waivers.py`
+
+- `Player.waived` marks a man on the wire. Released players with under four seasons (everyone after the trade deadline) stay in
+  `lg.free_agents` with it set, so nobody can sign them: CPU code picks from `free_agency.pool(lg)`, never `lg.free_agents`.
+  Men moved to a practice squad carry it too and leave only if claimed.
+- `waivers.run(lg)` settles everything before each week's games (and before the playoffs): the user's unanswered `lg.ps_bids`, claims in
+  `claim_order`, then practice squads. On cut day squads form after the claims (`lg.ps_build`).
+- CPU wants come from `front_office.waiver_gain` (ability and scouted growth over the last man at the position) against
+  `CLAIM_GAIN`, `SEASON_GAIN` and `RAID_GAIN`, shifted by the GM's activity, risk and loyalty. `keeps_ps`: promote him or lose him.
+- Offseason releases never touch waivers.
 
 ### Home crowds, rest and travel: `crowd.py`
 

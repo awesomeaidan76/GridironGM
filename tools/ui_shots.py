@@ -207,6 +207,13 @@ def main():
         dlg.show()
         shoot(dlg, "columns")
         dlg.close()
+    if wanted("wire") and lg.phase in ("preseason", "regular"):
+        # The waiver wire and the other clubs' practice squads
+        win.goto("fa")
+        for kind in ("waivers", "ps"):
+            win.screens["fa"].show_kind(kind)
+            win.screens["fa"].table.selectRow(0)
+            shoot(win, f"wire_{kind}")
     if wanted("keep"):
         # Tags and tenders, in a league saved in the re-signing window (--save)
         import tenders
@@ -281,6 +288,15 @@ def main():
             app.processEvents()
             print(f"usage {pos:4} {(time.perf_counter() - t0) * 1000:5.0f} ms")
             shoot(win, f"usage_{pos.lower()}")
+    if wanted("staff"):
+        win.goto("staff")
+        page = win.screens["staff"]
+        page.tabs.setCurrentIndex(1)
+        app.processEvents()
+        page.staff_table.selectRow(0)
+        app.processEvents()
+        shoot(win, "staff_coaches")
+        page.tabs.setCurrentIndex(0)
     if wanted("team"):
         win.goto("teams")
         win.open_team(next(a for a in lg.teams if a != lg.user_abbr))

@@ -35,7 +35,8 @@ def add(totals, res, j):
     t["plays"] += 1
     gain = int(sack.group(1)) if sack else -1 if "kneels" in play else int(yards.group(1)) if yards else 0
     t["pass" if a_pass else "rush"] += gain
-    lost = "INTERCEPTED" in play or "FUMBLE, recovered by" in play
+    # Without the comma: recovered and returned for a defensive touchdown
+    lost = "INTERCEPTED" in play or "FUMBLE, recovered by" in play or "FUMBLE recovered by" in play
     if lost:
         t["turnovers"] += 1
     if situation.startswith("3rd") and "spikes" not in play:

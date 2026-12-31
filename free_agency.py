@@ -9,6 +9,7 @@ from ratings import ROSTER_MINIMUM, ROSTER_TEMPLATE, POSITION_VALUE, POSITIONS
 from settings import settings
 import front_office as fo
 import roster_rules as rr
+import waivers
 import negotiation as nego
 import revenue
 
@@ -71,6 +72,8 @@ def team_appeal(lg, team, p):
 
 
 def evaluate_offer(lg, team, p, salary, years):
+    if p.waived:
+        return False, f"{p.name} is on waivers. Put in a claim, or wait until the wire is settled before the next game."
     ask = asking(lg, p)
     appeal = team_appeal(lg, team, p)
     needed = ask * (1.10 - (appeal - 0.8) * 0.5)          # 0.90x - 1.10x of ask
@@ -99,6 +102,11 @@ def can_afford(lg, team, salary):
     if salary > space:
         return False, f"Not enough cap space ({fmt_money(space)} available)."
     return True, ""
+
+
+def pool(lg):
+    """Free agents who can sign today: everyone who isn't still on waivers (waivers.py)."""
+    return [p for p in lg.free_agents if not p.waived]
 
 
 def sign(lg, team, p, salary, years, quiet=False, bonus=None, guaranteed=None):
@@ -146,6 +154,11 @@ def release(lg, team, p, quiet=False, june1=False):
     import coaching
     coaching.on_departure(lg, team, p, "releasing")
     locker_room.on_departure(lg, team, p, "releasing")
+    if p.contract and waivers.subject(lg, p) and not p.ps:
+        waivers.place(lg, team, p, p.contract, p.on_rookie_deal, "cut",
+                      p.contract.get("guar_left", 0) if "length" in p.contract else 0)
+    else:
+        p.waived = None
     if p.contract:
         now, later = release_cost(lg, team, p, june1)
         team.dead_cap += now
@@ -248,7 +261,7 @@ def ai_fill_minimums(lg, team):
     counts = team.position_counts()
     for pos in POSITIONS:
         while counts[pos] < ROSTER_MINIMUM[pos]:
-            cands = [p for p in lg.free_agents if p.position == pos]
+            cands = [p for p in pool(lg) if p.position == pos]
             if not cands:
                 from player import generate_player
                 p = generate_player(pos, random.randint(23, 28), random.randint(60, 85))
@@ -267,7 +280,7 @@ def ai_cutdown(lg, team, limit=None):
     limit = limit or settings["roster_size"]
     while active_count(team) > limit:
         counts = team.position_counts()
-        cands = [p for p in team.roster if rr.is_active(p)
+        cands = [p for p in team.roster if rr.is_active(p) and not waivers.must_stay(lg, p)
                  and counts[p.position] > ROSTER_MINIMUM[p.position]]
         if not cands:
             break
@@ -324,6 +337,7 @@ def in_season_moves(lg):
                     break
             continue
         fo.injury_cover(lg, team)
+        fo.ps_raids(lg, team)
         rr.fill_active_roster(lg, team)
         healthy = {pos: len(team.players_at(pos, healthy_only=True)) for pos in POSITIONS}
         need = {"QB": 2, "RB": 2, "WR": 4, "TE": 2, "OT": 2, "IOL": 4, "DT": 3, "EDGE": 3,
@@ -345,7 +359,7 @@ def in_season_moves(lg):
             if rr.ai_poach(lg, team, pos):
                 continue
             # 3) the street
-            cands = [p for p in lg.free_agents if p.position == pos and not p.is_injured]
+            cands = [p for p in pool(lg) if p.position == pos and not p.is_injured]
             if not cands:
                 continue
             p, sal = street(lg, team, cands)

@@ -102,10 +102,11 @@ def test_midseason_firing_names_an_interim_who_keeps_the_system():
     oc, dc = t.staff["OC"], t.staff["DC"]
     pool = len(lg.coach_pool)
     rec = lg.standings[t.abbr]
+    played = (old.off_scheme, old.def_scheme)       # partly his coordinators' systems, which he leaves behind
     coaching.fire_midseason(lg, t)
     new = t.coach
     assert new is not old and new.interim and new.name in (oc.name, dc.name)
-    assert (new.off_scheme, new.def_scheme) == (old.off_scheme, old.def_scheme)
+    assert (new.off_scheme, new.def_scheme) == played
     assert t.staff["OC"] is not oc or t.staff["DC"] is not dc          # his old job was filled
     assert old.history[-1][-1] == "Fired in season" and len(lg.coach_pool) == pool + (old.age < 64)
     assert t.interim_base == (rec.w, rec.l, rec.t)

@@ -1244,9 +1244,10 @@ def market_offers(lg, team, rng=random):
     hungry = min(1.4, 0.55 + spend * 0.45) * eager
     most, deals = max(1, round(BIDS[rnd] * hungry)), max(1, round(DEALS[rnd] * hungry))
     room = team.cap_space(lg.salary_cap) - spoken_for(lg, team)
+    street = fa.pool(lg)
     wants = dict(needs(team))
     if rnd >= 1:
-        for p in lg.free_agents:                 # still there? A big upgrade on your starter is a need
+        for p in street:                 # still there? A big upgrade on your starter is a need
             if p.grade >= LEFT_OVER[0] and wants.get(p.position, 0) < LEFT_OVER[2]:
                 have = sorted((x.ca for x in team.players_at(p.position)), reverse=True)
                 jobs = STARTERS.get(p.position, 1)
@@ -1255,7 +1256,7 @@ def market_offers(lg, team, rng=random):
     ranked = sorted(wants.items(), key=lambda kv: -kv[1])
     # Star-chasers (and clubs out to land a star) look at the best names first, whatever the depth chart says
     if g is not None and (g.t("stars") >= 0.72 or "Land a star" in focus_of(team)) and rnd <= 1 and spend >= 0.9:
-        top = sorted({p.position for p in lg.free_agents if p.grade >= 82}, key=lambda pos: -wants.get(pos, 0))[:2]
+        top = sorted({p.position for p in street if p.grade >= 82}, key=lambda pos: -wants.get(pos, 0))[:2]
         ranked = [(pos, max(wants.get(pos, 0), 0.12)) for pos in top] + [kv for kv in ranked if kv[0] not in top]
     out, cut = [], False
     for pos, need in ranked:
@@ -1268,7 +1269,7 @@ def market_offers(lg, team, rng=random):
             continue
         place = jobs - 1 + (1 if backup else 0)
         bar = have[place].ca if len(have) > place else 0
-        pool = [p for p in lg.free_agents if p.position == pos and p.ca > bar + 3 / eager]
+        pool = [p for p in street if p.position == pos and p.ca > bar + 3 / eager]
         if mode in REBUILDING:
             pool = [p for p in pool if p.age <= (33 if pos in ("QB", "K", "P") else 28) or p.grade < 72]
         if pos == "QB" and "Develop the young QB" in focus_of(team):
@@ -2203,6 +2204,76 @@ def cover_margin(team, inj, kid):
     return m
 
 
+# ── Waivers and other clubs' practice squads (rules in waivers.py) ────────────
+
+CLAIM_GAIN = 17.0        # CA points over the man he would push out before a club claims a waived player on cut day...
+SEASON_GAIN = 21.5       # ...and during the season, when its roster is settled and he must learn on the run...
+RAID_GAIN = 20.0         # ...or signs one off another club's practice squad (it must keep him three weeks)
+RAID_LOOK = 0.12         # chance a week that an average club goes through the other practice squads
+KEEP_GAIN = 9.0          # a club promotes a wanted practice-squad player worth this much more than its last man
+
+
+def waiver_value(lg, team, p):
+    """What he is worth to this club as depth: ability, and the growth its scouts see in a young player."""
+    upside = max(0.0, seen_pa(lg, team, p) - p.ca) * min(5.0, p.years_to_peak()) * 0.09
+    young = plan_of(team) in SELLERS
+    return p.ca + upside * (1.3 if young else 0.9) - max(0, p.age - (27 if young else 30)) * 2
+
+
+def waiver_gain(lg, team, p):
+    """How much better he is than the last man this club carries at his position."""
+    from ratings import ROSTER_TEMPLATE
+    mates = sorted((waiver_value(lg, team, q) for q in team.roster
+                    if q.position == p.position and q is not p and not q.ps and not q.ir), reverse=True)
+    n = ROSTER_TEMPLATE[p.position]
+    bar = mates[n - 1] if len(mates) >= n else (mates[-1] - 6.0 if mates else 40.0)
+    return waiver_value(lg, team, p) + fit_ca(team, p) - bar
+
+
+def _reach(team):
+    """How readily this GM works the wire: wheeler-dealers and gamblers more, loyal and cautious ones less (CA points)."""
+    g = gm_of(team)
+    if g is None:
+        return 0.0
+    return (g.t("activity") - 0.5) * 10.0 + (g.t("risk") - 0.5) * 3.0 - (g.t("loyalty") - 0.5) * 4.0
+
+
+def waiver_claims(lg, team, wire):
+    """Ids of the players on the wire this club claims, best fit first (one a week, up to three on cut day)."""
+    bar = (CLAIM_GAIN if lg.ps_build else SEASON_GAIN) - _reach(team)
+    good = []
+    for p in wire:
+        if p.is_injured or p.waived["from"] == team.abbr:
+            continue
+        gain = waiver_gain(lg, team, p)
+        if gain >= bar:
+            good.append((gain, p.id))
+    good.sort(reverse=True)
+    return [pid for _, pid in good[:3 if lg.ps_build else 1]]
+
+
+def ps_raids(lg, team):
+    """Now and then a club finds a better man than its last one on somebody else's practice squad."""
+    import waivers
+    if random.random() > RAID_LOOK * (1.0 + _reach(team) / 7.0):
+        return None
+    best = None
+    for other in lg.teams.values():
+        if other is team:
+            continue
+        for p in other.roster:
+            if p.ps and not p.is_injured and not p.waived:
+                gain = waiver_gain(lg, team, p)
+                if gain >= RAID_GAIN - _reach(team) and (best is None or gain > best[0]):
+                    best = (gain, p)
+    return waivers.raid(lg, team, best[1]) if best else None
+
+
+def keeps_ps(lg, team, p):
+    """Would this club promote its practice-squad player rather than lose him?"""
+    return p is not None and waiver_gain(lg, team, p) >= KEEP_GAIN
+
+
 def injury_cover(lg, team):
     """A CPU club's response to its starters' new long injuries (once per injury)."""
     import free_agency as fa
@@ -2224,7 +2295,7 @@ def injury_cover(lg, team):
         nxt = ready[n - 1] if len(ready) >= n else None
         bar = nxt.grade_at(slot) if nxt is not None else 40
         kid = nxt is not None and nxt.age <= 24 and seen_pa(lg, team, nxt) - nxt.ca >= 12
-        cands = [q for q in lg.free_agents if q.position == slot and not q.is_injured]
+        cands = [q for q in fa.pool(lg) if q.position == slot and not q.is_injured]
         best = max(cands, key=lambda q: q.grade) if cands else None
         gain = (best.grade - bar) if best is not None else 0
         m = cover_margin(team, inj, kid)
