@@ -252,6 +252,7 @@ def main():
         win.goto("depth")
         dc = win.screens["depth"]
         for unit, name, pic in (("def", None, "depth_defense"), ("def", "Nickel", "depth_nickel"),
+                                ("def", "Goal line", "depth_goalline"),
                                 ("off", "21", "depth_21"), ("st", None, "depth_st")):
             dc._set_formation(unit, name)
             shoot(win, pic)
@@ -266,6 +267,9 @@ def main():
                     overlaps.append(f"{unit} {name}")
         print(f"depth chart formations with overlapping men: {len(overlaps)} {', '.join(overlaps)}")
         dc._set_formation("off")
+        dc._show_list(True)
+        shoot(win, "depth_list")
+        dc._show_list(False)
     if wanted("usage"):
         # The Usage tab for a receiver, a back, a passer and a cover man (the busiest at your club)
         for pos, stat in (("WR", "targets"), ("RB", "rush_att"), ("QB", "pass_att"), ("CB", "tgt_allowed")):
