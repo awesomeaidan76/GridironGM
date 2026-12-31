@@ -1,32 +1,37 @@
 """
-formation.py — your lineup drawn as formations (plain data + one function, no UI code).
+formation.py — your lineup drawn as formations (plain data + small functions, no UI code).
 
 Each formation names the men on the field: (depth chart slot, label, across 0-1, down 0-1). `lineup` fills it the
 way the engine does before a snap: one spot per man, quarterback and line first, then backs, tight ends and
 receivers; a package list set by hand picks first, otherwise the base starters do. It only reads the team.
 """
 import packages
+import position_fit as fit
 from coach import DEFENSIVE_SCHEMES
 from position_fit import RETURN_SLOTS
 
-# Across: the line stands shoulder to shoulder at the ball, tight ends next to the tackles, receivers split wide.
-# Down, on offense: 0 is the line of scrimmage at the top, and nobody stands past it. On defense 1 is the line, at
-# the bottom. ON and OFF: seven men on the line, everybody else a step or more behind it.
-ON, OFF = 0.0, 0.19
-LINE = [("OT", "LT", 0.28, ON), ("IOL", "LG", 0.39, ON), ("IOL", "C", 0.50, ON), ("IOL", "RG", 0.61, ON),
-        ("OT", "RT", 0.72, ON)]
-QB, RB = ("QB", "QB", 0.50, 0.50), ("RB", "RB", 0.50, 1.0)
-X, Z, Z_ON = ("WR", "WR X", 0.06, ON), ("WR", "WR Z", 0.94, OFF), ("WR", "WR Z", 0.94, ON)
-SLOT, SLOT2 = ("SLOT", "Slot", 0.17, OFF), ("SLOT", "Slot 2", 0.83, OFF)
-TE, TE2, TE2_ON = ("TE", "TE", 0.83, ON), ("TE", "TE 2", 0.17, OFF), ("TE", "TE 2", 0.17, ON)
-TE3 = ("JTE", "TE 3", 0.94, OFF)
-FB = ("FB", "FB", 0.39, 0.74)
-FRONT = [("DT", "DT", 0.42, 1.0), ("DT", "DT", 0.58, 1.0), ("EDGE", "Edge", 0.25, 1.0), ("EDGE", "Edge", 0.75, 1.0)]
-RUSH = [("RDT", "DT", 0.42, 1.0), ("RDT", "DT", 0.58, 1.0), ("RE", "Edge", 0.25, 1.0), ("RE", "Edge", 0.75, 1.0)]
-CORNERS = [("CB", "CB", 0.06, 0.64), ("CB", "CB", 0.94, 0.64)]
+# Across: nine columns from sideline to sideline, so every man has the same room. Down, on offense: 0 is the line of
+# scrimmage at the top, and nobody stands past it. On defense 1 is the line, at the bottom; safeties are the deepest.
+# Each unit stands in two bands, one by the line and one behind it. ON and OFF: seven men on the line, the others off it.
+ON, OFF = 0.0, 0.12
+COL = [0.063, 0.172, 0.281, 0.391, 0.5, 0.609, 0.719, 0.828, 0.937]
+LINE = [("OT", "LT", COL[2], ON), ("IOL", "LG", COL[3], ON), ("IOL", "C", COL[4], ON), ("IOL", "RG", COL[5], ON),
+        ("OT", "RT", COL[6], ON)]
+QB, RB = ("QB", "QB", 0.50, 1.0), ("RB", "RB", 0.64, 1.0)
+X, Z, Z_ON = ("WR", "WR X", COL[0], ON), ("WR", "WR Z", COL[8], OFF), ("WR", "WR Z", COL[8], ON)
+SLOT, SLOT2 = ("SLOT", "Slot", COL[1], OFF), ("SLOT", "Slot 2", COL[7], OFF)
+TE, TE2, TE2_ON = ("TE", "TE", COL[7], ON), ("TE", "TE 2", COL[1], OFF), ("TE", "TE 2", COL[1], ON)
+TE3 = ("JTE", "TE 3", COL[8], OFF)
+FB = ("FB", "FB", 0.36, 1.0)
+FRONT = [("DT", "DT", 0.43, 1.0), ("DT", "DT", 0.57, 1.0), ("EDGE", "Edge", COL[2], 1.0), ("EDGE", "Edge", COL[6], 1.0)]
+RUSH = [("RDT", "DT", 0.43, 1.0), ("RDT", "DT", 0.57, 1.0), ("RE", "Edge", COL[2], 1.0), ("RE", "Edge", COL[6], 1.0)]
+CORNERS = [("CB", "CB", COL[0], 0.9), ("CB", "CB", COL[8], 0.9)]
+SUB_LB = [("SUBLB", "LB", 0.44, 0.14), ("SUBLB", "LB", 0.56, 0.14)]
+NICKEL = ("NCB", "Nickel", COL[7], 0.9)
+# The men behind the front, left to right: two safeties with the linebackers between them
+BACKERS = [("S", "S", COL[2], 0.0), ("LB", "LB", COL[3], 0.14), ("LB", "LB", COL[4], 0.14), ("LB", "LB", COL[5], 0.14),
+           ("S", "S", COL[6], 0.0)]
 SAFETIES = [("S", "S", 0.32, 0.0), ("S", "S", 0.68, 0.0)]
-SUB_LB = [("SUBLB", "LB", 0.40, 0.45), ("SUBLB", "LB", 0.60, 0.45)]
-NICKEL = ("NCB", "Nickel", 0.80, 0.50)
 
 # unit: [(name, what it is, the men)]
 FORMATIONS = {
@@ -41,36 +46,43 @@ FORMATIONS = {
         ("13", "One back, three tight ends",
          [QB] + LINE + [RB, TE, TE2, TE3, X]),
         ("3rd down", "Passing downs, with the third-down back",
-         [QB] + LINE + [("3DRB", "3rd RB", 0.64, 0.50), TE, X, Z, SLOT]),
+         [QB] + LINE + [("3DRB", "3rd RB", 0.64, 1.0), TE, X, Z, SLOT]),
         ("Goal line", "Two backs, three tight ends, with the power back",
-         [QB] + LINE + [("PWRB", "Power", 0.50, 1.0), TE, TE2_ON, TE3, FB]),
+         [QB] + LINE + [("PWRB", "Power", 0.64, 1.0), TE, TE2_ON, TE3, FB]),
     ],
     "def": [
         ("Base", "Against two receivers",
-         FRONT + [("LB", "LB", 0.28, 0.45), ("LB", "LB", 0.50, 0.45), ("LB", "LB", 0.72, 0.45)] + CORNERS + SAFETIES),
+         FRONT + CORNERS + BACKERS),
         ("Nickel", "Against three receivers",
          FRONT + SUB_LB + CORNERS + [NICKEL] + SAFETIES),
         ("Big nickel", "A third safety instead of the nickel corner",
-         FRONT + SUB_LB + CORNERS + SAFETIES + [("S3", "S 3", 0.80, 0.50)]),
+         FRONT + SUB_LB + CORNERS + SAFETIES + [("S3", "S 3", COL[7], 0.9)]),
         ("Dime", "Against four receivers",
-         FRONT + [("SUBLB", "LB", 0.50, 0.45)] + CORNERS
-         + [NICKEL, ("NCB", "Dime", 0.20, 0.50)] + SAFETIES),
+         FRONT + [("SUBLB", "LB", 0.50, 0.14)] + CORNERS
+         + [NICKEL, ("NCB", "Dime", COL[1], 0.9)] + SAFETIES),
         ("Pass rush", "Passing downs, with the pass-rush line",
          RUSH + SUB_LB + CORNERS + [NICKEL] + SAFETIES),
         ("Goal line", "Everybody big near the goal line",
-         [("DT", "DT", 0.37, 1.0), ("DT", "DT", 0.50, 1.0), ("DT", "DT", 0.63, 1.0), ("EDGE", "Edge", 0.22, 1.0),
-          ("EDGE", "Edge", 0.78, 1.0), ("LB", "LB", 0.28, 0.45), ("LB", "LB", 0.50, 0.45), ("LB", "LB", 0.72, 0.45)]
-         + CORNERS + [("S", "S", 0.50, 0.0)]),
+         [("DT", "DT", COL[3], 1.0), ("DT", "DT", COL[4], 1.0), ("DT", "DT", COL[5], 1.0), ("EDGE", "Edge", COL[2], 1.0),
+          ("EDGE", "Edge", COL[6], 1.0)] + CORNERS + BACKERS[1:4] + [("S", "S", COL[6], 0.0)]),
     ],
     "st": [
         ("Special teams", "Kickers and returners",
-         [("KR", "KR", 0.35, 0.0), ("PR", "PR", 0.65, 0.0),
-          ("K", "Kicker", 0.35, 1.0), ("P", "Punter", 0.65, 1.0)]),
+         [("KR", "KR", 0.14, 0.0), ("PR", "PR", 0.38, 0.0), ("K", "Kicker", 0.62, 0.0), ("P", "Punter", 0.86, 0.0)]),
     ],
 }
-BASE_34 = [("DT", "Nose", 0.50, 1.0), ("EDGE", "Edge", 0.30, 1.0), ("EDGE", "Edge", 0.70, 1.0),
-           ("LB", "LB", 0.20, 0.52), ("LB", "LB", 0.40, 0.45), ("LB", "LB", 0.60, 0.45), ("LB", "LB", 0.80, 0.52)] \
-    + CORNERS + SAFETIES
+BASE_34 = [("DT", "Nose", COL[4], 1.0), ("EDGE", "Edge", 0.36, 1.0), ("EDGE", "Edge", 0.64, 1.0)] + CORNERS \
+    + [("S", "S", 0.2275, 0.0)] + [("LB", "LB", x, 0.14) for x in (0.3365, 0.4455, 0.5545, 0.6635)] \
+    + [("S", "S", 0.7725, 0.0)]
+# What the men of each unit are rated as, in groups: (name, slots)
+GROUPS = {
+    "off": [("Quarterback", ("QB",)), ("Backfield", ("RB", "FB", "3DRB", "PWRB")), ("Receivers", ("WR", "SLOT")),
+            ("Tight ends", ("TE", "JTE")), ("Offensive line", ("OT", "IOL"))],
+    "def": [("Interior line", ("DT", "RDT")), ("Edge rushers", ("EDGE", "RE")), ("Linebackers", ("LB", "SUBLB")),
+            ("Cornerbacks", ("CB", "NCB")), ("Safeties", ("S", "S3"))],
+    "st": [("Kick return", ("KR",)), ("Punt return", ("PR",)), ("Kicker", ("K",)), ("Punter", ("P",))],
+}
+UNIT_POS = {"off": ("QB", "RB", "FB", "WR", "TE", "OT", "IOL"), "def": ("DT", "EDGE", "LB", "CB", "S"), "st": ("K", "P")}
 
 
 def formations(team, unit):
@@ -147,3 +159,51 @@ def return_order(team, slot):
     first = None if rank else team.returner(slot)
     pool = [p for p in team.roster if not p.ps and (p.position in ("RB", "WR", "CB", "S") or p.id in rank)]
     return sorted(pool, key=lambda p: (p is not first, rank.get(p.id, 999), -team.return_score(p)))
+
+
+def rating_at(p, slot):
+    """What he is rated in a slot; returners by what they do with a kick."""
+    return p.return_rating if slot in RETURN_SLOTS else p.ovr_at(slot)
+
+
+def group_ratings(unit, men, players):
+    """[(group, the average rating of its men on the field)], groups with nobody on the field left out."""
+    out = []
+    for name, slots in GROUPS[unit]:
+        got = [rating_at(p, m[0]) for m, p in zip(men, players) if p is not None and m[0] in slots]
+        if got:
+            out.append((name, round(sum(got) / len(got))))
+    return out
+
+
+def notes(team, unit, men, players, behind):
+    """What a coach would point at in this lineup, the most pressing first: [(kind, who, what)]. Kinds: "hurt",
+    "better" (a man behind a starter rates higher), "learning" (a starter out of position), "rising" (young, with a
+    lot of room to grow)."""
+    out = []
+    hurt = [p for p in team.roster if p.position in UNIT_POS[unit] and not p.ps and (p.injury or p.holdout)]
+    for p in sorted(hurt, key=lambda p: -p.grade):
+        weeks = (p.injury or {}).get("weeks", 0)
+        what = "holding out" if p.holdout and not p.injury else \
+            "playing hurt" if p.injury.get("play") else "out for the season" if weeks >= 18 else \
+            f"{weeks}w, {p.injury['name'].lower()}"
+        out.append(("hurt", f"{p.name.split(' ', 1)[-1]} ({p.position})", what))
+    told = set()
+    for m, p, b in zip(men, players, behind):
+        if p is None or m[0] in RETURN_SLOTS:
+            continue
+        for q in b:
+            up, now = rating_at(q, m[0]), rating_at(p, m[0])
+            if up >= now + 2 and q.id not in told:
+                told.add(q.id)
+                out.append(("better", f"{q.name.split(' ', 1)[-1]} ({up})",
+                            f"rates above {p.name.split(' ', 1)[-1]} ({now}) at {m[1]}"))
+    for m, p in zip(men, players):
+        if p is not None and m[0] not in RETURN_SLOTS and p.position != packages.base_of(m[0]) \
+                and not fit.natural(p, m[0]):
+            out.append(("learning", f"{p.name.split(' ', 1)[-1]} ({p.position})", f"is out of position at {m[1]}"))
+    young = [(p.shown_pot(team.scouting), p) for p in dict.fromkeys(players) if p is not None and p.age <= 25]
+    young = [(top, p) for top, p in young if top >= 84 and top - p.ovr >= 6]
+    for top, p in sorted(young, key=lambda t: -t[0])[:3]:
+        out.append(("rising", f"{p.name.split(' ', 1)[-1]} ({p.position})", f"{p.ovr} today, potential {top}"))
+    return out

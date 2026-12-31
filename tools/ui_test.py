@@ -443,6 +443,17 @@ def main():
                 dc._pick_spot(spot.slot, spot.pid)
                 assert dc._slot() == spot.slot and (dc.unit, dc.form) == (unit, name)
     dc.field.paintEvent(None)
+    # The strip under the field: a click on a card compares him, the arrows turn the page, the whole list opens
+    dc._set_formation("off", "11")
+    dc._open_slot("WR")
+    dc._page(1)
+    dc._pick_card(dc.rows_info[1]["p"].id)
+    assert dc.order.selected_key() == dc.rows_info[1]["p"].id
+    dc.cards.itemAt(0).widget().paintEvent(None)
+    dc._toggle_list()
+    assert dc.list_open
+    dc._toggle_list()
+    assert not dc.list_open
     # A man dropped on a spot takes it: the backup swaps with the starter, a receiver joins the tight ends
     dc._set_formation("off", "11")
     spot = next(s[0] for s in dc.field.spots if s[0].label == "RT")
