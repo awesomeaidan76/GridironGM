@@ -43,6 +43,7 @@ loses touch, and a coach who was fired learns from it (season.start_new_season c
 import random
 import zlib
 
+import coordinators
 from settings import settings
 
 # ── Buy-in ────────────────────────────────────────────────────────────────────
@@ -430,8 +431,8 @@ def _interim(lg, team):
         c.ratings[side] = max(c.ratings[side], m.r("tactics"))
         c.ratings["development"] = m.r("teaching")
         c.ratings["motivation"] = m.r("motivation")
-    c.off_scheme, c.def_scheme = old.off_scheme, old.def_scheme      # the system stays for the rest of the season
-    c.tendencies = dict(old.tendencies)
+    run = team.last_coach                                        # the system stays for the rest of the season
+    c.off_scheme, c.def_scheme, c.tendencies = run["off_scheme"], run["def_scheme"], run.pop("habits")
     c.mentor = old.name
     c.tree_origin = team.abbr
     c.reputation = int(_clamp(25 + q * 1.5, 10, 60))
@@ -440,7 +441,7 @@ def _interim(lg, team):
     c.interim = True
     c.hired_year = lg.year
     if m is not None:
-        team.staff[m.role] = staff_mod._best_from_pool(lg, m.role) or staff_mod.StaffMember(m.role)
+        team.staff[m.role] = staff_mod._best_from_pool(lg, m.role, team) or staff_mod.StaffMember(m.role)
     return c
 
 
@@ -661,6 +662,7 @@ def new_coach(lg, team, interim=False, hired_by=None):
     c.hired_by = hired_by
     if not interim:
         c.interim = False
+        coordinators.new_head_coach(lg, team)
     team.staff_shock = max(0.0, team.staff_shock or 0.0)
     team.buy_in = round(max(buy_in(team), buy_target(lg, team)), 1)
     team.office_shock = 0.0
@@ -806,8 +808,9 @@ def note_departure(lg, team, c):
         pct = (h[0]["w"] + 0.5 * h[0]["t"]) / max(1, h[0]["w"] + h[0]["l"] + h[0]["t"]) if h else None
     team.last_coach = {"year": lg.year, "lost_room": buy_in(team) < LOST_ROOM + 5,
                        "off_scheme": c.off_scheme, "def_scheme": c.def_scheme, "pct": pct,
-                       "discipline": c.r("discipline"),
+                       "discipline": c.r("discipline"), "habits": dict(c.tendencies),
                        "clashes": sum(1 for e in (team.staff_log or []) if e[0] == lg.year and e[2] == "clash")}
+    coordinators.release(c)                 # he leaves with his own systems, not his coordinators'
 
 
 def user_coach_leaves(lg):

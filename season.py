@@ -32,6 +32,7 @@ import reputation
 import season_form
 import locker_room
 import coaching
+import coordinators
 import tenders
 import revenue
 import crowd
@@ -104,6 +105,7 @@ def start_new_season(lg, first=False):
         for c in [t.coach for t in lg.teams.values()] + lg.coach_pool:
             c.age += 1
         coaching.offseason(lg)              # coaches learn on the job, or slow down with age
+        coordinators.sync(lg)               # coordinators hired in the season put their systems in
         identity.offseason(lg)              # some coaches move to a new system for the roster they have
         # CPU staffs move players to new positions before camp
         fo.offseason_conversions(lg)
@@ -951,6 +953,7 @@ def hire_coach(lg, team, elite=None):
             pc.ratings[side] = max(pc.ratings[side], m.r("tactics"))
             pc.ratings["development"] = m.r("teaching")
             pc.ratings["motivation"] = m.r("motivation")
+            coordinators.promoted(pc, m)                    # he brings what he taught as a coordinator
             slate.append((pc, f"promoted from {psrc.abbr} {m.title.lower()} ({psrc.coach.off_scheme} tree)",
                           0.22, "promo", promo))
     if lg.coach_pool:

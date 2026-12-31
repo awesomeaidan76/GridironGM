@@ -11,6 +11,7 @@ from PyQt6.QtWidgets import (QCheckBox, QComboBox, QDialog, QGridLayout, QHBoxLa
 
 import capplan
 import college
+import coordinators
 import crowd
 import development as dev
 import draft_classes
@@ -1269,6 +1270,11 @@ class TeamPage(DetailPage):
         body.addWidget(left, 1, Qt.AlignmentFlag.AlignTop)
         side = QVBoxLayout()
         side.setSpacing(4)
+        for unit, key in (("Offense", "off"), ("Defense", "def")):
+            who = QLabel(f"{unit}: {coordinators.who_text(team, key)}.")
+            who.setObjectName("sub")
+            who.setWordWrap(True)
+            side.addWidget(who)
         from ui_coaching import standing
         standing(side, self.lg, team)
         side.addStretch(1)
@@ -1315,8 +1321,8 @@ class TeamPage(DetailPage):
             line(f"This season's identity shows after {identity.MIN_GAMES} games.", "muted")
         moves = [e for e in reversed(team.coach.system_log or [])][:4]
         for year, abbr, side, old, new, why in moves:
-            line(f"{year}: {team.coach.name} changed the {abbr} {'offense' if side == 'off' else 'defense'} from "
-                 f"{old} to {new} {why}.", "muted")
+            line(f"{year}: the {abbr} {'offense' if side == 'off' else 'defense'} moved from {old} to {new} {why}.",
+                 "muted")
         table = DataTable(["Year", "Offense Identity", "Defense Identity", "Systems", "Coach", "Record"], stretch=3)
         rec = {h["year"]: f"{h['w']}-{h['l']}" + (f"-{h['t']}" if h["t"] else "") for h in team.history}
         table.set_rows([[h["year"], h["off"], h["def"], f"{h['off_scheme']} / {h['def_scheme']}", h["coach"],
