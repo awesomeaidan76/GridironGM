@@ -37,6 +37,9 @@ from settings import settings
 from stats import merge, passer_rating, punt_avg, summary_line, total_tackles
 from ui_dialogs import CapMoveDialog, CompareDialog, KeepDialog, OfferDialog, PositionChangeDialog
 from ui_art import Face, badge_icon
+
+NO_FILM = ("No pro film yet: his skills stay hidden until a club signs him, as on the draft board. "
+           "The scouting report and his college career say what kind of player he is.")
 from ui_menu import ShortLabel, label as text_label, panel
 from ui_shell import Band
 from ui_theme import GAP, PAGE, T, accent, morale_color, overall_color, team_color
@@ -382,6 +385,12 @@ class PlayerPage(DetailPage):
         from glossary import ATTRIBUTE_DESC
         box, lay = panel()
         lay.setSpacing(0)
+        if not ui_columns.skills_known(self.p):
+            note = text_label(NO_FILM, "sub")
+            note.setWordWrap(True)
+            lay.addWidget(note)
+            lay.addStretch(1)
+            return box
         for i, group in enumerate(groups):
             if i:
                 lay.addSpacing(6)
@@ -474,7 +483,9 @@ class PlayerPage(DetailPage):
         """The column on the right: his shape, contract and standing at the club."""
         p, lg = self.p, self.lg
         box, lay = panel("Profile", margins=(12, 9, 12, 9))
-        lay.addWidget(RadarChart(self._spokes()))
+        known = ui_columns.skills_known(p)
+        if known:
+            lay.addWidget(RadarChart(self._spokes()))
         rows = []
         if p.contract:
             rows += [("Salary", f"{money(p.salary)} · {p.contract_years} yr", column_tip("Salary")),
@@ -486,7 +497,8 @@ class PlayerPage(DetailPage):
         rows += [("Market value", money(market_value(p, lg.salary_cap)), column_tip("Market Value")),
                  ("Morale", f"{p.morale}", column_tip("Morale")),
                  ("Reputation", f"{p.reputation} · {reputation.label(p.reputation)}", column_tip("Rep")),
-                 ("Durability", str(p.attrs["injury_resistance"]), "How well he resists injuries."),
+                 ("Durability", str(p.attrs["injury_resistance"]) if known else "—",
+                  "How well he resists injuries." if known else NO_FILM),
                  ("Condition", inj_mod.conditioning_label(inj_mod.conditioning(p)), "How fit he is to play now.")]
         if p.team and not p.retired:
             yrs = reputation.tenure(p)
@@ -498,7 +510,7 @@ class PlayerPage(DetailPage):
                 import locker_room as lr
                 rows.append(("In the room", lr.role(club, p), dict(RATING_DESC)["Room roles"]))
         role, rv = p.best_role
-        rows.append(("Best role", f"{role} {rv}", dict(RATING_DESC)["Role ratings"]))
+        rows.append(("Best role", f"{role} {rv}" if known else role, dict(RATING_DESC)["Role ratings"]))
         if ui_columns.skills_known(p):
             good, bad = proficiency.highlights(p)
             if good:
@@ -629,7 +641,16 @@ class PlayerPage(DetailPage):
             if all_groups:
                 groups += [g for g in ATTRIBUTE_GROUPS if g not in groups]
             cols = 3
-            for i, g in enumerate(groups):
+            known = ui_columns.skills_known(p)
+            if not known:
+                card = Card("Skills")
+                note = text_label(NO_FILM, "sub")
+                note.setWordWrap(True)
+                card.add(note)
+                card.body.addStretch(1)
+                grid.addWidget(card, 0, 0)
+                groups = ["_no_film"]
+            for i, g in enumerate(groups if known else []):
                 card = Card(g)
                 for key, (label, abbr, group) in ATTRIBUTES.items():
                     if group == g:
@@ -640,7 +661,7 @@ class PlayerPage(DetailPage):
                 grid.addWidget(card, i // cols, i % cols)
             # Role ratings
             card = Card("Role Ratings")
-            for role, rv in p.roles:
+            for role, rv in (p.roles if known else []):
                 desc = ""
                 from player import ARCHETYPES
                 spec = ARCHETYPES.get(p.position, {}).get(role)
