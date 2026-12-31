@@ -448,6 +448,11 @@ CONTRACT_DESC = [
      "dislike being tagged. He can still sign a long deal until training camp opens; after that he plays on the tag."),
     ("Transition tag", "A cheaper tag, at the average of the ten highest salaries at his position. Other clubs may sign him "
      "to an offer sheet. His club can match it, but gets no pick if it lets him go."),
+    ("Free agency", "The open market, before the draft. It runs in five rounds: the first two days, the first two weeks and "
+     "April. Clubs put their offers in when a round starts, and each player picks the best one for him when it ends: money, "
+     "guarantees, years, a contender and a starting job all count. If nobody offers enough he waits, but his asking price "
+     "drops every round. Your own offer is weighed against the others. If a rival beats it by a little, his agent calls and "
+     "you get one chance to raise. After the draft the players still left sign for less."),
     ("Offer sheet", "A contract a restricted or transition-tagged player signs with another club. His own club can match it "
      "and keep him on those terms, or let him go and take the pick his tender was worth. They come in the first two signing "
      "rounds of free agency and are rare, because most are matched. You need your own pick in that round to make one."),

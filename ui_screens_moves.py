@@ -461,10 +461,11 @@ class FreeAgencyScreen(Screen):
 
     def _card_changed(self, p):
         self.offer_btn.setEnabled(p is not None and not (p.waived and p.waived["from"] == self.lg.user_abbr))
-        self.pull.setVisible(p is not None and bidding.user_offer(self.lg, p) is not None)
         claimed = p is not None and self.kind == "waivers" and waivers.claim_of(self.lg, p) is not None
-        self.offer_btn.setText({"free": "Make Offer…", "ps": "Sign to Active Roster"}.get(
+        mine = p is not None and bidding.user_offer(self.lg, p) is not None
+        self.offer_btn.setText({"free": "Change Offer…" if mine else "Make Offer…", "ps": "Sign to Active Roster"}.get(
             self.kind, "Withdraw Claim" if claimed else "Put In a Claim"))
+        self.pull.setVisible(mine)
 
     def _fill_drop(self):
         """Who makes way for a claimed or signed player when the active roster is full: the last men first."""
@@ -524,8 +525,7 @@ class FreeAgencyScreen(Screen):
         self.wave_btn.setEnabled(running)
         self.wave_btn.setText(f"End {bidding.round_name(lg)}" if running else "End the Round")
         if running:
-            self.note.set_text("Players pick their best offer when the round ends. If a rival beats yours, the agent "
-                              "gives you one chance to raise it. Asking prices drop every round.")
+            self.note.set_text("Players choose when the round ends. If you're outbid, you can raise once.")
         elif lg.phase == "free_agency":
             self.note.set_text("The market has gone quiet. The players left will sign for less after the draft.")
         elif self.kind == "waivers":
@@ -553,7 +553,7 @@ class FreeAgencyScreen(Screen):
             if p is None:
                 continue
             ovr = self._rating(p)
-            rows.append([name, pos, p.age, cell(ovr, color=rating_color(ovr)), lg.teams[club].full_name,
+            rows.append([name, pos, p.age, ovr_cell(ovr), lg.teams[club].full_name,
                          cell(f"{years} yr, {money(apy)} a year", apy)])
             keys.append(pid)
         self.signed.set_rows(rows, keys)
@@ -603,8 +603,7 @@ class FreeAgencyScreen(Screen):
         self.main.refresh_all()
 
     def _wave(self):
-        from season import fa_next_wave
-        n = fa_next_wave(self.lg)
+        n = bidding.next_round(self.lg)
         self.main.status(f"{n} players signed. " + (f"{bidding.round_name(self.lg)} begins." if bidding.is_open(self.lg)
                                                    else "The market has gone quiet until the draft."))
         self.main.refresh_all()

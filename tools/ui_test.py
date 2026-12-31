@@ -1095,12 +1095,13 @@ def main():
     # A contested offer waits for the end of the round, shows on the screens and can be raised or taken back
     p = max((q for q in lg.free_agents if bidding.rivals(lg, q)), key=lambda q: q.ca)
     win.goto("home")
-    fa_scr._set_filter("All")
+    fa_scr._set_filter("ALL")
     lg.bids[p.id].append(dict(bidding.best_rival(lg, p)[0], club=lg.user_abbr, apy=1_000_000, top=1_000_000, called=0))
     win.goto("fa")
     exercise_inbox(win, "free_agency")
-    lg.bids[p.id] = [b for b in lg.bids.get(p.id, []) if b["club"] != lg.user_abbr]
+    p = max((q for q in lg.free_agents if bidding.rivals(lg, q) and not bidding.user_offer(lg, q)), key=lambda q: q.ca)
     lg.bids[p.id].append(dict(bidding.best_rival(lg, p)[0], club=lg.user_abbr, apy=1_000_000, top=1_000_000))
+    win.goto("fa")
     fa_scr.refresh()
     fa_scr.table.selectRow(next(r for r in range(fa_scr.table.rowCount()) if fa_scr.table.key_at(r) == p.id))
     fa_scr._withdraw()

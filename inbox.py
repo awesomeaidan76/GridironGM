@@ -106,7 +106,8 @@ def action_items(lg):
             out.append(_item(
                 "bid", 1, f"You've been outbid for {p.position} {p.name}",
                 f"The {lg.teams[rival['club']].name} offer {fmt_money(rival['apy'])} a year for {rival['years']} years. "
-                f"About {fmt_money(beat)} a year would win him. With no answer he signs there when the round ends.",
+                f"About {fmt_money(beat)} would win him" + (", as he likes your club better" if beat < rival["apy"] else "")
+                + ". With no answer he signs there.",
                 [("bid", "Raise Offer"), ("withdraw", "Let Him Go"), ("open_player", "Profile")], pid=p.id))
     if offers and not all(bidding.beaten(lg, p) for p, _b in offers):
         waiting = [(p, b) for p, b in offers if not bidding.beaten(lg, p)]

@@ -176,7 +176,17 @@ def collect(lg):
                 lg.bids.setdefault(p.id, []).append(b)
 
 
-def _can_sign(lg, b):
+def waiting(lg):
+    """[(player, rival's offer)] where the user has been called back: the rival's offer stands until he answers."""
+    return [(p, r) for p, b in user_offers(lg) if b.get("called") is not None for r in rivals(lg, p)]
+
+
+def held(lg, abbr, but=None):
+    """Cap room a CPU club keeps for offers that wait on the user's answer."""
+    return sum(r["apy"] for p, r in waiting(lg) if r["club"] == abbr and p is not but)
+
+
+def _can_sign(lg, b, p=None):
     team = lg.teams[b["club"]]
     if fa.active_count(team) >= fa.roster_limit(lg) and not b.get("cut"):
         return False
@@ -190,7 +200,7 @@ def _can_sign(lg, b):
         room += (fo.push_for(lg, team, b["push"]) or (0,))[0]
     if b["club"] == lg.user_abbr:
         return not settings["hard_cap"] or b["apy"] <= room
-    return b["apy"] <= room - fo.spoken_for(lg, team)
+    return b["apy"] <= room - fo.spoken_for(lg, team) - held(lg, b["club"], but=p)
 
 
 def _sign(lg, p, b):
@@ -219,13 +229,14 @@ def resolve(lg):
     done = {}                                    # signings by club this round
     last = lg.fa_wave >= LAST_ROUND - 1             # no time left for calling anybody back
     players = [p for p in lg.free_agents if p.id in lg.bids]
-    for p in sorted(players, key=lambda p: -p.ca):
+    called = {p.id for p, _r in waiting(lg)}
+    for p in sorted(players, key=lambda p: (p.id not in called, -p.ca)):
         bids = []
         for b in offers_for(lg, p):
             mine = user is not None and b["club"] == user.abbr
             if not mine and done.get(b["club"], 0) >= b.get("most", 9):
                 continue
-            if _can_sign(lg, b):
+            if _can_sign(lg, b, p):
                 bids.append((standing(lg, p, b, b["top"]), b))
             elif mine:
                 lg.add_news("Free Agency", f"Your offer to {p.position} {p.name} is off: you no longer have the room for "

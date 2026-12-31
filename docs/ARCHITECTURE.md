@@ -430,7 +430,7 @@ attributes judged by what one club's system asks for:
 - The edge comes from his real attributes and changes nothing in the match engine by itself (the engine
   plays the attributes; the play calls a system makes are what reward a fit). It feeds:
   CPU depth charts (`Team.depth_score`, `SCHEME_DEPTH` 0.5 of the edge at his own position, CPU clubs only),
-  trade value (`front_office.player_mult`), free-agent shortlists (`free_agency.ai_free_agency_wave`) and the
+  trade value (`front_office.player_mult`), free-agent shortlists (`front_office.market_offers`) and the
   draft board (`front_office.board_value`), all through `front_office.fit_ca` / `scheme_weight`
   (`FIT_WEIGHT` 0.5, doubled at coach-led clubs). A club whose offense wants a running quarterback
   (`front_office.wants_mobile_qb`: Spread Option, Pistol, Flexbone, Veer and Shoot) weighs a quarterback's fit at least
@@ -1090,7 +1090,7 @@ report, or are extended).
 
 ```
 preseason → regular (18 weeks) → playoffs (6 per conference) → season_end
-          → resign → draft → free_agency → preseason …
+          → resign → free_agency → draft → preseason …
 ```
 
 Each step is a pure function of the league state. Before each week's games (and each playoff round)
@@ -1211,7 +1211,22 @@ Every CPU club has three decision makers, all plain data plus small functions:
     for the club (the player got hurt) is pulled.
 - `draft.board_value`: risk weights ceiling over polish, the BPA trait weights need, and QB search adds weight to quarterbacks.
 - Draft-day trade-downs and trade-ups.
-- `free_agency.ai_free_agency_wave`:
+- The open market (`bidding.py`; what CPU clubs want is `front_office.market_offers`), before the draft, in five rounds:
+  - `open_market` and `collect` put the CPU clubs' offers in as a round *opens*, so the user always acts before anyone signs.
+    `League.bids` = {player id: [offers]}; an offer's `top` is the most that club would pay;
+  - `resolve` ends a round, best players first. Each player ranks his offers with `standing` (`negotiation.offer_value` against
+    his demands from that club: money, guarantees, years, winning, role) and signs nothing under `WAITS` of what he wants
+    that round. The winner pays about what beats the runner-up;
+  - the user's accepted offer waits for the end of the round, unless nobody else is in or it beats every rival by `BLOWN_AWAY`.
+    Outbid by no more than `CALL_BACK`, he gets one call: the rival's best offer stands (its cap room is `held`) until he
+    raises (`submit`, signed at once if it wins) or the next round ends;
+  - asking prices fall by round (`free_agency.MOOD`), then `late_market` runs three more rounds after the draft (`MOOD_LATE`).
+    From round 3 a club may cut a starter for a much better free agent, and in the late market restructure a deal for one;
+  - clubs keep room for their draft class while it is still to come (`spoken_for`);
+  - deal lengths follow pay (`contracts.DEAL_YEARS`, NFL signings), then age. Nobody good signs for the minimum: clubs short of
+    a body use `free_agency.street`, the best man they can pay;
+  - a save from when the draft came first has no `market_year`: on draft day its market opens after the draft, and one in the
+    middle of free agency finishes it and goes to camp;
   - spend factor (plan × owner wallet × GM);
   - star-chasers go after the top names;
   - value hunters chase bargains;
@@ -1255,7 +1270,8 @@ Rules and prices only; what CPU clubs want is in `front_office.py` (constants ne
 - Status by accrued seasons (`Player.years_pro`): under 3 exclusive rights, 3 restricted, 4+ unrestricted.
 - Tag price: `League.tag_shares` keeps each position's top-5 and top-10 average as a share of the cap for five seasons.
 - Season flow: `finalize_resign` runs `ai_tenders`, `ai_resign` (which may tag, `fo.tag_choice`), `ai_extensions`, `ai_options` for each
-  CPU club. `fa_next_wave` first settles sheets the user left open, then `sheet_wave` lets rivals bid in the first two waves.
+  CPU club. `bidding.next_round` first settles sheets the user left open, then `sheet_wave` lets rivals bid in the first two
+  rounds.
   `camp_opens` is the deadline for long deals with tagged players.
 - An offer sheet that isn't matched moves the bidder's own pick in the next draft (`roster_rules.transfer_pick`), and earns no
   compensatory pick. Sheets for the user's players wait in `League.offer_sheets` and show in the inbox.
