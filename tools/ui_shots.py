@@ -207,6 +207,15 @@ def main():
         dlg.show()
         shoot(dlg, "columns")
         dlg.close()
+    if wanted("keep"):
+        # Tags and tenders, in a league saved in the re-signing window (--save)
+        import tenders
+        held = {tenders.status(lg, p): p for p in lg.user_team.roster if p.id in lg.expiring}
+        for p in list(held.values()) + [p for p in lg.user_team.roster if tenders.option_open(lg, p)][:1]:
+            dlg = ui_dialogs.KeepDialog(win, p)
+            dlg.show()
+            shoot(dlg, "keep_" + ("option" if tenders.option_open(lg, p) else tenders.status(lg, p)))
+            dlg.close()
     if wanted("player"):
         win.goto("roster")
         win.open_player(max(lg.user_team.roster, key=lambda p: p.ovr).id)

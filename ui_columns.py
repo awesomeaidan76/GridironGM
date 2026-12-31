@@ -14,6 +14,7 @@ from PyQt6.QtWidgets import (QDialog, QHBoxLayout, QLabel, QLineEdit, QPushButto
 
 import grades
 import injuries as inj_mod
+import tenders
 import ui_state
 from contracts import market_value
 from ratings import ATTRIBUTES, POSITIONS
@@ -78,6 +79,8 @@ def status_of(lg, p):
         return "Practice squad", T("muted")
     if not status and p.id in lg.expiring:
         return "Expiring", T("warn")
+    if not status and p.tender:
+        return tenders.tag_word(p), None
     if not status and p.on_rookie_deal:
         return "Rookie deal", None
     return status, col

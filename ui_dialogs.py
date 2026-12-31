@@ -142,6 +142,7 @@ class OfferDialog(BaseDialog):
         self.p = player
         self.lg = main.lg
         self.resign = resign
+        self.sheet = not resign and player.team is not None      # a rival's restricted free agent
         self.counter = None
         team = self.lg.user_team
         cap = self.lg.salary_cap
@@ -200,6 +201,13 @@ class OfferDialog(BaseDialog):
         self.summary.setObjectName("muted")
         self.summary.setWordWrap(True)
         self.root.addWidget(self.summary)
+        if self.sheet:
+            import tenders
+            rnd = tenders.compensation(player)
+            self.root.addWidget(note_label(
+                f"Restricted free agent. If he signs your offer sheet, the {self.lg.teams[player.team].name} can match it "
+                "and keep him. " + (f"If they don't, you give up your next round {rnd} pick." if rnd
+                                    else "If they don't, he costs you no pick.")))
         self.hint = QLabel("Make an offer. Each lowball costs patience; the agent will counter.")
         self.hint.setWordWrap(True)
         self.root.addWidget(self.hint)
@@ -267,6 +275,9 @@ class OfferDialog(BaseDialog):
         if result == "accept":
             if self.resign:
                 fa.resign(self.lg, team, self.p, sal, yrs, bonus, guar)
+            elif self.sheet:
+                import tenders
+                msg = tenders.offer_sheet(self.lg, team, self.p, sal, yrs, bonus, guar)[1]
             else:
                 fa.sign(self.lg, team, self.p, sal, yrs, bonus=bonus, guaranteed=guar)
             info(self, "Deal done", msg)
@@ -274,6 +285,50 @@ class OfferDialog(BaseDialog):
             return
         self.hint.setText(("✖ " if result == "walk" else "↔ ") + msg)
         self.hint.setStyleSheet(f"color: {T('bad') if result == 'walk' else T('warn')};")
+
+
+class KeepDialog(BaseDialog):
+    """Ways to keep a player short of a new deal: tags, tenders and the fifth-year option, with their prices."""
+
+    def __init__(self, main, player):
+        super().__init__(main, "Keep " + player.name, 660, 420)
+        import tenders
+        self.p, self.lg = player, main.lg
+        self.tenders = tenders
+        team = self.lg.user_team
+        self.root.addWidget(h_label(player.name, "h2"))
+        sub = QLabel(f"{player.position} · Age {player.age} · {ovr_text(player.ovr)} · {player.years_pro} seasons · "
+                     f"now {money(player.salary)} · market value {money(market_value(player, self.lg.salary_cap))}")
+        sub.setObjectName("sub")
+        self.root.addWidget(sub)
+        self.buttons = {}
+        for o in tenders.options(self.lg, team, player):
+            row = QHBoxLayout()
+            col = QVBoxLayout()
+            col.addWidget(label(o["label"] + (f"  ·  {money(o['price'])}" if o["price"] else ""), "strong"))
+            text = label(o["text"] if o["ok"] else o["why"], "sub")
+            text.setWordWrap(True)
+            col.addWidget(text)
+            row.addLayout(col, 1)
+            b = QPushButton("Choose")
+            b.setEnabled(o["ok"])
+            b.clicked.connect(lambda _=False, a=o["action"]: self._choose(a))
+            self.buttons[o["action"]] = b
+            row.addWidget(b)
+            self.root.addLayout(row)
+        self.root.addStretch(1)
+        btns = QHBoxLayout()
+        btns.addStretch(1)
+        close = QPushButton("Close")
+        close.clicked.connect(self.reject)
+        btns.addWidget(close)
+        self.root.addLayout(btns)
+
+    def _choose(self, action):
+        ok, msg = self.tenders.run(self.lg, self.lg.user_team, self.p, action)
+        info(self, "Contract", msg)
+        if ok:
+            self.accept()
 
 
 # ── Team view ─────────────────────────────────────────────────────────────────
@@ -375,6 +430,12 @@ class CompareDialog(BaseDialog):
 
 
 # ── Settings ──────────────────────────────────────────────────────────────────
+
+def note_label(text):
+    w = label(text, "sub")
+    w.setWordWrap(True)
+    return w
+
 
 def label(text, name):
     lab = QLabel(text)

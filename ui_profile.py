@@ -22,6 +22,7 @@ import reputation
 import scheme_ovr
 import skill_scale
 import season as season_mod
+import tenders
 import ui_columns
 import ui_hover
 import ui_stats
@@ -32,7 +33,7 @@ from ratings import (ATTRIBUTES, ATTRIBUTE_GROUPS, HIDDEN_TRAITS, POSITION_DISPL
                      POSITION_WEIGHTS, POSITIONS, ovr_tier)
 from settings import settings
 from stats import merge, passer_rating, punt_avg, summary_line, total_tackles
-from ui_dialogs import CompareDialog, OfferDialog, PositionChangeDialog
+from ui_dialogs import CompareDialog, KeepDialog, OfferDialog, PositionChangeDialog
 from ui_art import Face, badge_icon
 from ui_menu import ShortLabel, label as text_label, panel
 from ui_shell import Band
@@ -541,6 +542,10 @@ class PlayerPage(DetailPage):
             row.addWidget(cmp_btn)
         row.addStretch(1)
         if p.team == lg.user_abbr and not p.retired:
+            if tenders.options(lg, self.user, p):
+                b = QPushButton("Tag or Tender…")
+                b.clicked.connect(self._keep)
+                row.addWidget(b)
             if p.contract and (p.contract_years <= 1 or p.id in lg.expiring or p.holdout):
                 b = QPushButton("Extend Contract…")
                 b.clicked.connect(self._extend)
@@ -554,12 +559,12 @@ class PlayerPage(DetailPage):
             b.setObjectName("danger")
             b.clicked.connect(self._release)
             row.addWidget(b)
-        elif p.team is None and not p.retired and p in lg.free_agents:
-            b = QPushButton("Offer Contract…")
+        elif (p.team is None and not p.retired and p in lg.free_agents) or tenders.open_to_offers(lg, p):
+            b = QPushButton("Offer Sheet…" if p.team else "Offer Contract…")
             b.setObjectName("primary")
             b.clicked.connect(self._offer)
             row.addWidget(b)
-        elif p.team and p.team != lg.user_abbr and lg.user_abbr:
+        if p.team and p.team != lg.user_abbr and lg.user_abbr:
             b = QPushButton("Trade For…")
             b.clicked.connect(self._trade)
             row.addWidget(b)
@@ -1028,7 +1033,16 @@ class PlayerPage(DetailPage):
         self.main.refresh_all()
 
     def _offer(self):
+        if self.p.team:
+            ok, why = tenders.can_sheet(self.lg, self.user, self.p)
+            if not ok:
+                info(self, "Offer sheet", why)
+                return
         if OfferDialog(self.main, self.p).exec() == QDialog.DialogCode.Accepted:
+            self.main.refresh_all()
+
+    def _keep(self):
+        if KeepDialog(self.main, self.p).exec() == QDialog.DialogCode.Accepted:
             self.main.refresh_all()
 
     def _extend(self):

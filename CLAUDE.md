@@ -92,6 +92,9 @@ stay UI-free (see `docs/ARCHITECTURE.md`).
 - Offensive system identity (pass rate, depth, personnel, shotgun, QB runs, motion per system): `python tools/schemes.py`.
 - Play library (every play, system and call has its data, words and effects; each call forced through games):
   `python -m pytest tests/test_playbook.py` (~3 s). A new system needs a row in every table that test lists.
+- Contract rules (tags, restricted free agents, offer sheets, fifth-year options, payrolls against the cap): `python tools/cap_probe.py
+  [seasons] [seed]` (~25 s a season; run seeds in parallel); tests `python -m pytest tests/test_tenders.py`. Pictures of the tag
+  window: `tools/ui_shots.py OUT --save LEAGUE_IN_THE_RESIGNING_WINDOW.pkl --only keep`.
 - Check several calibrate seeds before trusting a change: league talent landscapes vary a lot.
 
 ## Design rules the owner has set

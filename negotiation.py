@@ -94,6 +94,19 @@ def tick(contract):
     if contract and "length" in contract:
         base = contract["salary"] - contract.get("bonus", 0) / max(1, contract["length"])
         contract["guar_left"] = int(max(0, contract.get("guar_left", 0) - base))
+    if contract and contract.get("next_salary"):
+        contract["salary"] = contract.pop("next_salary")      # the fifth-year option starts to pay
+        contract["guar_left"] = contract["salary"]
+
+
+def yearly(contract, n):
+    """Cap hit in each of the next n seasons."""
+    if not contract:
+        return [0] * n
+    out = [contract["salary"] if contract["years"] > k else 0 for k in range(n)]
+    if contract.get("next_salary") and n > 1:
+        out[1] = contract["next_salary"]
+    return out
 
 
 def dead_money(contract, in_season):
@@ -104,7 +117,7 @@ def dead_money(contract, in_season):
         frac = 0.5 if in_season else 0.25
         if contract["years"] > 1:
             frac += 0.15
-        return int(contract["salary"] * frac)
+        return int(max(contract["salary"] * frac, contract.get("guar_left", 0)) + contract.get("next_salary", 0))
     pro = contract.get("bonus", 0) / max(1, contract["length"]) * max(0, contract["years"])
     return int(pro + contract.get("guar_left", 0))
 
@@ -174,6 +187,10 @@ def respond(lg, team, p, apy, years, bonus, guaranteed, resign, mood=1.0):
     st = _state(lg, team, p, resign)
     dem = demands(lg, team, p, resign, mood)
     ag = dem["agent"]
+    import tenders
+    if resign and tenders.long_deal_closed(lg, p):
+        return "walk", (f"The deadline for tagged players has passed: {p.name} plays this season on his tag. "
+                        "Talks can start again when it ends."), None
     if st["closed"]:
         return "walk", (f"{ag['name']} ({p.name}'s agent) isn't taking your calls any more. "
                         f"Try again later in the year."), None
@@ -221,7 +238,7 @@ def holdout_candidates(lg):
             c = p.contract
             if not c or c["years"] < 1 or p.age > 30 or p.ca < 140 or getattr(p, "holdout", False):
                 continue
-            if p.on_rookie_deal and p.years_pro < 3:
+            if (p.on_rookie_deal and p.years_pro < 3) or p.tender:
                 continue
             mv = market_value(p, cap)
             if mv < c["salary"] * 1.8:

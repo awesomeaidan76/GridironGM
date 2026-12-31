@@ -170,7 +170,7 @@ class HomeScreen(Screen):
         elif ph == "resign":
             n = sum(1 for p in team.roster if p.id in lg.expiring)
             text = (f"{n} of your players have expiring contracts. Anyone unsigned becomes a free agent when you "
-                    f"continue. You may franchise-tag one of them.")
+                    f"continue. You may tag one of them, and players with three seasons or fewer can be tendered.")
             to = ("finances", "Contracts ›")
         elif ph == "draft":
             mine = [(r, pk) for r, pk, a in lg.draft_order[lg.draft_index:] if a == team.abbr]

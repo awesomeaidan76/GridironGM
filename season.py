@@ -31,6 +31,7 @@ import benching
 import reputation
 import locker_room
 import coaching
+import tenders
 from coach import hire_from_tree, generate_coach
 from development import develop, retirement_chance
 from engine import simulate_game
@@ -683,11 +684,13 @@ def end_season(lg):
     _season_evaluations(lg)
 
     # Contracts tick down
+    tenders.record_salaries(lg)
     lg.expiring = []
     for team in lg.teams.values():
         for p in team.roster:
             if p.contract:
                 nego.tick(p.contract)
+                tenders.clear(p)
                 p.contract["years"] -= 1
                 if p.contract["years"] <= 0:
                     lg.expiring.append(p.id)
@@ -1029,7 +1032,6 @@ def _retire(lg, p, abbr):
 
 def finalize_resign(lg):
     """End of the re-signing window: AI teams decide; unsigned players hit the market."""
-    rr.ai_tags(lg)
     for team in lg.teams.values():
         if team.abbr == lg.user_abbr:
             for p in list(team.roster):
@@ -1040,15 +1042,19 @@ def finalize_resign(lg):
                     lg.free_agents.append(p)
                     lg.add_transaction(f"{p.position} {p.name} left {team.abbr} in free agency")
         else:
+            tenders.ai_tenders(lg, team)
             fa.ai_resign(lg, team)
             fa.ai_extensions(lg, team)
+            tenders.ai_options(lg, team)
     lg.expiring = []
 
 
 def fa_next_wave(lg):
     if lg.phase != "free_agency":
         return 0
+    tenders.settle_sheets(lg)
     lg.fa_wave += 1
+    tenders.sheet_wave(lg)
     import market
     market.offseason(lg, "free_agency")
     return fa.ai_free_agency_wave(lg, max_signings={1: 5, 2: 4}.get(lg.fa_wave, 3))
@@ -1101,6 +1107,7 @@ def _advance(lg):
         for team in lg.teams.values():
             if team.abbr != lg.user_abbr:
                 fa.ai_fill_minimums(lg, team)
+        tenders.camp_opens(lg)
         lg.phase = "preseason"
         lg.negotiations = {}
         held = nego.start_holdouts(lg)

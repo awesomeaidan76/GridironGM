@@ -102,6 +102,7 @@ def select_key(table, key):
 NEGOTIATIONS = []
 VACATIONS, SUMMARIES = [], []                          # vacation mode: the start and welcome-back windows
 VAC_CHOICE = {"staff": False, "trades": "stop"}
+KEPT = []                      # players the Tag or Tender window was opened for
 MOVE = {"slot": None}          # the position a PositionChangeDialog should move its player to
 from ui_depth import DEPTH_SLOTS  # noqa: E402
 import position_fit as fit  # noqa: E402
@@ -120,6 +121,13 @@ def on_exec(dlg):
                 dlg._apply_counter()
             dlg._submit()
         NEGOTIATIONS.append((dlg.p.name, dlg.result(), dlg.hint.text()))
+        return dlg.result()
+    if name == "KeepDialog":
+        KEPT.append(dlg.p.name)
+        for b in dlg.buttons.values():
+            if b.isEnabled():
+                b.click()
+                break
         return dlg.result()
     if name == "PositionChangeDialog":
         for i in range(dlg.combo.count()):
@@ -1005,6 +1013,7 @@ def main():
     if fin.table.rowCount():
         fin.table.selectRow(0)
         fin._tag()
+        assert KEPT, "the Tag or Tender window never opened"
     step("resign")
     exercise_cap_planner(win, "resign")
     win.continue_clicked()

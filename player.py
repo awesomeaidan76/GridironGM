@@ -389,7 +389,9 @@ class Player:
     # Roster-status defaults (class level so older saves pick them up too)
     ps = False              # on the practice squad
     ir = None               # {"year", "week", "season_ending"} while on injured reserve
-    tag_count = 0           # times franchise-tagged
+    tag_count = 0           # straight seasons on a tag, counting the last one
+    tag_last = None         # re-signing window he was last tagged in (tenders.py)
+    tender = None           # the tag or tender he plays on: {"kind", "year", "club"} (tenders.py)
     potw = 0                # Player of the Week awards
     holdout = False         # staying away from the team over his contract
     holdout_weeks = 0

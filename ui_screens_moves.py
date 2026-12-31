@@ -11,6 +11,7 @@ import college
 import draft_classes
 import roster_rules as rr
 import staff as staff_mod
+import tenders
 import free_agency as fa
 import front_office
 import trades
@@ -314,7 +315,7 @@ class DraftScreen(Screen):
 
 # ── Free agency ───────────────────────────────────────────────────────────────
 
-FA_COLUMNS = ["Name", "Pos", "Age", "OVR", "Your Sch", "POT", "Speed", "Trend", "Asking", "Market Value", "Interest",
+FA_COLUMNS = ["Name", "Pos", "Age", "OVR", "Your Sch", "POT", "Speed", "Trend", "Asking", "Market Value", "Interest", "Rights",
               "Personality", "Archetype"]
 
 
@@ -328,7 +329,17 @@ def _interest(p, ctx):
     return cell(word, appeal, color=color)
 
 
-FA_OWN = {"Asking": _asking, "Interest": _interest}
+def _rights(p, ctx):
+    """Free to sign anywhere, or a rival's restricted player and the pick he costs."""
+    if p.team is None:
+        return cell("Free", 9)
+    rnd = tenders.compensation(p)
+    return cell(p.team + (f" · Rd {rnd}" if rnd else ""), rnd or 8, color=T("warn"),
+                tip="He is a restricted free agent. If he signs your offer sheet, his club can match it and keep him"
+                    + (f"; if it doesn't, it gets your next round {rnd} pick." if rnd else ", or lose him for nothing."))
+
+
+FA_OWN = {"Asking": _asking, "Interest": _interest, "Rights": _rights}
 
 
 class FreeAgencyScreen(Screen):
@@ -348,7 +359,7 @@ class FreeAgencyScreen(Screen):
         body = QHBoxLayout()
         body.setSpacing(1)
         self.colset = ui_columns.ColumnSet("fa", {"market": FA_COLUMNS},
-                                           extra=[("Asking", "Contract"), ("Interest", "Contract")])
+                                           extra=[("Asking", "Contract"), ("Interest", "Contract"), ("Rights", "Contract")])
         self.table = DataTable(FA_COLUMNS, stretch=0)
         self.colset.connect(self.table, lambda: "market", self.refresh)
         ui_hover.attach(self.table, main, self._rating)
@@ -374,6 +385,10 @@ class FreeAgencyScreen(Screen):
         self.filter = f
         self.refresh()
 
+    def _market(self):
+        """Everyone the user can make an offer to: free agents, and rivals' restricted players."""
+        return self.lg.free_agents + [p for p in tenders.restricted_market(self.lg) if p.team != self.lg.user_abbr]
+
     def refresh(self):
         lg, team = self.lg, self.user
         rows, keys = [], []
@@ -384,8 +399,9 @@ class FreeAgencyScreen(Screen):
         self.table.optional = () if self.colset.chosen("market") else \
             (("Archetype",), ("Personality",), ("Speed", "Trend"))
         ctx = ui_columns.Context(lg, faces=True, rating=self._rating)
-        seen = {p.id: self._rating(p) for p in lg.free_agents}
-        for p in sorted(lg.free_agents, key=lambda x: -seen[x.id]):
+        market = self._market()
+        seen = {p.id: self._rating(p) for p in market}
+        for p in sorted(market, key=lambda x: -seen[x.id]):
             if not pos_matches(p, self.filter):
                 continue
             rows.append([ui_columns.make(c, p, ctx, FA_OWN) for c in cols])
@@ -405,11 +421,16 @@ class FreeAgencyScreen(Screen):
 
     def _offer(self):
         pid = self.table.selected_key()
-        p = next((x for x in self.lg.free_agents if x.id == pid), None)
+        p = next((x for x in self._market() if x.id == pid), None)
         if p is None:
             info(self, "Free Agency", "Select a free agent first.")
             return
         from ui_dialogs import OfferDialog
+        if p.team:
+            ok, why = tenders.can_sheet(self.lg, self.user, p)
+            if not ok:
+                info(self, "Free Agency", why)
+                return
         dlg = OfferDialog(self.main, p)
         if dlg.exec():
             self.main.refresh_all()

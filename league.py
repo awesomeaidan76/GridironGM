@@ -188,6 +188,8 @@ class League:
         # Record book extras
         self.game_records = {}     # key -> [(value, name, pos, team, opp, year, week, pid)]
         self.weekly_awards = []    # (year, week, award, pid, name, pos, team, line)
+        self.tag_shares = {}       # position -> [[top-5, top-10 average as a share of the cap]] by season (tenders.py)
+        self.offer_sheets = []     # rivals' offers to the user's restricted players, waiting for his answer
         self.negotiations = {}     # contract talks in progress (negotiation.py)
         self.custom_settings = None  # this league's own sim settings (settings.use_league)
         # Front offices (front_office.py)
