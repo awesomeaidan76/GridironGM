@@ -351,7 +351,7 @@ MOVEMENTS = {
                      why=dict(groups=(), avgs={"ypc": (4.35, 0.2)}), reason="size and strength are in fashion"),
     "raw":      dict(name="The Untamed Years", up=(), themes=("one", "top_heavy", "hidden"), flavor="raw",
                      why=dict(groups=(), avgs={}), reason="more and more players leave college early"),
-    "ready":    dict(name="The Finished Article Years", up=(), themes=("deep", "no_stars"), flavor="ready",
+    "ready":    dict(name="The Pro-Ready Years", up=(), themes=("deep", "no_stars"), flavor="ready",
                      why=dict(groups=(), avgs={}), reason="players stay in college longer and arrive ready to play"),
     "golden":   dict(name="The Golden Years", up=(), themes=("deep", "top_heavy", "rivals"), strength=3.0,
                      why=dict(groups=(), avgs={}), reason="a special generation is coming through the colleges"),
