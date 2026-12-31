@@ -165,7 +165,7 @@ class HoverCard(QFrame):
         self._title("Scouting report")
         rnd = f"round {p.proj_round}" if p.proj_round and p.proj_round <= 7 else "undrafted"
         self._line(f"Projected {rnd}, #{p.proj_rank} on the board · {known['text']} scouted")
-        self._line(f"{p.archetype or 'No clear role'} · {personality(p)} · {p.height_str}, {p.weight} lb")
+        self._line((f"{p.archetype or 'No clear role'} · " if settings["show_archetype"] else "") + f"{personality(p)} · {p.height_str}, {p.weight} lb")
         self._line(f"{staff_mod.college_region(p.college)} region"
                    + (f" · {p.college_honour}" if p.college_honour else ""))
 

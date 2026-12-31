@@ -2,6 +2,7 @@
 ui_screens_moves.py — Draft, Free Agency and Trades.
 """
 from PyQt6.QtCore import QSize, Qt
+from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import (QComboBox, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
                              QPushButton, QVBoxLayout, QWidget)
 
@@ -491,7 +492,7 @@ class TradeScreen(Screen):
         deadline = settings["trade_deadline_week"]
         closed = (lg.phase == "regular" and lg.week >= deadline) or lg.phase == "playoffs"
         self.set_subtitle("Trades are closed until the season ends." if closed else
-                          f"Trade deadline: before week {deadline}. AI teams value ability, age, "
+                          f"Trade deadline: after week {deadline}. AI teams value ability, age, "
                           f"contract value and their own needs.")
         self._fill_offers()
         self._fill(self.mine, self.user)
@@ -722,7 +723,7 @@ def asset_item(lg, asset):
         if asset[3] in lg.teams:
             it.setIcon(badge_icon(lg.teams[asset[3]]))
     else:
-        it.setIcon(face_icon(asset, lg.teams.get(asset.team)))
+        it.setIcon(face_icon(asset, lg.teams.get(asset.team)) or QIcon())
     it.setData(USER_ROLE, asset_key(asset))
     return it
 
@@ -730,7 +731,7 @@ def asset_item(lg, asset):
 def asset_text(lg, asset):
     if trades.is_pick(asset):
         return trades.asset_label(lg, asset)
-    return f"{asset.position} {asset.name} · {asset.ovr} · {money(asset.salary)}"
+    return f"{asset.position} {asset.name} · {ovr_cell(asset.ovr)['text']} · {money(asset.salary)}"
 
 
 def fill_asset_table(main, table, team, block=()):

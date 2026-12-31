@@ -35,15 +35,33 @@ def cell(text, sort=None, color=None, bold=False, tip=None, align=None, chip=Non
             "bold": bold, "tip": tip, "align": align, "chip": RAINBOW if color == RAINBOW else chip, "icon": icon}
 
 
-def ovr_cell(v, show=True):
-    """A player's 1-99 rating cell (OVR, scouted estimate)."""
-    if not show:
+def ovr_text(v):
+    """A rating inside a line of text: "84 OVR", or its tier when the Display setting hides the numbers."""
+    from ratings import ovr_tier
+    return f"{v} OVR" if settings["show_ca_number"] else ovr_tier(v)
+
+
+def mine_color(mine):
+    """The color that marks the user's club in tables, or None (other clubs, or switched off in Settings)."""
+    return accent() if mine and settings["highlight_player_team"] else None
+
+
+def set_window_mode(win):
+    """A normal, maximized or full-screen window, as the Display setting asks."""
+    state = {"maximized": Qt.WindowState.WindowMaximized,
+             "full screen": Qt.WindowState.WindowFullScreen}.get(settings["window_mode"], Qt.WindowState.WindowNoState)
+    win.setWindowState(state)
+
+
+def ovr_cell(v, show=None):
+    """A player's 1-99 rating cell (OVR, scouted estimate). show: as a number; None asks the Display setting."""
+    if not (settings["show_ca_number"] if show is None else show):
         from ratings import ovr_tier
         return cell(ovr_tier(v), sort=v)
     return cell(v, sort=v, color=overall_color(v), bold=True, chip=overall_color(v))
 
 
-def fit_cell(p, team, base=None, show=True):
+def fit_cell(p, team, base=None, show=None):
     """
     Scheme OVR cell: his rating in a team's system (scheme_ovr.py), with how far it is from
     his OVR. base: the OVR shown beside it (the scouts' estimate for another club's player).
@@ -53,7 +71,7 @@ def fit_cell(p, team, base=None, show=True):
     v = scheme_ovr.scheme_ovr(p, team, b)
     d = v - b
     tip = scheme_ovr.explain(p, team) if team is not None else "A free agent: no system yet."
-    if not show:
+    if not (settings["show_ca_number"] if show is None else show):
         from ratings import ovr_tier
         return cell(ovr_tier(v), sort=v, tip=tip)
     text = f"{v} ({d:+d})" if d else f"{v}"
@@ -65,7 +83,13 @@ def pot_text(p, scouting=10):
 
 
 def pot_cell(p, scouting=10):
-    v = p.shown_pot(scouting)
+    return pot_value_cell(p.shown_pot(scouting))
+
+
+def pot_value_cell(v):
+    """A potential, or a dash when the Display setting hides the scouts' estimates."""
+    if not settings["show_pa_number"]:
+        return cell("—", 0, color=T("muted"), tip="Potential is hidden (Settings, Display).")
     return cell(v, sort=v, color=overall_color(v))
 
 
@@ -194,8 +218,9 @@ def divider():
     return f
 
 
-def confirm(parent, title, text):
-    if not settings["confirm_actions"]:
+def confirm(parent, title, text, always=False):
+    """Ask yes or no. The Game setting can skip it, except (always) where something is lost for good."""
+    if not always and not settings["confirm_actions"]:
         return True
     btn = QMessageBox.question(parent, title, text,
                                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)

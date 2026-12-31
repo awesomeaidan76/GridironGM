@@ -13,6 +13,8 @@ stay UI-free (see `docs/ARCHITECTURE.md`).
   windows (must be 0: a parentless widget shown flashes on Windows as a little box; remove widgets with hide() +
   deleteLater(), never setParent(None), and never setVisible(True) before a widget has a parent). Take
   before and after pictures for every interface change, and look at them.
+- Settings (every one reaches the game, careers keep their own, the window only changes what was changed): `python -m pytest
+  tests/test_settings.py` (~10 s). A new setting needs a line in `settings.SPEC` and a plain description in `glossary.SETTING_DESC`.
 - Look checks (contrast in both themes, bundled fonts and icons, settings upgrade): `python -m pytest tests/test_theme.py`.
   Colors and spacing come from `ui_theme.py` only.
 - Windows app: `python tools/build_app.py` on Windows (or `Build App.bat`, or GitHub > Actions > Windows app). Does this

@@ -299,7 +299,10 @@ class ColumnSet:
         return cols or None
 
     def columns(self, view):
-        return self.chosen(view) or list(self.presets[view])
+        """What the table shows. The Display setting can take archetypes out of the presets, never out of
+        the user's own choice."""
+        return self.chosen(view) or [c for c in self.presets[view]
+                                     if c != "Archetype" or settings["show_archetype"]]
 
     def choose(self, view, cols):
         ui_state.set(f"colset.{self.key}.{view}", list(cols) if cols else None)

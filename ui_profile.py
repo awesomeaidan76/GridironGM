@@ -35,7 +35,7 @@ from ui_menu import ShortLabel, label as text_label, panel
 from ui_shell import Band
 from ui_theme import GAP, PAGE, T, accent, morale_color, overall_color, team_color
 from ui_widgets import (SPEED_COLORS, AttrBar, Card, Chip, DataTable, LineChart, PotentialBar, RadarChart, StatTile,
-                        TeamBadge, cell, clear_layout, confirm, h_label, money, ovr_cell, personality, pot_text,
+                        TeamBadge, cell, clear_layout, confirm, h_label, money, ovr_cell, ovr_text, personality, pot_text,
                         speed_word, trait_word)
 
 
@@ -850,7 +850,7 @@ class PlayerPage(DetailPage):
         lay.addWidget(rep, 3)
 
         side = Card("Position")
-        side.add(QLabel(f"Listed at <b>{POSITION_NAMES[p.position]}</b>: {p.ovr} OVR"))
+        side.add(QLabel(f"Listed at <b>{POSITION_NAMES[p.position]}</b>: {ovr_text(p.ovr)}"))
         if p.converted_from:
             st = QLabel(fit.conversion_status(p))
             st.setWordWrap(True)

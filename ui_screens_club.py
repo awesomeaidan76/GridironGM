@@ -23,7 +23,7 @@ from ui_card import PlayerCard
 from ui_menu import ShortLabel, label, panel
 from ui_theme import GAP, PAGE, ROW, T, accent, scale_color
 from ui_widgets import (ALIGN_RIGHT, AttrBar, Card, DataTable, StatTile, TeamBadge, ovr_cell, cell, clear_layout,
-                        confirm, divider, filter_chips, info, money)
+                        confirm, divider, filter_chips, info, money, ovr_text)
 
 POS_GROUP_FILTERS = [("ALL", "All"), ("QB", "QB"), ("RB", "RB/FB"), ("WR", "WR"), ("TE", "TE"),
                      ("OL", "OL"), ("DL", "DL"), ("LB", "LB"), ("DB", "DB"), ("ST", "K/P"),
@@ -365,7 +365,7 @@ class RosterScreen(Screen):
         p = self.lg.find_player(pid) if pid is not None else None
         if p is None or p.team != self.lg.user_abbr:
             return
-        if confirm(self, "Release player", f"Release {p.name} ({p.position}, {p.ovr} OVR)? "
+        if confirm(self, "Release player", f"Release {p.name} ({p.position}, {ovr_text(p.ovr)})? "
                                            f"Part of his {money(p.salary)} salary becomes dead cap."):
             fa.release(self.lg, self.user, p)
             self.main.refresh_all()
@@ -1088,7 +1088,7 @@ class CapPlannerScreen(Screen):
                         (p.contract["years"] <= 2 or p.id in lg.expiring)),
                        key=lambda p: -p.ovr)
         for p in cands:
-            self.who.addItem(f"{p.position} {p.name} ({p.ovr} OVR, {p.contract['years']} yr left)", p.id)
+            self.who.addItem(f"{p.position} {p.name} ({ovr_text(p.ovr)}, {p.contract['years']} yr left)", p.id)
         idx = self.who.findData(cur) if cur is not None else -1
         self.who.setCurrentIndex(idx if idx >= 0 else (0 if cands else -1))
         self.who.blockSignals(False)

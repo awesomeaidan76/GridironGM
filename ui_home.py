@@ -17,7 +17,7 @@ from ui_menu import ShortLabel, headline_rows, label, panel
 from ui_screens_club import Screen, decision_card
 from ui_shell import next_game
 from ui_theme import T, accent, overall_color, result_color
-from ui_widgets import ALIGN_CENTER, ALIGN_RIGHT, DataTable, TeamBadge, cell, clear_layout, money
+from ui_widgets import ALIGN_CENTER, ALIGN_RIGHT, DataTable, TeamBadge, cell, clear_layout, mine_color, money, ovr_cell
 
 TEAM_STATS = [("total_yds", "Total yards"), (("total_yds", "plays"), "Yards per play"),
               (("third_conv", "third_att"), "3rd down"), ("first_downs", "First downs"),
@@ -205,7 +205,7 @@ class HomeScreen(Screen):
         for r in lg.division_standings(conf, div):
             t = lg.teams[r.abbr]
             mine = r.abbr == me
-            rows.append([cell(t.full_name, bold=mine, color=accent() if mine else None, icon=badge_icon(t)),
+            rows.append([cell(t.full_name, bold=mine, color=mine_color(mine), icon=badge_icon(t)),
                          r.w, r.l, r.t, r.pf, r.pa, r.streak])
             keys.append(r.abbr)
         table.optional = (("T",), ("PF", "PA"))
@@ -364,7 +364,7 @@ class HomeScreen(Screen):
                 row.addWidget(self._leader(best, name, f"{value(best):g}", unit), 1)
         if not found:
             for p in sorted(team.roster, key=lambda p: -p.grade)[:5]:
-                row.addWidget(self._leader(p, "Top rated", str(p.ovr), "OVR"), 1)
+                row.addWidget(self._leader(p, "Top rated", ovr_cell(p.ovr)["text"], "OVR"), 1)
         lay.addLayout(row)
         return box
 

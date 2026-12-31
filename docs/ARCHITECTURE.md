@@ -943,7 +943,9 @@ change after week 9.
 `tools/dev_probe.py` gives a quicker talent and growth check, and `tests/test_development.py` covers the model.
 
 **Settings.** Match Engine, League, Development and AI settings are stored in each league
-(`League.custom_settings`, activated by `settings.use_league`), like ZenGM's league settings; 1.0
+(`League.custom_settings`, activated by `settings.use_league`), like ZenGM's league settings; a change made inside a
+career stays in it, and the main menu's Settings hold what new careers start with. The salary cap slider moves
+`League.salary_cap` itself, and front office variety rescales today's GMs (`front_office.rescale_personalities`); 1.0
 everywhere is the realistic baseline.
 
 **Contracts** (`negotiation.py`): contracts carry a signing bonus (spread
