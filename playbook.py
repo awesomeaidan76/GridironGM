@@ -447,6 +447,284 @@ SCHEME_RUNS["Pro Style"]["duo"] = 0.3
 SCHEME_RUNS["West Coast"].update({"pin and pull": 0.2, "split zone": 0.15})
 SCHEME_RUNS["Wing-T"]["crack toss"] = 0.2
 
+# ── Expanded library (Dec 2026) ──────────────────────────────────────────────
+# More formations, routes, pass concepts and run schemes, all written from the
+# standard coaching vocabulary (concept names every staff uses; the routes are
+# our own drawings of them). Two more offensive systems use them most:
+# Erhardt-Perkins (one-word concepts run from many formations) and Veer and Shoot
+# (very wide splits, vertical shots off the run game).
+FORMATIONS.update({
+    # condensed splits: receivers tight to the formation for crossers, rubs and crack blocks
+    "Singleback Tight": {"pers": "11", "qb": -1, "slots": {"X": (-11, -0.5), "SL": (-7.5, -1.2), "Z": (11, -1.2),
+                                                           "TE": (6.6, -0.6), "RB": (0, -7)}},
+    # detached tight end as the middle man of trips
+    "Gun Trips TE":     {"pers": "11", "qb": -5, "slots": {"X": (-22, -0.5), "TE": (10, -1.2), "SL": (15, -1.2),
+                                                           "Z": (21, -1.2), "RB": (-1.5, -5.2)}},
+    "I-Form Twins":     {"pers": "21", "qb": -1, "slots": {"TE": (-6.6, -0.6), "Z": (13, -1.2), "X": (21, -0.5),
+                                                           "FB": (0, -4.5), "RB": (0, -7)}},
+    "Weak I":           {"pers": "21", "qb": -1, "slots": {"X": (-21, -0.5), "TE": (6.6, -0.6), "Z": (20, -1.2),
+                                                           "FB": (-2.4, -4.5), "RB": (0, -7)}},
+    "Gun Bunch Empty":  {"pers": "10", "qb": -5, "slots": {"X": (-22, -0.5), "RB": (-12, -1.2), "SL": (8.5, -0.8),
+                                                           "SL2": (10, -2.2), "Z": (11.5, -0.8)}},
+    # Veer and Shoot: receivers split out to the numbers and beyond, the line with wide splits too
+    "Gun Wide":         {"pers": "11", "qb": -5, "slots": {"X": (-25, -0.5), "SL": (-16, -1.2), "Z": (25, -1.2),
+                                                           "TE": (16, -1.2), "RB": (1.5, -5.2)}},
+    "Gun Wide Spread":  {"pers": "10", "qb": -5, "slots": {"X": (-25, -0.5), "SL": (-16, -1.2), "SL2": (16, -1.2),
+                                                           "Z": (25, -1.2), "RB": (-1.5, -5.2)}},
+})
+for _pers, _names in {"11": ["Singleback Tight", "Gun Trips TE", "Gun Wide"], "21": ["I-Form Twins", "Weak I"],
+                      "10": ["Gun Wide Spread"]}.items():
+    RUN_FORMS[_pers] += _names
+for _pers, _names in {"11": ["Singleback Tight", "Gun Trips TE", "Gun Wide"], "21": ["I-Form Twins", "Weak I"],
+                      "10": ["Gun Bunch Empty", "Gun Wide Spread"]}.items():
+    PASS_FORMS[_pers] += _names
+# Formations only one kind of system lines up in (others use them about one time in twenty)
+SIGNATURE_FORMS = {"Wing-T": ("Wing-T",), "Flexbone": ("Flexbone",),
+                   "Gun Wide": ("Veer and Shoot",), "Gun Wide Spread": ("Veer and Shoot",)}
+
+ROUTES.update({
+    "out":       {"cls": "medium", "depth": 10, "path": [(0, 0), (0, 10), (7, 10)]},
+    "over":      {"cls": "medium", "depth": 17, "path": [(0, 0), (0, 8), (-22, 18)]},
+    "drift":     {"cls": "medium", "depth": 10, "path": [(0, 0), (0, 4), (-5, 11)]},
+    "dino":      {"cls": "deep",   "depth": 20, "path": [(0, 0), (0, 6), (1, 5), (2, 8), (7, 24)]},
+    "jerk":      {"cls": "short",  "depth": 6,  "path": [(0, 0), (0, 5), (-6, 6), (-5, 6.5), (4, 6)]},
+    "back-shoulder": {"cls": "medium", "depth": 12, "path": [(0, 0), (2, 8), (3, 14), (2.5, 12)]},
+    "now":       {"cls": "screen", "depth": 0,  "path": [(0, 0), (0, 0.8), (-0.5, -0.3)]},
+    "shovel":    {"cls": "screen", "depth": 0,  "path": [(0, 0), (-3, -1.5), (-5, -1), (-5, 2)]},
+})
+
+# Plain-English descriptions of every built-in pass concept (Tactics → Playbook and the glossary)
+PLAY_DESC = {
+    "Four Verticals": "Four receivers go deep, two outside and two up the seams: stretches Cover 3 and Cover 2 "
+                      "across the field, with the back as the outlet",
+    "Post-Dig": "Coryell shot: a post over the top and a dig underneath it on the same side; the safety can "
+                "only take one",
+    "Go-Corner": "Shot play: a go route outside and corner routes inside, attacking the sideline deep",
+    "Dagger": "A seam clears the middle and a deep dig comes in underneath it: beats Cover 3 and Cover 1",
+    "Smash": "Hitch outside with a corner route behind it: the flat defender can't cover both; the classic "
+             "Cover 2 beater",
+    "Flood": "Three receivers at three depths to one side (go, deep out, flat): beats Cover 3 and Cover 4",
+    "Levels": "In-breaking routes at two depths: the hook defender is caught between them",
+    "Curl-Flat": "Curl and flat to the same side: a simple high-low read on the flat defender",
+    "Y-Cross": "The tight end runs a deep crosser behind the linebackers while the outside clears: an Air "
+               "Raid favourite against Cover 3 and quarters",
+    "Comeback": "Outside receivers sell the go route and come back to the sideline at 13 yards",
+    "Mesh": "Two shallow crossers rub past each other: deadly against man coverage, steady against zone",
+    "Stick": "A tight end or slot sits at six yards inside a flat route: a quick high-low on the curl/flat "
+             "defender",
+    "Slant-Flat": "Slant inside, flat outside: the quickest high-low there is; a West Coast staple",
+    "All Hitch": "Everyone stops at six yards: the quarterback throws to the softest cushion",
+    "Shallow Cross": "A shallow crosser underneath a dig: beats man and blitzes",
+    "Quick Outs": "Speed outs on both sides: time-out-of-bounds throws against soft corners",
+    "RB Screen": "Linemen let the rush through, then release to block for the back behind them",
+    "Bubble Screen": "The slot steps back for a quick lateral throw while the outside man blocks: punishes "
+                     "light boxes and off coverage",
+    "Swing": "The back swings out of the backfield into space",
+    "PA Boot": "Play-action fake one way, quarterback bootlegs the other with a flat, a crosser and a deep "
+               "route all flowing with him",
+    "PA Shot": "Play-action, then a post and a go: the big-play call when the safeties bite on the run",
+    "PA Crossers": "Play-action with receivers crossing behind linebackers who stepped up for the run",
+    "Snag": "A triangle: snag (sit) route, corner over the top and a flat underneath",
+    "Y-Option": "The tight end reads his defender and breaks in, out or sits: hard to cover man-to-man",
+    "Shallow": "Air Raid shallow: drag underneath, dig over it, skinny post to hold the safety",
+    "Spacing": "Five receivers spread across the field at five to six yards: a horizontal stretch of the "
+               "underneath zones",
+    "Drive": "A shallow cross with a dig behind it: the hook defender has to pick one",
+    "Hank": "Curls outside and hooks inside: a zone beater that finds the windows between defenders",
+    "Texas": "The back runs an angle route inside the linebacker while the tight end clears the seam",
+    "Sluggo": "Slant-and-go: sells the slant to the corner, then runs past him",
+    "Choice": "Run and Shoot: the slots choose their route after the snap from what the defense shows",
+    "Go": "Run and Shoot go: outside receivers run vertical, the inside men bench and hitch",
+    "Switch": "Outside and inside receivers swap paths with double moves: confuses man and zone alike",
+    "Yankee": "Play-action deep over: a crosser from one side and a post from the other against a single "
+              "deep safety",
+    "Mills": "A post over the top and a dig underneath (NCAA): attacks the quarters safety",
+    "Hi-Lo": "A shallow and a dig attack one defender at two depths",
+    "Glance RPO": "Run-pass option: hand off, or throw the skinny post behind a linebacker who comes up for "
+                  "the run",
+    "Bubble RPO": "Run-pass option: hand off, or throw the bubble if the defense is short outside",
+    "Stick RPO": "Run-pass option with sit routes behind the conflict defender",
+    "Slant RPO": "Run-pass option: slants behind linebackers who flow to the run",
+    "Climb": "A slot climbs behind the linebackers while a crosser comes underneath: a Cover 3 beater",
+    "Spot": "Spot, arrow and corner: a quick triangle that beats zone in the red zone",
+    "Waggle": "Wing-T bootleg: the guard pulls to protect, the end runs a corner, the wing a flat",
+    "Keep Pass": "Wing-T keep: the quarterback fakes the buck sweep and keeps it with a drag and a corner",
+    "Option Pass": "Flexbone: an option fake, then a wheel or seam behind the defense that came up",
+    "Flexbone Seams": "Flexbone: both slotbacks release up the seams after the option fake",
+    "Tunnel Screen": "A receiver comes back inside behind his linemen",
+    "TE Slip Screen": "The tight end blocks, then slips out to the flat behind the rush",
+    "Spider 2 Y Banana": "Play-action: the tight end arcs behind the linebackers while the fullback runs to the "
+                         "flat",
+    "Leak": "Play-action: a tight end slips across the field behind a defense flowing with the run",
+    "Scissors": "A post and a corner from the same side cross paths: beats Cover 2 and quarters",
+    "Hoss": "Hitches outside, seams inside: a quarters and Cover 3 beater",
+    "Jailbreak Screen": "The receiver comes back inside behind released linemen",
+    "Pop Pass": "RPO: the tight end pops up the seam off a jet sweep fake",
+    "Flea Flicker": "The back takes the hand-off, then pitches it back to the quarterback for a deep throw",
+    "Hail Mary": "Everyone goes to the end zone and the quarterback throws it up",
+}
+
+PASS_PLAYS[-2:-2] = [
+    # Quick game
+    {"name": "Tare", "cls": "short", "forms": ["Gun Trips Right", "Singleback Trips", "Gun Trips TE",
+                                               "Gun Y-Trips", "Gun Trips Empty"],
+     "routes": {"Z": "go", "SL": "quick out", "TE": "quick out", "SL2": "quick out", "X": "slant",
+                "RB": "checkdown", "TE2": "quick out"},
+     "desc": "Trips: the outside man runs off the corner, the two inside men run quick outs underneath him and "
+             "the single receiver backside runs a slant against man"},
+    {"name": "Pivot", "cls": "short", "routes": {"SL": "whip", "TE": "flat", "Z": "go", "X": "slant",
+                                                 "SL2": "whip", "RB": "checkdown", "TE2": "flat"},
+     "desc": "The slot fakes inside and whips back out while a flat route runs under him: a man-coverage "
+             "beater on third and short"},
+    {"name": "Jerk", "cls": "short", "routes": {"SL": "jerk", "X": "go", "Z": "dig", "TE": "drag",
+                                                "SL2": "jerk", "RB": "checkdown", "TE2": "flat"},
+     "desc": "The slot runs a shallow cross, plants and snaps back outside when his defender chases him: "
+             "built for slot receivers against man"},
+    {"name": "Fade-Out", "cls": "short", "rz": True,
+     "routes": {"X": "fade", "Z": "fade", "SL": "quick out", "SL2": "quick out", "TE": "stick",
+                "RB": "checkdown", "TE2": "quick out"},
+     "desc": "Red zone: fades outside with quick outs underneath; the corner can't sit on the out and carry "
+             "the fade"},
+    {"name": "Stack Rub", "cls": "short", "rz": True,
+     "routes": {"Z": "slant", "SL": "flat", "TE": "stick", "X": "fade", "SL2": "flat", "RB": "checkdown"},
+     "desc": "Red zone: stacked receivers cross at the snap so their defenders run into each other: a legal "
+             "pick against man coverage"},
+    # Intermediate
+    {"name": "Sail", "cls": "medium", "routes": {"Z": "go", "SL": "sail", "TE": "flat", "X": "dig",
+                                                 "SL2": "sail", "RB": "checkdown", "TE2": "flat"},
+     "desc": "Three levels to the sideline without play-action: a go clears, a sail breaks at 13 and a flat "
+             "holds the cornerback down"},
+    {"name": "Bench", "cls": "medium", "routes": {"SL": "bench", "X": "go", "Z": "go", "TE": "flat",
+                                                  "SL2": "bench", "RB": "checkdown"},
+     "desc": "The slot breaks to the sideline at 12 behind a squatting Cover 2 corner while the outside man "
+             "runs him off"},
+    {"name": "Sideline Outs", "cls": "medium", "two_min": True,
+     "routes": {"X": "out", "Z": "out", "SL": "out", "SL2": "out", "TE": "seam", "RB": "checkdown"},
+     "desc": "Two-minute drill: everyone breaks to the sideline at 10 yards so the catch stops the clock"},
+    {"name": "Back-Shoulder", "cls": "medium", "rz": True,
+     "routes": {"X": "back-shoulder", "Z": "back-shoulder", "SL": "spot", "TE": "flat", "SL2": "spot",
+                "RB": "checkdown"},
+     "desc": "Red zone and short field: the receiver stops under a fade and the ball goes to his back "
+             "shoulder, away from a corner who is running with him"},
+    {"name": "Divide", "cls": "deep",
+     "routes": {"SL": "seam", "TE": "seam", "SL2": "seam", "X": "out", "Z": "out", "RB": "checkdown"},
+     "desc": "Two seams split the single deep safety while the outside men run outs: the safety has to pick "
+             "one seam"},
+    {"name": "Double Post", "cls": "deep",
+     "routes": {"X": "post", "SL": "skinny post", "Z": "out", "TE": "drag", "SL2": "post", "RB": "checkdown"},
+     "desc": "Two posts at different depths from one side: beats single-high and quarters safeties who jump "
+             "the first one"},
+    {"name": "Dino", "cls": "deep",
+     "routes": {"TE": "dino", "SL": "dino", "X": "curl", "Z": "go", "SL2": "stick", "RB": "flat"},
+     "desc": "Stick-nod: the tight end sells the stick route, then breaks up to the corner over a defender "
+             "who jumped it"},
+    {"name": "Wheel", "cls": "deep",
+     "routes": {"SL": "wheel", "X": "post", "Z": "dig", "TE": "drag", "RB": "wheel", "SL2": "seam"},
+     "desc": "A slot or back runs to the flat and turns up the sideline while the outside man runs a post "
+             "to clear: a man and Cover 3 beater"},
+    # Play-action
+    {"name": "Drift", "cls": "medium", "pa": True,
+     "routes": {"X": "drift", "Z": "go", "TE": "drag", "SL": "drift", "FB": "flat", "TE2": "flat"},
+     "desc": "Play-action: the outside receiver drifts in behind linebackers who stepped up for the run"},
+    {"name": "PA Over", "cls": "deep", "pa": True,
+     "routes": {"Z": "over", "X": "post", "TE": "flat", "SL": "go", "FB": "flat", "TE2": "drag",
+                "RB": "block"},
+     "desc": "Play-action deep over: the receiver crosses the whole field at 17 yards behind the vacated "
+             "linebackers, with a post to hold the safety"},
+    # Screens and RPOs
+    {"name": "Now Screen", "cls": "screen",
+     "routes": {"X": "now", "Z": "now", "SL": "block", "TE": "block", "RB": "block", "SL2": "block"},
+     "desc": "The outside receiver turns for an instant throw while the slot blocks his corner: takes the "
+             "free yards off a soft cushion"},
+    {"name": "Double Screen", "cls": "screen",
+     "routes": {"RB": "screen", "Z": "tunnel", "X": "go", "SL": "block", "TE": "block"},
+     "desc": "A back screen to one side and a tunnel screen to the other: the quarterback throws to whichever "
+             "side the rush and coverage leave open"},
+    {"name": "Shovel Option", "cls": "screen",
+     "routes": {"TE": "shovel", "RB": "block", "X": "go", "Z": "go", "SL": "bubble", "FB": "shovel"},
+     "desc": "The quarterback runs wide and flips the ball underhand to a tight end or H-back coming across "
+             "behind the line, inside the end who chased him"},
+    {"name": "Now RPO", "cls": "screen", "rpo": True,
+     "routes": {"X": "now", "Z": "now", "SL": "block", "TE": "block", "RB": "block"},
+     "desc": "Run-pass option: hand off, or throw the now screen when the defense is short outside"},
+    {"name": "Out RPO", "cls": "short", "rpo": True,
+     "routes": {"SL": "quick out", "X": "go", "Z": "slant", "TE": "block", "RB": "block", "SL2": "quick out"},
+     "desc": "Run-pass option: the slot's quick out behind a flat defender who stepped in for the run"},
+]
+for _p in PASS_PLAYS:
+    if "desc" not in _p and _p["name"] in PLAY_DESC:
+        _p["desc"] = PLAY_DESC[_p["name"]]
+
+
+def play_desc(play):
+    """A pass play's plain-English description (custom plays may not have one)."""
+    return play.get("desc") or PLAY_DESC.get(play.get("name"), "")
+
+
+# New run schemes (the engine applies their blocking and effects)
+RUN_PATHS.update({
+    "dart":        [(0, 0), (1, 2), (1.5, 6), (1, 12)],
+    "wham":        [(0, 0), (0.3, 2), (0.3, 6), (0, 12)],
+    "insert zone": [(0, 0), (1.5, 2), (2.0, 6), (1.5, 12)],
+    "qb draw":     [(0, 0), (0, -1), (0, 2), (0.5, 8), (0, 12)],
+})
+RUN_CONCEPT_INFO.update({
+    "dart": "Spread-era gap run: the backside tackle pulls through the hole for the linebacker while the "
+            "rest of the line blocks down; one puller instead of power's guard",
+    "wham": "Trap with a tight end or fullback: a defensive tackle is left unblocked and gets kicked out "
+            "(whammed) by the man coming across; punishes tackles who shoot upfield",
+    "insert zone": "Inside zone with a fullback or H-back inserting through the line to block the "
+                   "linebacker the line can't reach",
+    "qb draw": "The quarterback drops as if to pass, then runs it himself up the middle once the rushers have "
+               "gone past him; a third-and-long call for a mobile quarterback",
+})
+
+# The new systems' tables
+SCHEME_CONCEPTS["Erhardt-Perkins"] = {
+    "Stick": 1.8, "Dagger": 1.8, "Pivot": 2.4, "Jerk": 2.4, "Tare": 1.8, "Double Post": 1.8, "Dino": 2.0,
+    "Ghost": 1.0, "Smash": 1.6, "Mesh": 1.5, "Divide": 1.5, "Hoss": 1.4, "Stack Rub": 2.0, "Back-Shoulder": 1.5,
+    "Y-Option": 1.6, "Spacing": 1.3, "Wheel": 1.5, "Double Screen": 1.4}
+SCHEME_CONCEPTS["Veer and Shoot"] = {
+    "Four Verticals": 2.4, "Divide": 2.6, "Go": 1.8, "Glance RPO": 2.6, "Now RPO": 2.4, "Bubble RPO": 1.8,
+    "Now Screen": 2.2, "Comeback": 1.8, "Post-Dig": 1.8, "Sail": 1.5, "Out RPO": 1.8, "Back-Shoulder": 1.6,
+    "Double Post": 1.6, "Hoss": 1.5}
+for _scheme, _likes in {
+    "Air Raid": {"Sail": 1.4, "Now Screen": 1.4, "Divide": 1.3, "Stack Rub": 1.2},
+    "West Coast": {"Pivot": 1.5, "Drift": 1.4, "Double Screen": 1.6, "Stack Rub": 1.3},
+    "Pro Style": {"Dino": 1.3, "Bench": 1.3, "PA Over": 1.4, "Fade-Out": 1.2, "Back-Shoulder": 1.3},
+    "Air Coryell": {"Double Post": 2.0, "Back-Shoulder": 1.6, "Sideline Outs": 1.4, "Dino": 1.4,
+                    "PA Over": 1.6},
+    "Run and Shoot": {"Sideline Outs": 1.6, "Bench": 1.6, "Jerk": 1.3, "Divide": 1.4},
+    "Spread Option": {"Now RPO": 2.2, "Out RPO": 1.6, "Shovel Option": 1.8, "Now Screen": 1.4},
+    "Power Run": {"PA Over": 1.8, "Drift": 1.4, "Fade-Out": 1.2},
+    "Zone Run": {"Drift": 1.8, "PA Over": 1.8},
+    "Pistol": {"Now RPO": 1.6, "Shovel Option": 1.4, "Drift": 1.5},
+    "Wide Zone": {"Drift": 2.2, "PA Over": 2.4, "Now Screen": 1.2},
+    "Flexbone": {"Shovel Option": 1.4},
+}.items():
+    SCHEME_CONCEPTS[_scheme].update(_likes)
+SCHEME_CONCEPTS["Erhardt-Perkins"].pop("Ghost")
+SCHEME_FORMS["Erhardt-Perkins"] = {"Gun Trips TE": 1.6, "Singleback Bunch": 1.6, "Gun Bunch Right": 1.5,
+                                   "Gun Y-Trips": 1.5, "Singleback Ace": 1.3, "Gun Bunch Empty": 1.5,
+                                   "Gun Trips Empty": 1.3, "Singleback Tight": 1.2}
+SCHEME_FORMS["Veer and Shoot"] = {"Gun Wide": 6.0, "Gun Wide Spread": 4.0, "Gun Doubles": 1.2}
+SCHEME_FORMS["Wide Zone"].update({"Singleback Tight": 1.8, "Weak I": 1.2})
+SCHEME_FORMS["West Coast"].update({"Singleback Tight": 1.3, "I-Form Twins": 1.2})
+SCHEME_FORMS["Power Run"].update({"Weak I": 1.6, "I-Form Twins": 1.3})
+SCHEME_FORMS["Pro Style"].update({"Weak I": 1.3, "I-Form Twins": 1.3, "Gun Trips TE": 1.2})
+SCHEME_RUNS["Erhardt-Perkins"] = {"duo": 0.4, "power": 0.2, "counter": 0.15, "trap": 0.1, "wham": 0.15,
+                                  "insert zone": 0.15, "draw": 0.15}
+SCHEME_RUNS["Veer and Shoot"] = {"inside zone": 0.5, "zone read": 0.6, "dart": 0.35, "qb draw": 0.1,
+                                 "inverted veer": 0.2, "counter": 0.1, "outside zone": -0.2}
+SCHEME_RUNS["Spread Option"].update({"dart": 0.3, "qb draw": 0.12})
+SCHEME_RUNS["Pistol"].update({"dart": 0.15, "qb draw": 0.06})
+SCHEME_RUNS["Air Raid"].update({"qb draw": 0.06, "dart": 0.1})
+SCHEME_RUNS["Power Run"].update({"wham": 0.2, "insert zone": 0.1})
+SCHEME_RUNS["Zone Run"].update({"insert zone": 0.3, "wham": 0.1})
+SCHEME_RUNS["Wide Zone"].update({"insert zone": 0.15, "wham": 0.1})
+SCHEME_RUNS["Pro Style"].update({"insert zone": 0.15, "wham": 0.1})
+SCHEME_RUNS["Wing-T"].update({"wham": 0.2})
+
 # ── Pre-snap motion ───────────────────────────────────────────────────────────
 # Kinds of motion: who usually goes in motion, how often each kind goes with runs
 # and passes, and the motion man's track (relative to his alignment, x toward the ball).
@@ -482,6 +760,8 @@ SCHEME_MOTION = {
     "Pistol": {"jet": 1.3, "across": 1.1},
     "Power Run": {"shift": 1.4, "across": 1.3, "jet": 0.7},
     "Air Coryell": {"shift": 1.2},
+    "Erhardt-Perkins": {"shift": 1.8, "across": 1.4, "orbit": 0.8},
+    "Veer and Shoot": {"jet": 0.6, "orbit": 0.6, "shift": 0.3, "across": 0.6},
 }
 
 
@@ -638,7 +918,7 @@ def _load_coverage(name, c):
     return [name]
 
 
-GUN_SYSTEMS = ("Air Raid", "Run and Shoot", "Spread Option")
+GUN_SYSTEMS = ("Air Raid", "Run and Shoot", "Spread Option", "Veer and Shoot")
 UNDER_CENTER_SYSTEMS = ("Power Run", "Wing-T", "Pro Style", "Wide Zone")
 
 
@@ -649,8 +929,8 @@ def choose_formation(pers, run, gun_bias=0.5, rng=random, scheme=None):
     for f in forms:
         gun = FORMATIONS[f]["qb"] <= -4
         w = 1.0 + (gun_bias if gun else (1 - gun_bias)) * 1.5
-        if f in ("Wing-T", "Flexbone") and f not in prefs:
-            w *= 0.05                       # only option/Wing-T teams line up like this
+        if f in SIGNATURE_FORMS and scheme not in SIGNATURE_FORMS[f]:
+            w *= 0.05                       # only option, Wing-T and Veer and Shoot teams line up like this
         if not gun and scheme in GUN_SYSTEMS:
             w *= 0.15                       # spread systems live in the shotgun
         elif gun and scheme in UNDER_CENTER_SYSTEMS:
