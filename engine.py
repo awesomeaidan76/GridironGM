@@ -87,7 +87,8 @@ INT_SKILL = 60.0            # points between the defender's ball skills and the 
 PD_HELP = 0.22            # share of medium and deep breakups made by the safety help, not the man in coverage
 BATTED_SHARE = 0.035       # share of short and medium incompletions knocked down at the line
 OOB_TACKLE = 0.35         # a man who drives the runner out of bounds is credited with the tackle
-TACKLE_ASSIST = 0.30       # share of tackles shared by two defenders (NFL about 0.27-0.33)
+TACKLE_ASSIST = 0.22       # share of tackled plays shared by two defenders (NFL, worked out from solo and
+                           # assist totals: 0.14-0.17 in 1999-2017, rising to 0.24-0.29 in 2021-2025)
 TACKLE_NORM = {"DT": 59.0, "EDGE": 69.0, "LB": 66.0, "S": 68.5, "CB": 67.5}   # a typical starter's mix
 TACKLE_SKILL = 40.0        # rating points per e-fold of tackle chance (pursuit, tackling, speed)
 RUSH_HELP = 0.15           # protection help toward a feared pass rusher (at reputation 100)
@@ -4332,6 +4333,11 @@ class GameSim:
             return
 
         if out.get("td"):
+            # a touchdown on third or fourth down moves the chains too (NFL scoring counts it as a conversion)
+            if self.down == 3:
+                self.ts(off, "third_conv")
+            elif self.down == 4:
+                self.ts(off, "fourth_conv")
             self.run_clock(out["time"], False)
             self._end_drive("Touchdown")
             self.add_score(off, 6, out["text"])
