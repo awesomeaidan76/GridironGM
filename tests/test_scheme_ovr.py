@@ -78,6 +78,28 @@ def test_follows_the_club_system_and_attribute_changes():
     assert so.delta_for(p, "Air Raid") < before
 
 
+def test_running_offenses_look_harder_for_mobile_quarterbacks():
+    import front_office as fo
+    lg = league()
+    t = next(t for t in lg.teams.values() if t.power != "Coach-led")
+    keep = t.coach.off_scheme
+    qbs = [p for p in players() if p.position == "QB"]
+    runner = max(qbs, key=lambda p: so.delta_for(p, "Spread Option"))
+    pocket = min(qbs, key=lambda p: so.delta_for(p, "Spread Option"))
+    try:
+        for s in OFFENSIVE_SCHEMES:
+            t.coach.off_scheme = s
+            assert fo.wants_mobile_qb(t) == (s in ("Spread Option", "Pistol", "Flexbone")), s
+        t.coach.off_scheme = "Spread Option"
+        assert fo.FIT_WEIGHT < fo.scheme_weight(t, "QB") < 1.0
+        assert fo.scheme_weight(t, "WR") == fo.FIT_WEIGHT      # quarterbacks only
+        assert fo.fit_ca(t, runner) > 0 > fo.fit_ca(t, pocket)
+        t.coach.off_scheme = "Pro Style"
+        assert fo.scheme_weight(t, "QB") == fo.FIT_WEIGHT
+    finally:
+        t.coach.off_scheme = keep
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):
