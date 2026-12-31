@@ -123,6 +123,14 @@ and playbooks from another game folder without replacing anything.
 `74 + 8.7 * (ca - mean_pos) / sd_pos`, softened above 86. Each position is
 anchored to the distribution of its starters (`ratings.OVR_ANCHORS`).
 
+*The top of the scale.* Above 86 (`TOP_KNEE`) the grade bends toward 103 (`TOP_SCALE`), so 99 is rare but
+reachable; it used to bend toward 99 and nobody could get there. A position whose best possible player (CA 200)
+would fall short is stretched above 86 until he reads 99 (`TOP_REACH`). Quarterbacks above a grade of 80
+(`QB_KNEE`, about the league's top eight to ten) are spread further apart (`QB_STRETCH`), because the best of them
+read lower than the best at other positions; the rest read as before. Attributes and ability are untouched, and
+the formulas tuned on how players perform (target shares, expected game grades, the odds a star drops off) read
+`Player.play_grade`, the scale without the raised top, so only club decisions that read the grade can move. `TOP_SCALE` sets how often 99s appear, in overall and potential alike.
+
 Two scales come from that number. `Player.grade` is what clubs decide by (trade value, cuts, re-signings,
 inactives, target shares): 74 is an average starter, and below 62 it falls 0.62 points per point. `Player.ovr` is
 what the user reads: equal to the grade at 90 (`SHOWN_TOP`), half a point to a point higher above it

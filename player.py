@@ -16,7 +16,7 @@ import position_fit
 from ratings import (ATTRIBUTES, PHYSICAL_ATTRS, MENTAL_ATTRS, ATHLETIC_ATTRS,
                      POSITION_WEIGHTS, HIDDEN_TRAITS, AGE_CURVES,
                      compute_ca, average_for_ca, stars_for, ca_tier,
-                     grade_from_ca, ovr_from_ca, ovr_tier, stars_for_ovr, role_ratings)
+                     grade_from_ca, play_grade_from_ca, ovr_from_ca, ovr_tier, stars_for_ovr, role_ratings)
 
 # ── Player ids (persisted in saves) ───────────────────────────────────────────
 
@@ -438,6 +438,11 @@ class Player:
     def grade(self):
         """The rating clubs decide by: OVR before the low end is raised for show (ratings.grade_from_ca)."""
         return grade_from_ca(self._ca, self.position)
+
+    @property
+    def play_grade(self):
+        """His grade without the raised top of the scale, for on-field formulas (ratings.play_grade_from_ca)."""
+        return play_grade_from_ca(self._ca, self.position)
 
     def grade_at(self, position):
         return grade_from_ca(self.rating_at(position), position_fit.base_of(position))

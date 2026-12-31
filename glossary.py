@@ -89,6 +89,7 @@ TRAIT_DESC = {
 RATING_DESC = [
     ("OVR (Overall)", "How good the player is right now at his position, 1-99. The scale is the same at "
                       "every position: 77 is an average starter, 84+ Pro Bowl level, 90+ elite. "
+                      "A 99 is the best of the best: most seasons a league has only a few, some seasons none. "
                       "Depth players sit around 70 and fringe players in the low 60s and below. "
                       "A 77 kicker and a 77 quarterback are equally good at their jobs, not equally valuable."),
     ("POT (Potential)", "How good he could become if his development goes well. It is a ceiling, not a forecast: "
