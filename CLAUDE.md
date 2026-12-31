@@ -15,6 +15,7 @@ stay UI-free (see `docs/ARCHITECTURE.md`).
   before and after pictures for every interface change, and look at them.
 - Settings (every one reaches the game, careers keep their own, the window only changes what was changed): `python -m pytest
   tests/test_settings.py` (~10 s). A new setting needs a line in `settings.SPEC` and a plain description in `glossary.SETTING_DESC`.
+- Playoff field, byes, matchups and draft order (7 a conference by default): `python -m pytest tests/test_playoffs.py` (~20 s).
 - Look checks (contrast in both themes, bundled fonts and icons, settings upgrade): `python -m pytest tests/test_theme.py`.
   Colors and spacing come from `ui_theme.py` only.
 - Windows app: `python tools/build_app.py` on Windows (or `Build App.bat`, or GitHub > Actions > Windows app). Does this

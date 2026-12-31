@@ -56,7 +56,7 @@ SPEC = {
     "fatigue_effect":      (1.0, "Match Engine", "Effect of fatigue on performance", "float", (0.0, 2.5, 0.1)),
 
     # ── League & season ──────────────────────────────────────────────────────
-    "playoff_teams":       (6, "League", "Playoff teams per conference", "int", (2, 8, 1)),
+    "playoff_teams":       (7, "League", "Playoff teams per conference", "int", (2, 8, 1)),
     "overtime_rules":      ("modern", "League", "Overtime rules", "choice",
                             ["modern", "sudden death", "full period"]),
     "salary_cap":          (255_000_000, "League", "Salary cap", "int",
@@ -146,10 +146,11 @@ LEAGUE_KEYS = frozenset(k for k, v in SPEC.items() if v[1] in LEAGUE_GROUPS)
 RETIRED_KEYS = ("cpu_intelligence", "gm_can_be_fired")
 
 
-# The settings file always holds every value, so an old default is stored like a real choice. Files
-# from before the December 2026 redesign get the new defaults where they still hold the old ones.
-LOOK_VERSION = 2
-OLD_LOOK_DEFAULTS = {"accent": "crimson", "font_size": 13}
+# The settings file always holds every value, so an old default is stored like a real choice. When a
+# default changes, files from before that version get the new one where they still hold the old.
+OLD_LOOK_DEFAULTS = {"accent": "crimson", "font_size": 13}          # before the December 2026 redesign
+OLD_DEFAULTS = {2: OLD_LOOK_DEFAULTS, 3: {"playoff_teams": 6}}      # version that changed them -> old values
+LOOK_VERSION = max(OLD_DEFAULTS)
 
 
 class Settings:
@@ -180,10 +181,11 @@ class Settings:
         try:
             with open(SETTINGS_FILE, "r", encoding="utf-8") as f:
                 saved = json.load(f)
-            if saved.get("look_version", 1) < LOOK_VERSION:
-                for k, old in OLD_LOOK_DEFAULTS.items():
-                    if saved.get(k) == old:
-                        del saved[k]
+            for version, olds in OLD_DEFAULTS.items():
+                if saved.get("look_version", 1) < version:
+                    for k, old in olds.items():
+                        if saved.get(k) == old:
+                            del saved[k]
             for k, v in saved.items():
                 if k in DEFAULTS and type(v) is type(DEFAULTS[k]):
                     self._data[k] = v
