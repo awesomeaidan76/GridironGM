@@ -9,6 +9,7 @@ from PyQt6.QtGui import QKeySequence, QShortcut
 from PyQt6.QtWidgets import (QCheckBox, QComboBox, QDialog, QGridLayout, QHBoxLayout, QLabel, QPushButton,
                              QScrollArea, QVBoxLayout, QWidget)
 
+import capplan
 import college
 import development as dev
 import draft_classes
@@ -477,7 +478,7 @@ class PlayerPage(DetailPage):
         rows = []
         if p.contract:
             rows += [("Salary", f"{money(p.salary)} · {p.contract_years} yr", column_tip("Salary")),
-                     ("Contract ends", str(lg.year + max(0, p.contract_years - 1)), "")]
+                     ("Contract ends", str(capplan.first_season(lg) + max(0, p.contract_years - 1)), "")]
             if p.contract.get("guar_left"):
                 rows.append(("Guaranteed left", money(p.contract["guar_left"]), "Owed to him even if you release him."))
         elif not p.retired:
