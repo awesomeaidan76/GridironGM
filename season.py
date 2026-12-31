@@ -37,6 +37,7 @@ import tenders
 import waivers
 import revenue
 import crowd
+import legs
 import homework
 from coach import hire_from_tree, generate_coach
 from development import develop, retirement_chance
@@ -189,6 +190,7 @@ def start_new_season(lg, first=False):
 
 def _offseason_heal(p, lg=None, team=None):
     p.load = 0.0                            # the offseason takes the season's wear away
+    legs.offseason(p)
     inj_mod.fade_recurrence(p, offseason=True)
     if p.injury:
         p.injury.pop("play", None)
@@ -269,6 +271,10 @@ def _apply_game(lg, res, playoff):
             # Workload: a heavy game adds to it, a week without snaps takes most of it away
             w = wear.get(p.id)
             p.load = sub.update_load(p.load, w, p.position) if w is not None else sub.rest_load(p.load)
+            if w is not None:
+                legs.played(p, w)
+            else:
+                legs.week_off(p)
     res.wear = None                         # not kept in the saved results
     for abbr in (res.home, res.away):
         opp = res.opponent(abbr)
@@ -353,11 +359,13 @@ def _post_week(lg, results):
         if team.abbr not in played:
             for p in team.roster:
                 p.load = sub.rest_load(p.load)
+                legs.week_off(p)
     # Injury clock and return periods
     for team in lg.teams.values():
         for p in team.roster:
             injury_week(lg, team, p)
     for p in lg.free_agents:
+        legs.week_off(p)
         if p.injury or p.recovery:
             injury_week(lg, None, p)
 
@@ -373,7 +381,7 @@ def _post_week(lg, results):
                 d = (2 if won else -2 if lost else 0)
                 if p.id in starters:
                     d += 1
-                elif p.ca >= 130 and not p.is_injured:
+                elif p.ca >= 130 and not p.is_injured and not legs.sat(lg, team, p):
                     d -= 2          # good player not playing
                 temper = p.hidden.get("temperament", 50)
                 d *= 1.3 - temper / 100.0 * 0.6
@@ -586,6 +594,7 @@ def play_playoff_round(lg):
                 lg.playoff_rested.append(a)
                 for p in lg.teams[a].roster:
                     p.load = sub.rest_load(p.load)
+                    legs.week_off(p)
     _post_playoff_injuries(lg)              # once per round, not once per conference
     _position_learning(lg, results, [lg.teams[a] for r in results for a in (r.home, r.away)])
     lg.playoff_results[name] = results

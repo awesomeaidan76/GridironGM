@@ -1303,6 +1303,22 @@ Rules and prices only; what CPU clubs want is in `front_office.py` (constants ne
 - The reference is every NFL regular-season game 1999-2025, adjusted for team strength (home teams 56.1%, +2.2 points; bye
   +1.4; no roof effect; a slightly smaller edge in division games). Check with `tools/crowd_probe.py`.
 
+### Season wear and resting starters: `legs.py`
+
+- `Player.miles` adds up over a season: a normal full game at his position is 1.0 (`res.wear` over `TYPICAL_WEAR`), more for a
+  badly conditioned or aging body; a week off takes 0.8 away; the offseason clears it. `Player.load` is a different thing: last
+  week's heavy game, gone after a bye.
+- `legs.weekly` (from `fo.game_week_prep`) turns it into `Player.legs`, form points against the average starter, from week 9 and in
+  full by the last weeks: -1.2 to +0.4, zero on average. `engine._build_form` adds it; CPU depth charts read it (`LEGS_DEPTH`).
+- NFL 2013-25 shows no league-wide December decline and no wall for the average rookie, so neither exists here. Rookies'
+  conditioning counts double (`body`), which gives some a wall.
+- Last week: `outlook` plays the remaining games 150 ways with its own random numbers to find the seeds each club can still get;
+  `settled` clubs may rest their starters (`decide`: coach, age, wear). The user answers in the Inbox (`Team.rest_plan`); no
+  answer means they play. For that game `Player.rested` men go to the end of every depth list (`Team.depth`), fill the inactive
+  spots first and never rotate in. `Team.sat_out` tells the morale code they didn't lose their jobs.
+- NFL reference: 34 of 168 playoff clubs in 13 seasons sat a third or more of their regulars in the last game (about 4 a season
+  since 2020), none the week before. Check with `tools/legs_probe.py`.
+
 ### League revenue and the cap: `revenue.py`
 
 - `League.revenue` holds the books: the television deal (start, years, this season's pay), what television is worth on the market,

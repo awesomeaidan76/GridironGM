@@ -597,6 +597,18 @@ GAMEDAY_DESC = [
      "some of it into next week and starts short of full energy, so he tires sooner. About two thirds of "
      "it is still there a week later; a bye or a week off takes most of it away, the offseason all of it. "
      "Shown as Heavy workload or Worn down on the Depth Chart and the player's profile."),
+    ("Season wear", "How much a long season has taken out of a player. Every game he plays adds to it, more for a poorly "
+     "conditioned or aging body, and a bye or a week off gives some back. It starts to show around the middle of the "
+     "season and counts in full in the last weeks and the playoffs, always against the league's other starters, because "
+     "everybody is tired by then: a man with Tired legs plays a little below himself, one with Fresh legs a little "
+     "above. The effect is small, and the offseason wipes it away. Shown on the Depth Chart and the player's profile."),
+    ("Rookie wall", "College seasons are shorter, so a rookie's conditioning decides how he handles his first long year. A "
+     "badly prepared one can hit the wall late in the season and play below himself; a fit one doesn't. In the NFL the "
+     "average rookie keeps up his play per snap in December, so most never hit it."),
+    ("Resting starters", "In the last week of the season a club that can't move up or down any more may sit many of its "
+     "starters: they can't get hurt, and they get some of their legs back for the playoffs. Only starters with a healthy "
+     "backup sit. Protective coaches, and clubs with older or tired starters, do it more; about four clubs a season did in "
+     "the NFL of the 2020s. When your own club is in that spot the Inbox asks you; with no answer they play."),
     ("Questionable", "A player with one game left on his injury clock. Before each game his staff decides "
      "whether he plays through it: more often for a starter who is clearly better than the man behind him "
      "and in the playoffs, less often for a protective coach, a muscle strain that can come back worse or "

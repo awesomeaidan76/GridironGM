@@ -407,6 +407,9 @@ class Player:
     season_form = None      # (year, attribute points, career year?): the season he is having (season_form.py)
     train_pos = None        # a second position he practises during the week
     load = 0.0              # workload carried over from recent games (substitutions.update_load)
+    miles = 0.0             # season wear: normal full games in his legs (legs.py)
+    legs = 0.0              # form points his legs give or cost him late in the season (legs.weekly)
+    rested = False          # a starter sitting out the last week's game (legs.rest_starters)
     last_season_snaps = 0   # offensive + defensive snaps last season (development's playing time)
     training_focus = None   # attribute group his training targets (None = Balanced)
     # Injuries (injuries.py): the return period after he is cleared, recurrence risk by body

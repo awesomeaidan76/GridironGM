@@ -360,7 +360,7 @@ class Side:
 
     @property
     def qb(self):
-        if len(self.lu["QB"]) > 1 and self.sim._garbage(self):
+        if len(self.lu["QB"]) > 1 and not self.lu["QB"][1].rested and self.sim._garbage(self):
             return self.lu["QB"][1]          # mop-up duty in a blowout
         return self.lu["QB"][0]
 
@@ -609,6 +609,7 @@ class GameSim:
             p.form_z = personal / sd if sd > 0 else 0.0
             u = unit["off"] if p.position in OFF_POS else unit["def"] if p.position in DEF_POS else 0.0
             f = personal + season_form.points(p, self.res.season) * self.rand_scale + u + hfa + morale + motivation + lead + room
+            f += p.legs                            # tired or fresh late in the season (legs.py)
             if p.id in line:
                 f += line_f
             if self.playoff:
@@ -760,7 +761,7 @@ class GameSim:
             pool = free
         out = list(pool[:n])
         if len(pool) > n:
-            bench = list(pool[n:n + 3])
+            bench = [p for p in pool[n:n + 3] if not p.rested]
             if self._garbage(side):
                 # mop-up time: the backups play
                 if pos != "QB":
@@ -1228,7 +1229,7 @@ class GameSim:
         qb, backup = qbs[0], qbs[1]
         if side.team.vacation and qb.id in (side.team.depth_locks or {}).get("QB", ()):
             return                          # the user locked him in before he went away
-        if backup.position != "QB":
+        if backup.position != "QB" or backup.rested:
             return
         line = self.res.player_stats.get(qb.id)
         if not line:
@@ -1262,7 +1263,7 @@ class GameSim:
         if v is None:
             lu = side.lu
             core = lu["LB"][2:5] + lu["S"][2:4] + lu["CB"][3:5] + lu["TE"][1:3] + lu["RB"][1:3] + lu["WR"][4:6]
-            core = core or (lu["LB"] + lu["S"])
+            core = [p for p in core if not p.rested] or (lu["LB"] + lu["S"])
             v = sum(p.a("speed") * 0.30 + p.a("tackling") * 0.20 + p.a("pursuit") * 0.15
                     + p.a("strength") * 0.15 + p.a("awareness") * 0.20 for p in core) / max(1, len(core))
             v += (staff_mod.st_calling(side.team) - 10) * 0.4
@@ -1275,7 +1276,8 @@ class GameSim:
 
     def _st_cover_tackle(self, side):
         lu = side.lu
-        pool = lu["LB"][2:5] + lu["S"][2:4] + lu["CB"][3:5] + lu["TE"][1:2] or lu["LB"]
+        pool = lu["LB"][2:5] + lu["S"][2:4] + lu["CB"][3:5] + lu["TE"][1:2]
+        pool = [p for p in pool if not p.rested] or lu["LB"]
         if pool:
             self.st(random.choice(pool), "st_tkl")
 

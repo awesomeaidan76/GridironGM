@@ -9,6 +9,7 @@ from PyQt6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QGridL
 
 import formation
 import injuries as inj_mod
+import legs
 import packages
 import position_fit as fit
 import roster_rules as rr
@@ -1004,10 +1005,10 @@ class DepthChartScreen(Screen):
                 status, col = f"Also starts at {', '.join(elsewhere)}", T("warn")
             else:
                 status, col = "", None             # starters stand out by name (bold, in the accent color)
-            worn = sub.load_label(p.load) if not p.injury else ""
+            worn = (sub.load_label(p.load) or legs.label(p)) if not p.injury else ""
             if worn:
                 status = f"{status} · {worn}" if status else worn
-                col = col or T("warn")
+                col = col or T("good" if worn == "Fresh legs" else "warn")
             if p.recovery and not p.injury:
                 back = inj_mod.stage(p)        # Limited (first game back) or Returning
                 status = f"{status} · {back}" if status else back

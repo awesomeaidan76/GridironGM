@@ -52,6 +52,9 @@ stay UI-free (see `docs/ARCHITECTURE.md`).
 - Home crowds, rest and travel (home win rate against the NFL's, edge by atmosphere, byes and time zones adjusted for team
   strength): `python tools/crowd_probe.py [seasons] [seed] [--json f.json]` (~30 s a season; run seeds in parallel), then
   `--report f1.json f2.json` to pool leagues; tests `python -m pytest tests/test_crowd.py`.
+- Season wear, the rookie wall and clubs resting starters in the last game (spread of tired and fresh legs, who sits and how
+  many, against the NFL): `python tools/legs_probe.py [seasons] [seed]` (~25 s a season; run seeds in parallel); tests
+  `python -m pytest tests/test_legs.py`.
 - Coaches and executives (job security, in-season firings and interim coaches, buy-in, coach-GM working relationships,
   power struggles, coach growth, against NFL coaching changes): `python tools/coach_probe.py [seasons] [seed]`
   (~22 s a season); tests `python -m pytest tests/test_coaching.py`.

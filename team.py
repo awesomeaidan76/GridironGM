@@ -21,6 +21,7 @@ from packages import PACKAGE_SLOTS
 # Auto sort's preference for a player's own position (CA points): someone out of
 # position only goes ahead of a natural player when he is clearly better there
 NATURAL_BONUS = 8.0
+LEGS_DEPTH = 1.5        # depth points per form point of tired or fresh legs late in the season (legs.py)
 SCHEME_DEPTH = 0.5      # share of a player's scheme OVR edge a CPU coach counts when ordering the depth chart
 PASS_BASE = 0.553         # planned pass rate of a neutral coach
 PASS_LEAN_SPREAD = 0.108  # pass-rate points per unit of the coach's pass lean (-1 run heavy .. +1 pass heavy)
@@ -96,6 +97,9 @@ class Team:
     cpu_starters = None      # {slot: [player ids]} a CPU staff's starters at the last weekly look (benching.py)
     cpu_oop = None           # {slot: [player ids]} players a CPU staff has chosen to start out of position
     cpu_role = None          # {slot: [player id, place]} a CPU star's part-time second role (two-way players)
+    resting = False          # its starters sit out the last week's game (legs.rest_starters)
+    sat_out = None           # (year, ids) starters its staff sat in the last week of that season
+    rest_plan = None         # the user's answer: (year, "rest" or "play")
     inactive_plan = None     # the user's game-day inactives: None (head coach picks) or {"ids": [...], "eqb": id}
     emergency_qb = None      # this game's emergency third quarterback (roster_rules.set_inactives)
     inactive_week = None     # the game the current inactive list is for
@@ -264,6 +268,7 @@ class Team:
             v += reputation.depth_credit(self, p)
             # what the staff has seen on tape lately, a high pick's investment, last week's starters
             v += benching.depth_credit(self, p, slot)
+            v += p.legs * LEGS_DEPTH                # tired legs late in the season
             if p.recovery:
                 v -= inj_mod.ease_points(p)        # eased back in after a long injury
         return v
@@ -356,6 +361,8 @@ class Team:
         if include_injured:
             return out
         ready = [p for p in out if not p.sidelined and not p.ir and not p.holdout and not p.inactive]
+        if self.resting:                                 # starters sitting out come in only when nobody else is left
+            ready = [p for p in ready if not p.rested] + [p for p in ready if p.rested]
         if pos == "QB" and self.emergency_qb is not None:
             # the emergency third quarterback comes in only once no dressed quarterback can play
             if not any(p.position == "QB" for p in ready):
@@ -455,9 +462,9 @@ class Team:
         if order:
             for pid in order:
                 p = self.get_player(pid)
-                if p and not p.is_injured and _active(p):
+                if p and not p.is_injured and _active(p) and not p.rested:
                     return p
-        cands = [p for p in self.roster if not p.is_injured and _active(p)
+        cands = [p for p in self.roster if not p.is_injured and _active(p) and not p.rested
                  and p.position in ("RB", "WR", "CB", "S")]
         if not cands:
             cands = [p for p in self.roster if not p.is_injured and _active(p)]

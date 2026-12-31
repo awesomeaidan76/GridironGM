@@ -44,6 +44,7 @@ little less (RAPPORT_COMP); a line that has played together for two seasons bloc
 Captains (`Team.captains`): the head coach names five each summer (two on offense, two on defense,
 one on special teams) from leadership, experience, fame and a starting job. The user may name his own.
 """
+import legs
 import random
 import zlib
 
@@ -369,7 +370,7 @@ def _lost_jobs(lg, team, res):
     for p in team.roster:
         if p.id not in before or p.id in now or p.is_injured or p.ir or p.ps or p.holdout:
             continue
-        if p.position in ("K", "P"):
+        if p.position in ("K", "P") or legs.sat(lg, team, p):
             continue
         hit = 3 + p.reputation / 25.0 + _r(p, "ambition") / 50.0 - _r(p, "temperament") / 50.0
         p.morale = int(max(1, p.morale - max(1, round(hit))))

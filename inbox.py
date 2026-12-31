@@ -4,7 +4,7 @@ the news feed. No UI code; screens read `action_items(lg)` and call
 `act(lg, item, action)` for the actions that can be taken inline.
 
 Each item is a plain dict:
-    kind      'offer', 'raid', 'wire', 'sheet', 'option', 'tag', 'system', 'holdout', 'expiring', 'extension', 'ir', 'depth', 'roster', 'cap', 'draft'
+    kind      'offer', 'raid', 'wire', 'sheet', 'option', 'tag', 'system', 'rest', 'holdout', 'expiring', 'extension', 'ir', 'depth', 'roster', 'cap', 'draft'
     priority  1 = act now (something happens automatically if you don't), 2 = soon, 3 = worth a look
     title     one line
     detail    one or two sentences of context
@@ -16,10 +16,12 @@ import coordinators
 import free_agency as fa
 import homework
 import identity
+import legs
 import market
 import roster_rules as rr
 import tenders
 import trades
+import vacation
 import waivers
 from contracts import fmt_money
 from settings import settings
@@ -114,6 +116,21 @@ def action_items(lg):
                     "tag", 2, f"{p.position} {p.name} is playing on the {tenders.TAG_NAMES[p.tender['kind']]}",
                     f"{fmt_money(p.salary)} for one year. You can agree a long deal with him until training camp opens.",
                     [("negotiate", "Negotiate"), ("open_player", "Profile")], pid=p.id))
+
+    # Nothing left to play for in the last game: rest the starters?
+    ask = legs.question(lg) if ph == "regular" else None
+    if ask and not vacation.active(lg):
+        what, seeds, men = ask
+        where = f"Your No. {min(seeds)} seed is all but locked in" if what == "seed" else "Little is still at stake"
+        sit = [p for p in men if not p.is_injured]
+        if team.rest_plan == (lg.year, "rest"):
+            out.append(_item("rest", 3, "Your starters will sit out the last game",
+                             f"{len(sit)} men sit. You can still change your mind.", [("rest_no", "Play Them")]))
+        elif team.rest_plan != (lg.year, "play"):
+            out.append(_item(
+                "rest", 2, "Rest your starters in the last game?",
+                f"{where}. {len(sit)} would sit out, safe from injury. No answer: they play.",
+                [("rest_yes", "Rest Them"), ("rest_no", "Play Them")]))
 
     # Your coach wants to change systems (identity.offseason)
     ask = identity.pending_ask(lg)
@@ -282,6 +299,8 @@ def act(lg, item, action):
     if action == "decline_offer":
         market.decline_offer(lg, item["offer"])
         return True, "Offer declined."
+    if action in ("rest_yes", "rest_no"):
+        return legs.answer(lg, action == "rest_yes")
     if action in ("system_yes", "system_no"):
         return identity.answer(lg, action == "system_yes")
     p = lg.find_player(item["pid"]) if item.get("pid") is not None else None

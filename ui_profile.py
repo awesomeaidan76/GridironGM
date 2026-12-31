@@ -295,6 +295,10 @@ class PlayerPage(DetailPage):
         worn = sub.load_label(p.load)
         if worn and not p.injury:
             chips.addWidget(Chip(worn, T("warn")))
+        import legs
+        late = legs.label(p)
+        if late and not p.injury:
+            chips.addWidget(Chip(late, T("good" if late == "Fresh legs" else "warn")))
         if p.hall_of_fame:
             chips.addWidget(Chip("Hall of Fame", T("gold")))
         for yr, aw in p.awards[-3:]:

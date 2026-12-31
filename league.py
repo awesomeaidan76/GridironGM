@@ -189,6 +189,7 @@ class League:
         self.ps_bids = []          # clubs that want one of the user's practice-squad players: {"pid", "from"}
         self.visits = {}           # {club: [prospect ids it brought in before the draft]} (homework.py)
         self.scout_calls = []      # scouts' arguments over prospects, judged three seasons later (homework.py)
+        self.rest_outlook = None   # (year, seeds the user's club can still finish with) before the last week (legs.py)
         self.ps_build = False      # practice squads still to be formed once the cut-day waivers are settled
         self.draft_orig = []       # original team for each slot of draft_order
         self.draft_comp = set()    # overall pick numbers that are compensatory

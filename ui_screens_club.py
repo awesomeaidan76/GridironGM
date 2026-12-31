@@ -169,7 +169,7 @@ def run_inbox_action(main, item, action):
     main.refresh_all()
 
 
-KIND_NAMES = {"system": "Coach", "raid": "Practice squad", "wire": "Waivers",
+KIND_NAMES = {"system": "Coach", "rest": "Coach", "raid": "Practice squad", "wire": "Waivers",
               "offer": "Trade offer", "holdout": "Holdout", "expiring": "Contract", "extension": "Contract",
               "ir": "Injury", "depth": "Depth chart", "roster": "Roster", "cap": "Salary cap", "draft": "Draft"}
 

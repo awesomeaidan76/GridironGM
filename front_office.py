@@ -1782,6 +1782,9 @@ def game_week_prep(lg, playing, playoff=False):
     import substitutions as sub
     gone = set() if playoff else eliminated(lg)
     late = not playoff and lg.week >= max(0, len(lg.schedule) - 6)
+    import legs
+    legs.weekly(lg)
+    resting = {} if playoff else legs.rest_starters(lg)
     for abbr in dict.fromkeys(playing):
         t = lg.teams[abbr]
         user = abbr == lg.user_abbr
@@ -1791,7 +1794,7 @@ def game_week_prep(lg, playing, playoff=False):
                                        f"players more snaps.", abbr)
         policy = t.injury_policy if user else None
         protect = sub.coach_protect(t.coach)
-        stakes = 1.0 if playoff else -1.0 if abbr in gone else 0.3 if late else 0.0
+        stakes = 1.0 if playoff else -1.0 if abbr in gone or abbr in resting else 0.3 if late else 0.0
         for p in t.roster:
             inj = p.injury
             if not inj or inj.get("weeks") != 1 or inj.get("play") or p.ir or p.ps or p.holdout:
@@ -1951,7 +1954,8 @@ def choose_inactives(lg, team, picks=None, eqb="auto", stakes=0.0):
         n = packages.starters(slot)
         pk_next.update(p.id for p in team.depth(slot)[n:n + 1])
     order = sorted((p for p in dressed if p.id not in roles),
-                   key=lambda p: scratch_value(team, p, depth_index, stakes, pk_next))
+                   key=lambda p: (not p.rested, -p.grade if p.rested else
+                                  scratch_value(team, p, depth_index, stakes, pk_next)))
     for strict in (True, False):
         for p in order:
             if len(dressed) <= rr.gameday_limit(counts.get("OL", 0)):
@@ -1967,7 +1971,8 @@ def choose_inactives(lg, team, picks=None, eqb="auto", stakes=0.0):
             out.append(p.id)
             added.append(p.id)
             i = depth_index.get(p.id, 0)
-            reasons[p.id] = f"Healthy scratch: {_place(i + 1)} {p.position} on the depth chart"
+            reasons[p.id] = ("Rested for the playoffs" if p.rested
+                             else f"Healthy scratch: {_place(i + 1)} {p.position} on the depth chart")
     # Last resort (a very thin roster): the least valuable of the rest
     while len(dressed) > rr.gameday_limit(counts.get("OL", 0)):
         p = min(dressed, key=lambda q: (q.id in roles, q.grade))
@@ -2019,9 +2024,11 @@ def gameday_inactives(lg, team, stakes=0.0):
 
 def end_gameday(lg, abbrs):
     """After the games: everyone is available again for the week ahead."""
+    import legs
     import roster_rules as rr
     for abbr in abbrs:
         rr.clear_inactives(lg.teams[abbr])
+        legs.clear(lg.teams[abbr])
 
 
 def ir_shutdown(lg, team, p, gone):
