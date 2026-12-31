@@ -55,7 +55,7 @@ DRAFT_COLUMNS = [(c, "Board") for c in ("Rank", "Name", "Pos", "Age", "College",
 # Left out first when the window is narrow; the card beside the board shows them all
 DRAFT_OPTIONAL = {"board": (("College",), ("Scouted",), ("Hype",), ("Speed",), ("Proj",), ("Your Sch",)),
                   "combine": (("Region",), ("Personality",), ("Archetype",)),
-                  "homework": (("Proj",),),
+                  "homework": (("Proj",), ("Age",), ("Visit",)),
                   "college": (("Record",), ("Conf",), ("GP",), ("In Context",))}
 
 
@@ -218,6 +218,8 @@ class DraftScreen(Screen):
                                    + "".join(f" Part of {n[0].lower() + n[1:]}."
                                              for n in draft_classes.era_names(lg, lg.year + 1)))
             self.class_lbl.setToolTip("What the media make of this class from their draft board. They can be wrong.")
+        # Hidden before the table is filled: the reports need its room
+        self.picks_side.setVisible(bool(lg.draft_order) and (lg.phase == "draft" or self.view != "homework"))
         cols = self.colset.columns(self.view)
         if self.table.columns != cols:
             self.table.set_columns(cols)
@@ -284,7 +286,6 @@ class DraftScreen(Screen):
         self.pick_btn.setVisible(drafting)
         self.auto_btn.setVisible(drafting)
         self.sim_btn.setVisible(drafting)
-        self.picks_side.setVisible(bool(lg.draft_order))
         self.log_box.setVisible(bool(lg.draft_log))
         self.auto_btn.setEnabled(on_clock)
         self.sim_btn.setEnabled(lg.phase == "draft" and cur is not None and not on_clock)

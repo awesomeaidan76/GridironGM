@@ -313,6 +313,8 @@ def main():
         page.staff_table.selectRow(0)
         app.processEvents()
         shoot(win, "staff_coaches")
+        page.tabs.setCurrentIndex(2)
+        shoot(win, "staff_scouting")
         page.tabs.setCurrentIndex(0)
     if wanted("team"):
         win.goto("teams")

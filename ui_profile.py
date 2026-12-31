@@ -287,7 +287,8 @@ class PlayerPage(DetailPage):
                                  T("bad")))
         elif p.recovery:
             chips.addWidget(Chip(f"{inj_mod.stage(p)} from {p.recovery['name'].lower()}", T("warn")))
-        prone = inj_mod.prone_label(p)
+        # A prospect's old injury is only known through the doctors' grade (College tab)
+        prone = inj_mod.prone_label(p) if ui_columns.skills_known(p) else ""
         if prone:
             chips.addWidget(Chip(prone, T("warn")))
         import substitutions as sub

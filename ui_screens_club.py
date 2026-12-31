@@ -549,7 +549,7 @@ class StaffScreen(Screen):
         self.scout_note.setObjectName("muted")
         self.scout_note.setWordWrap(True)
         mine_s.add(self.scout_note)
-        sl.addWidget(mine_s, 3)
+        sl.addWidget(mine_s, 1)
         pool_s = Card("Available Scouts")
         self.scout_pool = DataTable(["Name", "Age", "Region", "Judge Ability", "Judge Potential", "Arguments"],
                                     stretch=0)
@@ -558,7 +558,7 @@ class StaffScreen(Screen):
         hire_sc.setObjectName("primary")
         hire_sc.clicked.connect(self._hire_scout)
         pool_s.add(hire_sc)
-        sl.addWidget(pool_s, 2)
+        sl.addWidget(pool_s, 1)
         self.tabs.addTab(sc, "Scouting")
 
         # Owner
