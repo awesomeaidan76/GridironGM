@@ -9,23 +9,21 @@ from PyQt6.QtWidgets import (QComboBox, QDoubleSpinBox, QFrame, QHBoxLayout, QLa
 
 import capplan
 import free_agency as fa
-import grades
 import inbox
 import roster_rules as rr
-import injuries as inj_mod
 import menu_summary
+import ui_columns
+import ui_hover
 from coach import COACH_RATINGS, COACH_RATING_LABELS
 from contracts import market_value
 from ratings import (POSITIONS, key_attributes, attr_abbr)
 from settings import settings
-from stats import summary_line
 from ui_art import Face, face_icon
 from ui_card import PlayerCard
 from ui_menu import ShortLabel, label, panel
-from ui_theme import GAP, PAGE, ROW, T, accent, scale_color, morale_color
-from ui_widgets import (ALIGN_RIGHT, AttrBar, Card, DataTable, StatTile, TeamBadge, attr_cell, ovr_cell, fit_cell,
-                        pot_cell, speed_cell, trend_cell, cell, clear_layout, confirm, divider, filter_chips,
-                        form_cell, info, money)
+from ui_theme import GAP, PAGE, ROW, T, accent, scale_color
+from ui_widgets import (ALIGN_RIGHT, AttrBar, Card, DataTable, StatTile, TeamBadge, ovr_cell, cell, clear_layout,
+                        confirm, divider, filter_chips, info, money)
 
 POS_GROUP_FILTERS = [("ALL", "All"), ("QB", "QB"), ("RB", "RB/FB"), ("WR", "WR"), ("TE", "TE"),
                      ("OL", "OL"), ("DL", "DL"), ("LB", "LB"), ("DB", "DB"), ("ST", "K/P"),
@@ -262,15 +260,19 @@ class RosterScreen(Screen):
         views, get_view = filter_chips([(k, k.capitalize()) for k in ROSTER_VIEWS], self._set_view,
                                        state_key="roster_view")
         self.view = get_view()
+        self.colset = ui_columns.ColumnSet("roster", ROSTER_VIEWS)
         tops = QHBoxLayout()
         tops.setSpacing(GAP)
         tops.addWidget(chips)
         tops.addStretch(1)
         tops.addWidget(views)
-        self.outer.addLayout(tops)
         self.table = DataTable([])
+        self.colset.connect(self.table, lambda: self.view, self.refresh)
+        tops.addWidget(ui_columns.columns_button(self.table))
+        self.outer.addLayout(tops)
         self.table.spread = True
         self.table.on_activate = self.main.open_player
+        ui_hover.attach(self.table, main)
         body = QHBoxLayout()
         body.setSpacing(GAP)
         body.addWidget(self.table, 1)
@@ -368,62 +370,24 @@ class RosterScreen(Screen):
             fa.release(self.lg, self.user, p)
             self.main.refresh_all()
 
-    def _status(self, p):
-        """(what to know about him now, its color)."""
-        status, col = "", None
-        if p.injury:
-            status, col = f"{p.injury['name']} ({max(0, p.injury['weeks'])}w)", T("bad")
-        elif p.recovery:
-            status, col = f"{inj_mod.stage(p)}: {p.recovery['name'].lower()}", T("warn")
-        if p.ir:
-            return "IR" + (f" · {status}" if status else ""), T("bad")
-        if p.ps:
-            return "Practice squad", T("muted")
-        if not status and p.id in self.lg.expiring:
-            return "Expiring", T("warn")
-        if not status and p.on_rookie_deal:
-            return "Rookie deal", None
-        return status, col
-
     def refresh(self):
         lg, team = self.lg, self.user
-        scouting = team.scouting
         players = [p for p in team.roster if pos_matches(p, self.filter)]
         players.sort(key=lambda p: (POSITIONS.index(p.position), -p.ca))
-        single = None
-        if self.filter in FILTER_POSITIONS and len(FILTER_POSITIONS[self.filter]) == 1:
-            single = next(iter(FILTER_POSITIONS[self.filter]))
-        attrs = key_attributes(single, 12) if single else ROSTER_ATTRIBUTES
-        cols = list(ROSTER_VIEWS[self.view])
-        if self.view == "skills":
-            cols += [attr_abbr(a) for a in attrs] + ["Status"]
+        cols = self.colset.columns(self.view)
+        if self.view == "skills" and self.colset.chosen("skills") is None:
+            # Not chosen by hand: the skills that matter most at the position picked, else the physical ones
+            single = None
+            if self.filter in FILTER_POSITIONS and len(FILTER_POSITIONS[self.filter]) == 1:
+                single = next(iter(FILTER_POSITIONS[self.filter]))
+            attrs = key_attributes(single, 12) if single else ROSTER_ATTRIBUTES
+            cols = cols + [attr_abbr(a) for a in attrs] + ["Status"]
         if self.table.columns != cols:
             self.table.set_columns(cols)
+        ctx = ui_columns.Context(lg, faces=True)
         rows, keys = [], []
-        show_ca = settings["show_ca_number"]
-        cap = lg.salary_cap
         for p in players:
-            status, col = self._status(p)
-            role, rv = p.best_role
-            st = p.season_stats
-            made = {
-                "Name": lambda: cell(p.name, bold=p.grade >= 85, icon=face_icon(p, team)),
-                "#": lambda: p.jersey, "Pos": lambda: cell(p.position, POSITIONS.index(p.position)),
-                "Age": lambda: p.age, "OVR": lambda: ovr_cell(p.ovr, show_ca),
-                "Sch OVR": lambda: fit_cell(p, team, show=show_ca), "POT": lambda: pot_cell(p, scouting),
-                "Speed": lambda: speed_cell(p, team), "Trend": lambda: trend_cell(p, lg.year),
-                "Best Role": lambda: cell(f"{role} {rv}", rv),
-                "Morale": lambda: cell(p.morale, p.morale, color=morale_color(p.morale)),
-                "Form": lambda: form_cell(p), "Salary": lambda: cell(money(p.salary), p.salary),
-                "Yrs": lambda: p.contract_years,
-                "Market Value": lambda: cell(money(market_value(p, cap)), market_value(p, cap)),
-                "Rep": lambda: p.reputation, "Status": lambda: cell(status, color=col),
-                "GP": lambda: st["gp"], "GS": lambda: st["gs"],
-                "Grade": lambda: cell(f"{grades.grade_of(st):.1f}" if st["grade_n"] else "—", grades.grade_of(st) or 0),
-                "Season": lambda: summary_line(st, p.position) if st["gp"] else "",
-            }
-            rows.append([made[c]() for c in ROSTER_VIEWS[self.view]]
-                        + ([attr_cell(p.attrs[a]) for a in attrs] + [cell(status, color=col)] if self.view == "skills" else []))
+            rows.append([ui_columns.make(c, p, ctx) for c in cols])
             keys.append(p.id)
         self.card.fill(rows, keys)
         if self.card.p is None and keys:                     # nobody clicked yet: the first man, only to look at
@@ -710,7 +674,7 @@ class StaffScreen(Screen):
         words = QVBoxLayout()
         words.setSpacing(0)
         words.addWidget(ShortLabel(c.name, "h2"))
-        words.addWidget(ShortLabel(f"Age {c.age} · {c.record_str} career · {c.titles} titles", "sub"))
+        words.addWidget(ShortLabel(f"Age {c.age} · {c.record_str} career · {c.titles} titles", "strong"))
         words.addWidget(ShortLabel(f"{c.off_scheme} / {c.def_scheme}", "sub"))
         head.addLayout(words, 1)
         lay.addLayout(head)
@@ -831,6 +795,9 @@ def _bar(share, color, height=5):
     return bar
 
 
+FINANCE_COLUMNS = ["Name", "Pos", "Age", "OVR", "Salary", "Yrs", "Market Value", "Value / Cost", "Morale", "Status"]
+
+
 class FinancesScreen(Screen):
 
     def __init__(self, main):
@@ -848,11 +815,16 @@ class FinancesScreen(Screen):
         chips, get = filter_chips([("all", "All Contracts"), ("expiring", "Expiring"),
                                    ("rookie", "Rookie Deals")], self._set_filter, state_key="finances")
         self.filter = get()
-        self.outer.addWidget(chips)
-        self.table = DataTable(["Name", "Pos", "Age", "OVR", "Salary", "Yrs", "Market Value",
-                                "Value / Cost", "Morale", "Status"], stretch=0)
-        self.table.optional = (("Morale",), ("Age",), ("Market Value",))
+        self.colset = ui_columns.ColumnSet("finances", {"contracts": FINANCE_COLUMNS})
+        self.table = DataTable(FINANCE_COLUMNS, stretch=0)
+        self.colset.connect(self.table, lambda: "contracts", self.refresh)
+        ui_hover.attach(self.table, main)
         self.table.on_activate = self.main.open_player
+        tops = QHBoxLayout()
+        tops.addWidget(chips)
+        tops.addStretch(1)
+        tops.addWidget(ui_columns.columns_button(self.table))
+        self.outer.addLayout(tops)
         body = QHBoxLayout()
         body.setSpacing(GAP)
         body.addWidget(self.table, 1)
@@ -916,6 +888,12 @@ class FinancesScreen(Screen):
         self.t_dead.set(money(team.dead_cap), "Released players this season")
         nxt = sum(p.salary for p in team.roster if p.contract and p.contract["years"] >= 2)
         self.t_next.set(money(nxt), f"{money(cap - nxt)} projected space")
+        cols = self.colset.columns("contracts")
+        if self.table.columns != cols:
+            self.table.set_columns(cols)
+        # Columns the user picked himself are never left out for lack of room
+        self.table.optional = () if self.colset.chosen("contracts") else (("Morale",), ("Age",), ("Market Value",))
+        ctx, own = ui_columns.Context(lg, faces=True), {"Status": self._contract_status}
         rows, keys = [], []
         for p in sorted(team.roster, key=lambda p: -p.salary):
             expiring = p.id in lg.expiring or (p.contract and p.contract["years"] <= 0)
@@ -923,16 +901,7 @@ class FinancesScreen(Screen):
                 continue
             if self.filter == "rookie" and not p.on_rookie_deal:
                 continue
-            mv = market_value(p, cap)
-            ratio = mv / max(1, p.salary)
-            status = "HOLDOUT" if p.holdout else "EXPIRING" if expiring else ("Rookie" if p.on_rookie_deal else "")
-            rows.append([cell(p.name, icon=face_icon(p, team)), cell(p.position, POSITIONS.index(p.position)),
-                         p.age, ovr_cell(p.ovr), cell(money(p.salary), p.salary), p.contract_years,
-                         cell(money(mv), mv),
-                         cell(f"{ratio:.2f}x", ratio, color=T("good") if ratio >= 1.2 else
-                              T("bad") if ratio < 0.8 else None),
-                         cell(p.morale, p.morale, color=morale_color(p.morale)),
-                         cell(status, color=T("bad") if p.holdout else T("warn") if expiring else None)])
+            rows.append([ui_columns.make(c, p, ctx, own) for c in cols])
             keys.append(p.id)
         self.table.set_rows(rows, keys)
         self._spending()
@@ -944,6 +913,11 @@ class FinancesScreen(Screen):
             self.note.setText("Players with one year left can be extended. Value / Cost compares "
                               "market value to salary — above 1.0x is a bargain.")
         self.set_subtitle(f"{len(team.roster)} contracts")
+
+    def _contract_status(self, p, ctx):
+        expiring = p.id in ctx.lg.expiring or (p.contract and p.contract["years"] <= 0)
+        text = "HOLDOUT" if p.holdout else "EXPIRING" if expiring else "Rookie" if p.on_rookie_deal else ""
+        return cell(text, color=T("bad") if p.holdout else T("warn") if expiring else None)
 
     def _spending(self):
         """Your money by position group against what the average club spends there."""
@@ -1016,6 +990,7 @@ class CapPlannerScreen(Screen):
 
         self.table = DataTable(["Name", "Pos", "Age", "OVR"] + [""] * PLAN_YEARS + ["Cut now"], stretch=0)
         self.table.on_activate = self.main.open_player
+        ui_hover.attach(self.table, main)
         self.outer.addWidget(self.table, 1)
 
         wi = Card("What if I extend him?")

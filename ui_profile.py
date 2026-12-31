@@ -19,6 +19,8 @@ import position_fit as fit
 import reputation
 import scheme_ovr
 import season as season_mod
+import ui_columns
+import ui_hover
 import ui_stats
 from coach import COACH_RATING_LABELS, COACH_RATINGS
 from contracts import asking_salary, market_value
@@ -33,8 +35,8 @@ from ui_menu import ShortLabel, label as text_label, panel
 from ui_shell import Band
 from ui_theme import GAP, PAGE, T, accent, morale_color, overall_color, team_color
 from ui_widgets import (SPEED_COLORS, AttrBar, Card, Chip, DataTable, LineChart, PotentialBar, RadarChart, StatTile,
-                        TeamBadge, cell, clear_layout, confirm, fit_cell, h_label, money, ovr_cell, personality,
-                        pot_cell, pot_text, speed_cell, speed_word, trait_word, trend_cell)
+                        TeamBadge, cell, clear_layout, confirm, h_label, money, ovr_cell, personality, pot_text,
+                        speed_word, trait_word)
 
 
 class DetailPage(QWidget):
@@ -132,6 +134,10 @@ def season_tiles(position, st):
     return out + [("Grade", f"{grades.grade_of(st):.1f}" if st["grade_n"] else "—")]
 
 
+CLUB_ROSTER_COLUMNS = ["Name", "Pos", "Age", "OVR", "Sch OVR", "POT", "Speed", "Trend", "Archetype", "Salary", "Yrs",
+                       "Injury"]
+
+
 # ── Player ────────────────────────────────────────────────────────────────────
 
 class PlayerPage(DetailPage):
@@ -167,7 +173,7 @@ class PlayerPage(DetailPage):
         left.addWidget(h_label(p.name, "bandname"))
         arch = f" · {p.archetype}" if p.archetype and settings["show_archetype"] else ""
         left.addWidget(ShortLabel(f"#{p.jersey} · {POSITION_NAMES[p.position]}{arch} · Age {p.age} · "
-                                  f"{p.height_str}, {p.weight} lb"))
+                                  f"{p.height_str}, {p.weight} lb", "bandrole"))
         prospect = any(p is x for x in lg.draft_class)
         where = team.full_name if team else "Retired" if p.retired else "Draft prospect" if prospect else "Free agent"
         if p.draft:
@@ -273,7 +279,7 @@ class PlayerPage(DetailPage):
         side.setWidgetResizable(True)
         side.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         side.setWidget(self._facts())
-        side.setFixedWidth(272)
+        side.setFixedWidth(max(272, side.widget().minimumSizeHint().width() + 14))    # room for the scroll bar
         grid.addWidget(side, 0, 3, 3, 1)
         for c in range(3):
             grid.setColumnStretch(c, 1)
@@ -988,7 +994,7 @@ class TeamPage(DetailPage):
         col.addWidget(h_label(team.full_name, "bandname"))
         rec = lg.standings.get(team.abbr)
         col.addWidget(ShortLabel(f"{team.conference} {team.division} · Head coach {team.coach.name} · "
-                                 f"{team.coach.off_scheme} offense · {team.coach.def_scheme} defense", "bandnote"))
+                                 f"{team.coach.off_scheme} offense · {team.coach.def_scheme} defense", "bandrole"))
         band.top.addLayout(col, 1)
         if rec:
             band.fact("Record", rec.wlt())
@@ -1006,20 +1012,19 @@ class TeamPage(DetailPage):
 
     def _roster_tab(self):
         lg, team = self.lg, self.team
-        roster = DataTable(["Name", "Pos", "Age", "OVR", "Sch OVR", "POT", "Speed", "Trend", "Arch", "Salary", "Yrs",
-                            "Status"], stretch=0)
-        rows, keys = [], []
-        for p in sorted(team.roster, key=lambda x: (POSITIONS.index(x.position), -x.ca)):
-            seen = (p.scouted_ovr(lg.user_team.scouting if lg.user_team else 10)
-                    if team.abbr != lg.user_abbr else p.ovr)
-            rows.append([p.name, cell(p.position, POSITIONS.index(p.position)), p.age,
-                         ovr_cell(seen), fit_cell(p, team, seen),
-                         pot_cell(p, lg.user_team.scouting if lg.user_team else 10),
-                         speed_cell(p, lg.user_team), trend_cell(p, lg.year),
-                         p.archetype or "", cell(money(p.salary), p.salary),
-                         p.contract_years, p.injury["name"] if p.injury else ""])
-            keys.append(p.id)
-        roster.set_rows(rows, keys)
+        colset = ui_columns.ColumnSet("club", {"roster": CLUB_ROSTER_COLUMNS})
+        roster = DataTable(colset.columns("roster"), stretch=0)
+        players = sorted(team.roster, key=lambda x: (POSITIONS.index(x.position), -x.ca))
+
+        def fill():
+            cols, ctx = colset.columns("roster"), ui_columns.Context(lg)
+            if roster.columns != cols:
+                roster.set_columns(cols)
+            roster.set_rows([[ui_columns.make(c, p, ctx) for c in cols] for p in players], [p.id for p in players])
+        roster.remember("club.roster")
+        colset.connect(roster, lambda: "roster", fill)
+        ui_hover.attach(roster, self.main)
+        fill()
         roster.on_activate = self.main.open_player
         return roster
 

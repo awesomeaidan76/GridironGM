@@ -253,6 +253,7 @@ def stylesheet():
     QFrame#tile {{ background: {p['card']}; border: none; border-radius: 3px; }}
     QFrame#hero {{ border-radius: 3px; }}
     QFrame#panel {{ background: {p['card']}; border: none; }}
+    QFrame#hovercard {{ background: {p['card']}; border: 1px solid {p['border']}; }}
     QFrame#fact {{ background: {p['bg2']}; border: none; border-radius: 3px; }}
     QDialog#menu, QWidget#lines {{ background: {p['border_soft']}; }}
     QLabel#strong {{ font-weight: 700; }}
@@ -335,6 +336,7 @@ def stylesheet():
     QLabel#bandname {{ font-family: {disp}; font-size: {f + 9}px; font-weight: 800; }}
     QLabel#bandvalue {{ font-family: {disp}; font-size: {f + 7}px; font-weight: 800; }}
     QLabel#bandcap, QLabel#bandnote {{ color: {p['text2']}; font-size: {f - 1}px; }}
+    QLabel#bandcap, QLabel#bandrole {{ font-weight: 700; }}
     QPushButton#crumb {{ background: transparent; border: none; color: {p['text2']}; padding: 2px 0; }}
     QPushButton#crumb:hover {{ color: {a}; }}
     QFrame#results {{ background: {p['bg2']}; border: 1px solid {p['border']}; border-radius: 4px; }}
