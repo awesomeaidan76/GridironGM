@@ -9,7 +9,9 @@ stay UI-free (see `docs/ARCHITECTURE.md`).
 - UI smoke test (no display needed, uses the strict fake PyQt6 in `tests/fakeqt`):
   `python tools/ui_test.py` — clicks through every screen over two seasons. Must pass before committing.
 - Pictures of every screen (needs the real PyQt6, no display): `python tools/ui_shots.py OUT [--save league.pkl]
-  [--size 1440x900] [--theme dark|light] [--only home,roster]`; also prints ms per screen and names cut off. Take
+  [--size 1440x900] [--theme dark|light] [--only home,roster]`; also prints ms per screen, names cut off and stray
+  windows (must be 0: a parentless widget shown flashes on Windows as a little box; remove widgets with hide() +
+  deleteLater(), never setParent(None), and never setVisible(True) before a widget has a parent). Take
   before and after pictures for every interface change, and look at them.
 - Look checks (contrast in both themes, bundled fonts and icons, settings upgrade): `python -m pytest tests/test_theme.py`.
   Colors and spacing come from `ui_theme.py` only.

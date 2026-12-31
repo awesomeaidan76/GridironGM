@@ -1006,7 +1006,9 @@ def clear_layout(layout):
             break
         w = item.widget()
         if w is not None:
-            w.setParent(None)
+            # Hide, never setParent(None): Qt may still owe the widget a queued show from its layout,
+            # and a parentless widget shown pops up as its own little window for a moment.
+            w.hide()
             w.deleteLater()
         else:
             child = item.layout()
