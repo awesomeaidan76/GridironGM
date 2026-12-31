@@ -25,6 +25,7 @@ there, so porting is a matter of translating it, not inventing it.
 ├──────────────────────────────────────────────────────────────┤
 │ League systems                                               │
 │   free_agency.py, trades.py, market.py, draft.py,            │
+│   draft_classes.py,                                          │
 │   roster_rules.py, staff.py, development.py, awards.py,      │
 │   records.py, eras.py, committee.py, schedule.py,            │
 │   contracts.py, negotiation.py, capplan.py, glossary.py,     │
@@ -822,6 +823,20 @@ underplaying his rating with real snaps moves it by up to about 15% a year.
 `AGE_GAP x youth_gap x DEV_GAP[profile] + CEILING_GAP x (PA - 100)`, with a spread of 60% (`GAP_SPREAD`), so prospects
 with one rating have very different ceilings. `PA_MEAN` is set so that the league's talent level stays where the match
 engine is calibrated; re-check it with `tools/career_probe.py` after any change here.
+
+*Class identities* (`draft_classes.py`). `roll` picks a class's personality from `IDENTITIES` (quarterback class,
+defensive generation, receiver class, weak class with 2-3 franchise talents, deep, top-heavy, ... or none), likelier
+when its position group's pipeline runs hot (`PIPE_PULL`). It sets each position's share of the prospects (`depth`) and
+ceilings (`lift`), leaves a position or two thin, and adds headline prospects (`stars`) of different archetypes. Every
+class also gets a little random texture. `_expectations` divides the averages back out, so league talent does not move;
+`TRIM` takes off what the wider spread adds at the top. Setting `draft_class_variety` scales it, 0 = uniform classes.
+The game never shows the personality: `describe` names the class from the consensus board (`BOARD_NORM`, what a typical
+board looks like) and can be wrong. `League.draft_classes[draft year]` keeps the name, the outlook and, from
+`JUDGE_AFTER` seasons on, how the class turned out (`judge`, against `TYPICAL`). CPU clubs respond in two places:
+`pick_value_factor` (up to 12% on this spring's picks in rounds 1-3) and `run_value` (a needed position about to run
+dry on draft day). On the consensus board every prospect past the usual first-round jobs at his position slides
+(`draft.FIRST_ROUND_JOBS`). Measure with `tools/class_probe.py`; refit its `--baseline` tables after changing creation.
+`Player.draft["year"]` is the spring of the draft (the 2027 draft follows the 2026 season).
 
 *Late rounds and undrafted.* A class is `DRAFTABLE` (314) ordinary prospects, `CAMP_BODIES` (140) with low ceilings,
 and about `SLEEPERS` (70) future contributors everyone underrates: `Player.overlooked` CA points come off the ceiling

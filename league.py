@@ -165,6 +165,8 @@ class League:
         self.ratio_ema = None
         self.meta = {}
         self.class_strength = 0.0
+        self.class_identity = None  # the coming class's personality (draft_classes.roll); never shown
+        self.draft_classes = {}     # draft year -> what the media called it and how it turned out (draft_classes)
         self.playoff_exit = {}
         self.archetype_weights = {}
         self.season_trends = {}    # year -> league averages

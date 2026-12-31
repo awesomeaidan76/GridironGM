@@ -37,8 +37,16 @@ SLEEPER_PA = (-0.1, 0.3)    # ceiling against an average starter at his position
 SLEEPER_GAP = (20.0, 6.0)    # how far below it he enters the league
 SLEEPER_MISS = (35.0, 80.0)
 
+ELITE_CHANCE = 0.035        # a draftable prospect with an elite ceiling, scattered (see draft_classes for the rest)
+
 DRAFT_POS_DIST = {"QB": 4, "RB": 7, "FB": 1, "WR": 14, "TE": 6, "OT": 8, "IOL": 9,
                   "DT": 9, "EDGE": 9, "LB": 9, "CB": 12, "S": 8, "K": 1.5, "P": 1.5}
+
+# Media board: first-round jobs a position usually has, and the points each man beyond that loses
+FIRST_ROUND_JOBS = {"QB": 3, "RB": 2, "WR": 5, "TE": 1, "OT": 4, "IOL": 2, "DT": 3, "EDGE": 5, "LB": 2,
+                    "CB": 4, "S": 2}
+CROWD = {"QB": (5.0, 45.0)}        # points a man, and at most (a club starts one quarterback)
+CROWD_ANY = (2.0, 14.0)
 
 
 def draft_rounds():
@@ -55,8 +63,8 @@ def combine_numbers(p):
     return {"forty": round(forty, 2), "bench": bench, "vertical": vert, "cone": cone}
 
 
-def _prospect(lg, pos, age, ca, pa, prof):
-    p = generate_player(pos, age, ca, pa=pa, archetype_weights=lg.archetype_weights.get(pos))
+def _prospect(lg, pos, age, ca, pa, prof, archetype=None):
+    p = generate_player(pos, age, ca, pa=pa, archetype=archetype, archetype_weights=lg.archetype_weights.get(pos))
     p.set_profile(prof)
     p.years_pro = 0
     p.reputation = int(max(1, min(60, (p.ca - 60) * 0.35 + random.gauss(0, 6))))
@@ -87,22 +95,18 @@ def sleepers(lg, strength=0.0):
 
 
 def generate_class(lg):
-    strength = random.gauss(0, 4.5)
+    import draft_classes
+    ident = draft_classes.roll(lg)
+    lg.class_identity = ident
+    strength = random.gauss(0, ident["noise"]) + ident["strength"]
     lg.class_strength = strength
     scale = settings["draft_class_strength"]
     positions = list(DRAFT_POS_DIST)
-    weights = [DRAFT_POS_DIST[p] for p in positions]
+    weights = [DRAFT_POS_DIST[p] * ident["depth"].get(p, 1.0) for p in positions]
     out = []
-    for i in range(DRAFTABLE + CAMP_BODIES):
-        pos = random.choices(positions, weights=weights, k=1)[0]
-        age = random.choices([21, 22, 23, 24], weights=[30, 45, 20, 5], k=1)[0]
-        pipe = lg.pipeline.get(POS_GROUP[pos], 0.0)
-        if i >= DRAFTABLE:
-            pa = random.gauss(CAMP_PA[0] + PA_POS_OFFSET[pos], CAMP_PA[1])
-        else:
-            pa = random.gauss(PA_MEAN + PA_POS_OFFSET[pos] + strength + pipe, PA_SD)
-            if random.random() < 0.035:
-                pa += random.uniform(22, 45)      # elite ceiling
+
+    def make(pos, pa, age=None):
+        age = age or random.choices([21, 22, 23, 24], weights=[30, 45, 20, 5], k=1)[0]
         pa = 100 + (pa - 100) * scale
         pa = int(max(60, min(200, pa)))
         k = youth_gap(pos)
@@ -112,6 +116,28 @@ def generate_class(lg):
         mean = AGE_GAP[age] * k * DEV_GAP[prof] + (pa - 100) * CEILING_GAP
         gap = max(3.0, random.gauss(mean, AGE_GAP[age] * k * GAP_SPREAD))
         ca = int(max(45, min(pa, pa - gap)))
+        return age, ca, pa, prof
+
+    # The class's headline prospects: ceilings far above the rest, of different kinds at one position
+    by_pos = {}
+    for pos, lift in ident["stars"]:
+        by_pos.setdefault(pos, []).append(lift)
+    for pos, lifts in by_pos.items():
+        for lift, arch in zip(lifts, draft_classes.star_archetypes(lg, pos, len(lifts))):
+            pipe = lg.pipeline.get(POS_GROUP[pos], 0.0)
+            pa = PA_MEAN + PA_POS_OFFSET[pos] + pipe + lift + random.gauss(0, 6)
+            age, ca, pa, prof = make(pos, pa, random.choices([21, 22, 23], weights=[45, 45, 10], k=1)[0])
+            out.append(_prospect(lg, pos, age, ca, pa, prof, archetype=arch))
+    for i in range(len(out), DRAFTABLE + CAMP_BODIES):
+        pos = random.choices(positions, weights=weights, k=1)[0]
+        pipe = lg.pipeline.get(POS_GROUP[pos], 0.0)
+        if i >= DRAFTABLE:
+            pa = random.gauss(CAMP_PA[0] + PA_POS_OFFSET[pos], CAMP_PA[1])
+        else:
+            pa = random.gauss(PA_MEAN + PA_POS_OFFSET[pos] + strength + pipe + ident["lift"].get(pos, 0.0), PA_SD)
+            if random.random() < ELITE_CHANCE * ident["elite"].get(pos, 1.0):
+                pa += random.uniform(22, 45)      # elite ceiling
+        age, ca, pa, prof = make(pos, pa)
         out.append(_prospect(lg, pos, age, ca, pa, prof))
     out += sleepers(lg, strength)
     import staff as staff_mod
@@ -120,13 +146,22 @@ def generate_class(lg):
         return sum(staff_mod.draft_view(p)) * 0.5 + POSITION_VALUE[p.position] * 18 \
             + random.gauss(0, 9) - (p.age - 21) * 2 \
             - {"K": 22, "P": 22, "FB": 12}.get(p.position, 0)      # as every club's board does
-    ranked = sorted(out, key=consensus, reverse=True)
+    score = {p: consensus(p) for p in out}
+    # Only so many jobs open at a position: the more prospects already ahead of him there, the later he is
+    # projected. Without this a deep quarterback class would put ten of them in the first round.
+    ahead = {}
+    for p in sorted(out, key=score.get, reverse=True):
+        n = ahead[p.position] = ahead.get(p.position, 0) + 1
+        each, most = CROWD.get(p.position, CROWD_ANY)
+        score[p] -= min(most, each * max(0, n - FIRST_ROUND_JOBS.get(p.position, 32)))
+    ranked = sorted(out, key=score.get, reverse=True)
     for i, p in enumerate(ranked):
         p.proj_rank = i + 1
         p.proj_round = min(8, i // 32 + 1)
     import reputation
     reputation.prospect_hype(lg, ranked)           # draft-board talk and college stars
     lg.draft_class = ranked
+    draft_classes.record(lg, ranked, ident)        # the media name the class
     staff_mod.reset_scouting(lg)
     return ranked
 
@@ -205,13 +240,15 @@ def make_pick(lg, abbr, player):
     rnd, pick, _ = lg.draft_order[lg.draft_index]
     team = lg.teams[abbr]
     lg.draft_class.remove(player)
-    player.draft = {"year": lg.year, "round": rnd, "pick": pick, "team": abbr}
+    player.draft = {"year": lg.year + 1, "round": rnd, "pick": pick, "team": abbr}
     player.contract = make_contract(rookie_salary(pick, lg.salary_cap), 4, lg.year)
     player.on_rookie_deal = True
     team.add_player(player)
     lg.draft_log.append((rnd, pick, abbr, player.id, player.name, player.position))
     import front_office as fo
     fo.record_pick(lg, team, player, rnd, pick)
+    import draft_classes
+    draft_classes.note_pick(lg, player, pick)
     lg.draft_index += 1
     if rnd == 1 or abbr == lg.user_abbr:
         lg.add_news("Draft", f"Pick {pick} (Rd {rnd}): {team.full_name} select "

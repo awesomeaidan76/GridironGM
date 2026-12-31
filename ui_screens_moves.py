@@ -6,6 +6,7 @@ from PyQt6.QtWidgets import (QComboBox, QHBoxLayout, QLabel, QListWidget, QListW
                              QPushButton, QVBoxLayout, QWidget)
 
 import draft as draft_mod
+import draft_classes
 import roster_rules as rr
 import staff as staff_mod
 import free_agency as fa
@@ -68,6 +69,11 @@ class DraftScreen(Screen):
         self.auto_btn.clicked.connect(self._auto)
         row.addWidget(self.auto_btn)
         lay.addLayout(row)
+        self.class_lbl = QLabel()
+        self.class_lbl.setTextFormat(Qt.TextFormat.RichText)
+        self.class_lbl.setWordWrap(True)
+        self.class_lbl.setObjectName("sub")
+        lay.addWidget(self.class_lbl)
         self.outer.addWidget(clock)
         self.outer.setSpacing(1)
         body.addWidget(self.table, 1)
@@ -133,6 +139,11 @@ class DraftScreen(Screen):
             focus_n = len(getattr(user, "scout_focus", []))
             self.set_subtitle(f"{lg.year + 1} class · {len(cls)} prospects · focus list {focus_n}/"
                               f"{staff_mod.FOCUS_LIMIT} · scouts in {', '.join(s.region for s in user.scouts)}")
+        rec = draft_classes.current(lg) if cls else None
+        self.class_lbl.setVisible(rec is not None)
+        if rec:
+            self.class_lbl.setText(f"<b style='color:{T('text')}'>{rec['label']}</b>: {rec['blurb']}")
+            self.class_lbl.setToolTip("What the media make of this class from their draft board. They can be wrong.")
         cols = DRAFT_VIEWS[self.view]
         if self.table.columns != cols:
             self.table.set_columns(cols)
@@ -162,7 +173,10 @@ class DraftScreen(Screen):
             }
             rows.append([made[k]() for k in cols])
             keys.append(p.id)
-        self.card.pick_first = lg.phase != "draft"        # on draft day only a clicked man can be drafted
+        if lg.phase == "draft" and self.card.pick_first:  # on draft day only a clicked man can be drafted,
+            self.table.clearSelection()                   # not one left on the card from the season
+            self.table.setCurrentCell(-1, -1)
+        self.card.pick_first = lg.phase != "draft"
         self.card.fill(rows, keys)
         # Clock
         cur = draft_mod.current_pick(lg)

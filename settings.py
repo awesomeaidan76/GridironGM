@@ -70,6 +70,8 @@ SPEC = {
     "bust_rate":           (1.0, "Development", "Bust and veteran drop-off frequency", "float", (0.0, 3.0, 0.1)),
     "retirement_age_shift": (0, "Development", "Retirement age shift (years)", "int", (-4, 4, 1)),
     "draft_class_strength": (1.0, "Development", "Draft class strength", "float", (0.5, 1.5, 0.05)),
+    "draft_class_variety": (1.0, "Development", "How different draft classes are (0 = all alike)", "float",
+                            (0.0, 2.0, 0.1)),
 
     # ── AI behaviour ─────────────────────────────────────────────────────────
     "ai_trade_willingness": (1.0, "AI", "AI trade willingness", "float", (0.0, 2.0, 0.1)),
