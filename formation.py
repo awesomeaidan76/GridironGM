@@ -12,21 +12,21 @@ from position_fit import RETURN_SLOTS
 # Across: the line stands shoulder to shoulder at the ball, tight ends next to the tackles, receivers split wide.
 # Down, on offense: 0 is the line of scrimmage at the top, and nobody stands past it. On defense 1 is the line, at
 # the bottom. ON and OFF: seven men on the line, everybody else a step or more behind it.
-ON, OFF = 0.0, 0.17
+ON, OFF = 0.0, 0.19
 LINE = [("OT", "LT", 0.28, ON), ("IOL", "LG", 0.39, ON), ("IOL", "C", 0.50, ON), ("IOL", "RG", 0.61, ON),
         ("OT", "RT", 0.72, ON)]
-QB, RB = ("QB", "QB", 0.50, 0.42), ("RB", "RB", 0.50, 0.84)
+QB, RB = ("QB", "QB", 0.50, 0.50), ("RB", "RB", 0.50, 1.0)
 X, Z, Z_ON = ("WR", "WR X", 0.06, ON), ("WR", "WR Z", 0.94, OFF), ("WR", "WR Z", 0.94, ON)
 SLOT, SLOT2 = ("SLOT", "Slot", 0.17, OFF), ("SLOT", "Slot 2", 0.83, OFF)
 TE, TE2, TE2_ON = ("TE", "TE", 0.83, ON), ("TE", "TE 2", 0.17, OFF), ("TE", "TE 2", 0.17, ON)
 TE3 = ("JTE", "TE 3", 0.94, OFF)
-FB = ("FB", "FB", 0.39, 0.63)
+FB = ("FB", "FB", 0.39, 0.74)
 FRONT = [("DT", "DT", 0.42, 1.0), ("DT", "DT", 0.58, 1.0), ("EDGE", "Edge", 0.25, 1.0), ("EDGE", "Edge", 0.75, 1.0)]
 RUSH = [("RDT", "DT", 0.42, 1.0), ("RDT", "DT", 0.58, 1.0), ("RE", "Edge", 0.25, 1.0), ("RE", "Edge", 0.75, 1.0)]
-CORNERS = [("CB", "CB", 0.06, 0.72), ("CB", "CB", 0.94, 0.72)]
+CORNERS = [("CB", "CB", 0.06, 0.64), ("CB", "CB", 0.94, 0.64)]
 SAFETIES = [("S", "S", 0.32, 0.0), ("S", "S", 0.68, 0.0)]
-SUB_LB = [("SUBLB", "LB", 0.40, 0.52), ("SUBLB", "LB", 0.60, 0.52)]
-NICKEL = ("NCB", "Nickel", 0.80, 0.58)
+SUB_LB = [("SUBLB", "LB", 0.40, 0.45), ("SUBLB", "LB", 0.60, 0.45)]
+NICKEL = ("NCB", "Nickel", 0.80, 0.50)
 
 # unit: [(name, what it is, the men)]
 FORMATIONS = {
@@ -41,35 +41,35 @@ FORMATIONS = {
         ("13", "One back, three tight ends",
          [QB] + LINE + [RB, TE, TE2, TE3, X]),
         ("3rd down", "Passing downs, with the third-down back",
-         [QB] + LINE + [("3DRB", "3rd RB", 0.64, 0.42), TE, X, Z, SLOT]),
+         [QB] + LINE + [("3DRB", "3rd RB", 0.64, 0.50), TE, X, Z, SLOT]),
         ("Goal line", "Two backs, three tight ends, with the power back",
-         [QB] + LINE + [("PWRB", "Power", 0.50, 0.84), TE, TE2_ON, TE3, FB]),
+         [QB] + LINE + [("PWRB", "Power", 0.50, 1.0), TE, TE2_ON, TE3, FB]),
     ],
     "def": [
         ("Base", "Against two receivers",
-         FRONT + [("LB", "LB", 0.28, 0.52), ("LB", "LB", 0.50, 0.52), ("LB", "LB", 0.72, 0.52)] + CORNERS + SAFETIES),
+         FRONT + [("LB", "LB", 0.28, 0.45), ("LB", "LB", 0.50, 0.45), ("LB", "LB", 0.72, 0.45)] + CORNERS + SAFETIES),
         ("Nickel", "Against three receivers",
          FRONT + SUB_LB + CORNERS + [NICKEL] + SAFETIES),
         ("Big nickel", "A third safety instead of the nickel corner",
-         FRONT + SUB_LB + CORNERS + SAFETIES + [("S3", "S 3", 0.80, 0.58)]),
+         FRONT + SUB_LB + CORNERS + SAFETIES + [("S3", "S 3", 0.80, 0.50)]),
         ("Dime", "Against four receivers",
-         FRONT + [("SUBLB", "LB", 0.50, 0.52)] + CORNERS
-         + [NICKEL, ("NCB", "Dime", 0.20, 0.58)] + SAFETIES),
+         FRONT + [("SUBLB", "LB", 0.50, 0.45)] + CORNERS
+         + [NICKEL, ("NCB", "Dime", 0.20, 0.50)] + SAFETIES),
         ("Pass rush", "Passing downs, with the pass-rush line",
          RUSH + SUB_LB + CORNERS + [NICKEL] + SAFETIES),
         ("Goal line", "Everybody big near the goal line",
          [("DT", "DT", 0.37, 1.0), ("DT", "DT", 0.50, 1.0), ("DT", "DT", 0.63, 1.0), ("EDGE", "Edge", 0.22, 1.0),
-          ("EDGE", "Edge", 0.78, 1.0), ("LB", "LB", 0.28, 0.52), ("LB", "LB", 0.50, 0.52), ("LB", "LB", 0.72, 0.52)]
+          ("EDGE", "Edge", 0.78, 1.0), ("LB", "LB", 0.28, 0.45), ("LB", "LB", 0.50, 0.45), ("LB", "LB", 0.72, 0.45)]
          + CORNERS + [("S", "S", 0.50, 0.0)]),
     ],
     "st": [
         ("Special teams", "Kickers and returners",
-         [("KR", "KR", 0.35, 0.05), ("PR", "PR", 0.65, 0.05),
-          ("K", "Kicker", 0.35, 0.85), ("P", "Punter", 0.65, 0.85)]),
+         [("KR", "KR", 0.35, 0.0), ("PR", "PR", 0.65, 0.0),
+          ("K", "Kicker", 0.35, 1.0), ("P", "Punter", 0.65, 1.0)]),
     ],
 }
 BASE_34 = [("DT", "Nose", 0.50, 1.0), ("EDGE", "Edge", 0.30, 1.0), ("EDGE", "Edge", 0.70, 1.0),
-           ("LB", "LB", 0.20, 0.60), ("LB", "LB", 0.40, 0.52), ("LB", "LB", 0.60, 0.52), ("LB", "LB", 0.80, 0.60)] \
+           ("LB", "LB", 0.20, 0.52), ("LB", "LB", 0.40, 0.45), ("LB", "LB", 0.60, 0.45), ("LB", "LB", 0.80, 0.52)] \
     + CORNERS + SAFETIES
 
 

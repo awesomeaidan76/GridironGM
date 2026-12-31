@@ -266,24 +266,27 @@ class Field(QWidget):
         gaps = [abs(x2 - x) for _s, x, y in self.spots for _s2, x2, y2 in self.spots
                 if x2 != x and abs(y2 - y) < 0.25]
         edge = min(min(x, 1 - x) for _s, x, _y in self.spots)
-        cw = min(118, int(w * min(gaps + [0.25])) - 4, int(w * edge * 2) - 6)
-        face = max(34, min(60, int(h * 0.078)))
-        above, below = {"off": (30, 10), "def": (12, 26)}.get(self.unit, (12, 12))
+        cw = min(150, int(w * min(gaps + [0.25])) - 4, int(w * edge * 2) - 6)
+        face = max(34, min(84, cw - 8, int(h * 0.105)))
         for spot, _x, _y in self.spots:
             spot.face_size = face
+        # The formation, with its line of scrimmage, fills the field between even margins at the top and bottom
+        margin, line = max(12, int(h * 0.055)), 0 if self.unit == "st" else 16
+        above = margin + (line if self.unit == "off" else 0)
+        below = margin + (line if self.unit == "def" else 0)
         tall = max(spot.full_height() for spot, _x, _y in self.spots)
         rows = {y: int(above + (h - above - below - tall) * y) for _s, _x, y in self.spots}
+        boxes = []
         for spot, x, y in self.spots:
             left = max(3, min(w - cw - 3, int(w * x - cw / 2)))
             under = [rows[y2] for _s, x2, y2 in self.spots if y2 > y and abs(x2 - x) * w < cw + 4]
             limit = (min(under) - 5 if under else h - below) - rows[y]
-            spot.setGeometry(left, rows[y], cw, spot.fit_to(face, limit))
-        if self.unit == "off":
-            self.los = above - 8
-        elif self.unit == "def":
-            self.los = h - below + 8
-        else:
-            self.los = None
+            boxes.append((spot, left, rows[y], spot.fit_to(face, limit)))
+        # Men with fewer backups are shorter: share out what that leaves
+        down = (h - below - max(top + high for _s, _l, top, high in boxes)) // 2
+        for spot, left, top, high in boxes:
+            spot.setGeometry(left, top + down, cw, high)
+        self.los = {"off": above + down - 9, "def": h - below - down + 9}.get(self.unit)
 
     def paintEvent(self, event):
         q = QPainter(self)
