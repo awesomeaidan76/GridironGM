@@ -126,3 +126,29 @@ if __name__ == "__main__":
         if name.startswith("test_"):
             fn()
             print("ok", name)
+
+
+def test_fit_moves_game_day_form_by_who_runs_the_side():
+    """A share of the fit edge reaches the field, read from the system the club plays, and the slider scales it."""
+    import engine
+    from settings import settings
+    lg = league()
+    t, opp = list(lg.teams.values())[:2]
+    sim = engine.GameSim(t, opp)
+    p = max((p for p in t.roster if p.position == "RB"), key=lambda p: abs(so.delta(p, t)))
+    keep = t.coach.off_scheme
+    try:
+        for scheme in ("Power Run", "Air Raid"):
+            t.coach.off_scheme = scheme          # the coordinator's system where he runs the offense
+            assert abs(sim._fit_form(p, t) - engine.FIT_FORM * so.delta_for(p, scheme)) < 1e-9
+        assert sim._fit_form(p, t) != 0.0
+        old = settings["scheme_fit_strength"]
+        settings.set("scheme_fit_strength", 0.0)
+        try:
+            assert sim._fit_form(p, t) == 0.0
+        finally:
+            settings.set("scheme_fit_strength", old)
+        k = next(p for p in t.roster if p.position == "K")
+        assert sim._fit_form(k, t) == 0.0
+    finally:
+        t.coach.off_scheme = keep

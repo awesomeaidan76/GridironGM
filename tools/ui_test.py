@@ -681,7 +681,7 @@ def main():
     for r in range(3):
         drs.table.selectRow(r)
         drs._focus()
-    for view in ("combine", "college", "board"):
+    for view in ("combine", "homework", "college", "board"):
         drs._set_view(view)
         drs.table.selectRow(0)
     step("scouting focus")

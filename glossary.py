@@ -138,8 +138,9 @@ RATING_DESC = [
      "the roles the system wants, so a versatile receiving back who is a 90 in general can be an 83 in a power-run "
      "offense and a 94 in an Air Raid. A good fit adds at most about 6 points, a poor fit costs at most about 10, "
      "and positions a system has no special demands at (and kickers) read their usual OVR. It is the staff's "
-     "opinion of fit from his real attributes: on the field he plays those attributes, and the play calls a "
-     "system makes are what reward the fit. CPU coaches lean on it when they order the depth chart, and front "
+     "opinion of fit from his real attributes, and part of it shows on the field: a man who suits the system is "
+     "called into the plays he does best and plays a little above himself, a poor fit a little below (about a "
+     "third of the gap the number shows, set by the Scheme fit on the field slider). CPU coaches lean on it when they order the depth chart, and front "
      "offices when they value trades, free agents and draft prospects (most of all where the coach runs football "
      "operations). It changes whenever he moves clubs or his club hires a coach with a different system."),
     ("Playing out of position", "Anyone can be put at any slot on the depth chart. His rating there (Slot OVR) "
@@ -201,6 +202,19 @@ RATING_DESC = [
      "future starters underneath. Most go in the late rounds or undrafted, and many never get their chance. Scouting "
      "a prospect thoroughly shows you part of it. Once he is on your roster your coaches see what they have; other "
      "clubs catch on after a season or two."),
+    ("Pre-draft visits", "Between the end of the season and the draft you can bring in 30 prospects. An interview shows what a man "
+     "is really like, your doctors look at him again, and your scouts learn a little more about his game. Other clubs do the "
+     "same with their own lists. Your scouts use any visits you leave. Draft > Interviews and medicals."),
+    ("Character and trouble", "Work ethic decides much of how a young player develops, and a short fuse brings penalties, "
+     "headlines and friction. Clubs let a prospect with a red flag slide, cautious ones further than gamblers. Players "
+     "suspended by their college often are poor workers or hotheads. An arrest without a charge scares clubs too, but says "
+     "nothing about the player."),
+    ("Medical grades", "A long injury in college may heal completely, or leave that part of the body likelier to go again for his "
+     "whole career. Doctors read it from an exam and can be wrong both ways. A player who failed his physical can still "
+     "have a career, and is often there much later than his talent says."),
+    ("When scouts disagree", "Every scout has his own view of how good a prospect can be. Your club's estimate stays the same; a "
+     "split tells you how sure to be of it. Good judges of potential, and the scout who covers his region, are right more "
+     "often, and now and then one of them sees a sleeper everybody else has missed."),
     ("Tiers", "Elite 90+, Pro Bowl 84-89, Starter 76-83, Rotation 71-75, Backup 65-70, Fringe below 65."),
     ("Team ratings (OVR / OFF / DEF)", "A club's standing in its own league this season, built from its starters "
      "at every position. 74 is the league's average club in each unit; a few points either way is a small edge, "
@@ -976,7 +990,18 @@ COLUMN_DESC = {
            "edge in close playing-time calls.",
     "Hype": "How famous he is before he plays a down: draft-board talk, and national fame for a College Player of "
             "the Year or an All-American. Fame from college fades if he does not play well.",
-    "Personality": "How the staff read his character: work ethic, temperament and ambition.",
+    "Personality": "How the staff read his character: work ethic, temperament and ambition. For a prospect it is only what "
+                   "they have heard; a visit brings it closer to the truth.",
+    "Character": "Your staff's verdict on what a prospect is like: Model pro, High character, No concerns, Questions or Red "
+                 "flag. Before a visit it rests on what his school says and leans toward ordinary. A star means he was in "
+                 "trouble in college. They can be wrong.",
+    "Medical": "Your doctors' grade from the combine: Cleared, Minor concern, Major concern or Failed. Only a long injury in "
+               "college raises a doubt. They look again on a visit, and other clubs' doctors may disagree.",
+    "Scouts": "Whether your scouts agree on how good he can be: Agree, Mixed (5 to 9 rating points between the highest and the "
+              "lowest) or Split (10 or more). Hover for each man's number.",
+    "Visit": "Whether you brought him in before the draft.",
+    "Arguments": "Won and lost: when your scouts were split on a prospect, who turned out right three seasons later, the one "
+                 "highest on him or the one lowest.",
     "Archetype": "The kind of player he is at his position (for example Power Back or Slot Receiver).",
     "Arch": "The kind of player he is at his position (for example Power Back or Slot Receiver).",
     "Role": "His best role at his position and his rating in it.",
@@ -1288,6 +1313,9 @@ SETTING_DESC = {
         "travel cost (rest after a bye still counts).",
     "home_field_strength": "Crowd noise, travel and familiarity. 1 is about the NFL's real edge, about two "
         "points in an average stadium (more in a loud one, less in a quiet one); 0 removes it, 2 doubles it.",
+    "scheme_fit_strength": "How much a player's fit with his club's system (his scheme overall against his overall) "
+        "changes how he plays: a man who suits the system is called into the plays he does best. 1 gives about a "
+        "quarter of an attribute point per point of fit; 0 makes fit only the staff's opinion.",
     "game_randomness": "How far players and units stray from their usual level on the day. Higher means more upsets, lower "
         "lets the stronger roster win more often.",
     "momentum": "How much big plays and scores lift one sideline and rattle the other for the next few plays. 0 turns "

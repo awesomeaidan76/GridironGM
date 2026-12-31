@@ -53,7 +53,7 @@ def test_match_engine_readings_cover_measurable_sliders():
     engine_keys = {k for k, v in SPEC.items() if v[1] == "Match Engine"}
     assert set(gl.SETTING_READINGS) <= engine_keys
     # Only effects with no single league figure go without a reading
-    assert engine_keys - set(gl.SETTING_READINGS) == {"weather", "momentum", "streakiness", "fatigue_rate",
+    assert engine_keys - set(gl.SETTING_READINGS) == {"weather", "momentum", "streakiness", "fatigue_rate", "scheme_fit_strength",
                                                       "fatigue_effect"}
     # With no games played, the NFL figure is still shown
     assert gl.setting_reading("sack_rate", {}, "").startswith("NFL: about")

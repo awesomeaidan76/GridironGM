@@ -145,9 +145,9 @@ def attr_cell(v):
 
 
 
-def personality(p):
-    """FM-style personality description from hidden traits."""
-    h = p.hidden
+def personality(p, h=None):
+    """FM-style personality description from hidden traits (`h`: the traits as a club believes them)."""
+    h = h or p.hidden
     w, t, a, amb, c, bg = (h.get("work_rate", 50), h.get("temperament", 50),
                            h.get("adaptability", 50), h.get("ambition", 50),
                            h.get("consistency", 50), h.get("big_game", 50))

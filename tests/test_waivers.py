@@ -163,12 +163,15 @@ def test_a_whole_year_stays_legal():
         season.advance(lg)
     assert lg.ps_build and waivers.wire(lg)
     size = settings["roster_size"]
-    season.advance(lg)
-    assert not lg.ps_build
-    for t in lg.teams.values():
-        assert fa.active_count(t) <= size and len(rr.practice_squad(t)) <= rr.ps_size()
-        if t.abbr != "DAL":
-            assert len(rr.practice_squad(t)) >= rr.ps_size() - 3
+    # Squads are full before kickoff. That week's injuries and signings may thin one out; it is topped up before the next game
+    for _ in range(2):
+        waivers.run(lg)
+        assert not lg.ps_build
+        for t in lg.teams.values():
+            assert fa.active_count(t) <= size and len(rr.practice_squad(t)) <= rr.ps_size()
+            if t.abbr != "DAL":
+                assert len(rr.practice_squad(t)) >= rr.ps_size() - 3, t.abbr
+        season.advance(lg)
     ids = [p.id for t in lg.teams.values() for p in t.roster] + [p.id for p in lg.free_agents]
     assert len(ids) == len(set(ids))                 # nobody in two places
     assert all(p.contract for t in lg.teams.values() for p in t.roster)

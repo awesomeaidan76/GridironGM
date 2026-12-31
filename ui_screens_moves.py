@@ -9,6 +9,7 @@ from PyQt6.QtWidgets import (QComboBox, QHBoxLayout, QLabel, QListWidget, QListW
 import draft as draft_mod
 import college
 import draft_classes
+import homework
 import roster_rules as rr
 import staff as staff_mod
 import tenders
@@ -23,7 +24,7 @@ from ratings import POSITIONS
 from settings import settings
 from ui_screens_club import Screen, POS_GROUP_FILTERS, pos_matches
 from ui_art import badge_icon, face_icon
-from ui_card import PlayerCard, combine, interest, prospect_view
+from ui_card import PlayerCard, combine, homework_cells, interest, prospect_view
 from ui_menu import ShortLabel, label, panel
 from ui_theme import GAP, T, accent
 from ui_widgets import (DataTable, MeterBar, ovr_cell, fit_cell, speed_cell, cell, confirm, filter_chips, info,
@@ -35,23 +36,27 @@ from ui_widgets import (DataTable, MeterBar, ovr_cell, fit_cell, speed_cell, cel
 DRAFT_VIEWS = {
     "board": ["Rank", "Name", "Pos", "Age", "Proj", "OVR est", "POT est", "Speed", "Your Sch", "Hype", "Scouted", "College"],
     "combine": ["Rank", "Name", "Pos", "Age", "OVR est", "40yd", "Bench", "Vert", "Archetype", "Personality", "Region"],
+    "homework": ["Rank", "Name", "Pos", "Age", "Proj", "OVR est", "POT est", "Character", "Medical", "Scouts", "Visit"],
     "college": ["Rank", "Name", "Pos", "Age", "OVR est", "College", "Conf", "Record", "GP", "Last Season", "Production",
                 "In Context"],
 }
 
 
+HOMEWORK_COLS = ("Character", "Medical", "Scouts", "Visit")
 COLLEGE_COLS = ("Conf", "Record", "GP", "Last Season", "Production", "In Context")
 
 # Everything your scouts can tell about a prospect, for the column chooser
 DRAFT_COLUMNS = [(c, "Board") for c in ("Rank", "Name", "Pos", "Age", "College", "Region", "Proj", "Hype")] + \
                 [(c, "Scouting") for c in ("OVR est", "POT est", "Your Sch", "Speed", "Scouted", "Archetype",
                                            "Personality")] + \
+                [(c, "Homework") for c in HOMEWORK_COLS] + \
                 [(c, "Combine") for c in ("Ht", "Wt", "40yd", "Bench", "Vert")] + \
                 [(c, "College") for c in COLLEGE_COLS]
 
 # Left out first when the window is narrow; the card beside the board shows them all
 DRAFT_OPTIONAL = {"board": (("College",), ("Scouted",), ("Hype",), ("Speed",), ("Proj",), ("Your Sch",)),
                   "combine": (("Region",), ("Personality",), ("Archetype",)),
+                  "homework": (("Proj",), ("Age",), ("Visit",)),
                   "college": (("Record",), ("Conf",), ("GP",), ("In Context",))}
 
 
@@ -93,7 +98,7 @@ class DraftScreen(Screen):
         tops.addWidget(chips)
         tops.addStretch(1)
         views, get_view = filter_chips([("board", "Board"), ("college", "College production"),
-                                        ("combine", "Combine and character")], self._set_view,
+                                        ("combine", "Combine"), ("homework", "Interviews and medicals")], self._set_view,
                                        state_key="draft_view")
         self.view = get_view()
         tops.addWidget(views)
@@ -151,6 +156,16 @@ class DraftScreen(Screen):
         self.focus_btn.setToolTip("Your scouts prioritise focus prospects every week (up to 12)")
         self.focus_btn.clicked.connect(self._focus)
         self.card.extra.addWidget(self.focus_btn)
+        self.visit_btn = QPushButton("Bring In for a Visit")
+        self.visit_btn.setToolTip(f"Interview him and let your doctors look again. {homework.VISITS} visits a year, between the "
+                                  "end of the season and the draft. Your scouts use any you leave.")
+        self.visit_btn.clicked.connect(self._visit)
+        self.card.extra.addWidget(self.visit_btn)
+        self.rest_btn = QPushButton("Let Scouts Choose the Rest")
+        self.rest_btn.setToolTip("Your scouts fill the visits you have left: men who could be there for your picks, above all "
+                                 "those with a question over them.")
+        self.rest_btn.clicked.connect(self._visit_rest)
+        self.card.extra.addWidget(self.rest_btn)
         self.pick_btn = QPushButton("Draft Selected Player")
         self.pick_btn.setObjectName("primary")
         self.pick_btn.clicked.connect(self._pick)
@@ -168,6 +183,12 @@ class DraftScreen(Screen):
         self.focus_btn.setEnabled(p is not None)
         self.focus_btn.setText("Remove from Scouting Focus" if p is not None and
                                p.id in (getattr(self.user, "scout_focus", None) or []) else "Add to Scouting Focus")
+        left = homework.visits_left(self.lg, self.user)
+        seen = p is not None and homework.visited(self.lg, self.user, p)
+        self.visit_btn.setVisible(homework.is_open(self.lg))
+        self.rest_btn.setVisible(homework.is_open(self.lg) and left > 0)
+        self.visit_btn.setEnabled(p is not None and not seen and left > 0)
+        self.visit_btn.setText("Has Been In for a Visit" if seen else f"Bring In for a Visit ({left} Left)")
         self.pick_btn.setText(f"Draft {p.name}" if p is not None else "Draft Selected Player")
         self.pick_btn.setEnabled(p is not None and self._on_clock())
 
@@ -198,6 +219,8 @@ class DraftScreen(Screen):
                                    + "".join(f" Part of {n[0].lower() + n[1:]}."
                                              for n in draft_classes.era_names(lg, lg.year + 1)))
             self.class_lbl.setToolTip("What the media make of this class from their draft board. They can be wrong.")
+        # Hidden before the table is filled: the reports need its room
+        self.picks_side.setVisible(bool(lg.draft_order) and (lg.phase == "draft" or self.view != "homework"))
         cols = self.colset.columns(self.view)
         if self.table.columns != cols:
             self.table.set_columns(cols)
@@ -211,6 +234,7 @@ class DraftScreen(Screen):
             c = combine(lg, p)
             on = p.id in focus
             cc = college_cells(lg, user, p) if any(k in COLLEGE_COLS for k in cols) else {}
+            hc = homework_cells(lg, user, p) if any(k in HOMEWORK_COLS for k in cols) else {}
             honour = p.college_honour if college.season_done(lg, p) else None
             made = {
                 "Rank": lambda: cell(p.proj_rank, p.proj_rank),
@@ -225,7 +249,9 @@ class DraftScreen(Screen):
                 "40yd": lambda: cell(f"{c['forty']:.2f}" if c.get("forty") else "—", c.get("forty", 99)),
                 "Bench": lambda: cell(c.get("bench", "—"), c.get("bench", 0)),
                 "Vert": lambda: cell(f"{c['vertical']:.1f}" if c.get("vertical") else "—", c.get("vertical", 0)),
-                "Archetype": lambda: p.archetype or "", "Personality": lambda: personality(p),
+                "Archetype": lambda: p.archetype or "", "Personality": lambda: personality(p, homework.seen_traits(lg, user, p)),
+                "Character": lambda: hc["character"], "Medical": lambda: hc["medical"], "Scouts": lambda: hc["scouts"],
+                "Visit": lambda: hc["visit"],
                 "Conf": lambda: cc["conf"], "Record": lambda: cc["record"], "GP": lambda: cc["gp"],
                 "Last Season": lambda: cc["last"], "Production": lambda: cc["prod"], "In Context": lambda: cc["context"],
                 "Ht": lambda: cell(p.height_str, p.height), "Wt": lambda: p.weight,
@@ -261,7 +287,6 @@ class DraftScreen(Screen):
         self.pick_btn.setVisible(drafting)
         self.auto_btn.setVisible(drafting)
         self.sim_btn.setVisible(drafting)
-        self.picks_side.setVisible(bool(lg.draft_order))
         self.log_box.setVisible(bool(lg.draft_log))
         self.auto_btn.setEnabled(on_clock)
         self.sim_btn.setEnabled(lg.phase == "draft" and cur is not None and not on_clock)
@@ -286,6 +311,19 @@ class DraftScreen(Screen):
         ok, msg = staff_mod.toggle_focus(self.lg, self.user, pid)
         if not ok:
             info(self, "Scouting", msg)
+        self.refresh()
+
+    def _visit(self):
+        p = next((x for x in self.lg.draft_class if x.id == self.table.selected_key()), None)
+        if p is None:
+            return
+        ok, msg = homework.invite(self.lg, self.user, p)
+        if not ok:
+            info(self, "Visits", msg)
+        self.refresh()
+
+    def _visit_rest(self):
+        homework.staff_visits(self.lg, self.user)
         self.refresh()
 
     def _pick(self):

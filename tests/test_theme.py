@@ -32,6 +32,13 @@ def test_text_is_readable_on_every_panel():
                 assert ratio >= 4.5, f"{theme}: {name} on {panel} is {ratio:.2f}:1"
 
 
+def test_button_text_is_readable():
+    for theme, p in PALETTES.items():
+        for name in ("text", "text2", "bad"):
+            for face in ("btn", "btn_hover"):
+                assert contrast(p[name], p[face]) >= 4.5, (theme, name, face)
+
+
 def test_color_blind_palette():
     """Readable like the standard one, and still different from each other in red-green color blindness."""
     def seen(color):                      # what is left without the red-green signal: blue against yellow, and light

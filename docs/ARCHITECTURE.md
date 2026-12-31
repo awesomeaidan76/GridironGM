@@ -52,8 +52,8 @@ from it and call its commands.
 **The look.** `ui_theme.py` holds every color, the spacing constants (`PAGE`, `ROW`, `GAP`, `PAD`) and the
 stylesheet; screens never write their own color or gap numbers. Two palettes, dark (default) and light, share
 the same keys. All text is at least 4.5:1 against the panels (`tests/test_theme.py`). Fonts are bundled in
-`assets/fonts` (Gridiron Text, built from Inter with equal-width digits, for reading; Gridiron Display, built
-from Plus Jakarta Sans, for titles; both under the Open Font License) and small icons in `assets/icons`.
+`assets/fonts` (Gridiron Text, built from Archivo with equal-width Libre Franklin digits, for reading; Gridiron Display, the
+same design set wider, for titles; built by `tools/make_fonts.py`, under the Open Font License) and small icons in `assets/icons`.
 Tables go through `ui_widgets.DataTable`: name columns are never narrower than their longest name (the table
 scrolls sideways instead), headers line up with the values under them, and overall ratings are drawn as colored
 chips. `settings.LOOK_VERSION` moves people who never changed the old look to the new one and leaves their own
@@ -427,8 +427,13 @@ attributes judged by what one club's system asks for:
   6 higher in Air Raid; about one player in ten is 4+ below his OVR in his own club's system.
 - Positions a system names no roles at, and K/P, read their OVR. The edge is cached per scheme in
   `Player._fit_cache` (cleared by `recalc`), so it is cheap to call every week.
-- The edge comes from his real attributes and changes nothing in the match engine by itself (the engine
-  plays the attributes; the play calls a system makes are what reward a fit). It feeds:
+- On the field (`engine.GameSim._fit_form`): a share of the edge goes into his game-day form, `FIT_FORM` 0.25
+  attribute points per point of edge (about +1.5 for a perfect fit, -2.5 for the worst), times the
+  `scheme_fit_strength` setting (0 turns it off). The system is whoever runs that side (`scheme_for` reads
+  `Coach.off_scheme` / `def_scheme`, the coordinator's system where the head coach hands it over). Starters' fit
+  averages near zero (+0.0 to +0.3 over a league's first seasons), so league rates do not move: against main over
+  16 leagues x 3 seasons every league rate stayed within 0.5% and every count of big seasons within its noise.
+  No familiarity or learning-the-system effect (that is separate). It also feeds:
   CPU depth charts (`Team.depth_score`, `SCHEME_DEPTH` 0.5 of the edge at his own position, CPU clubs only),
   trade value (`front_office.player_mult`), free-agent shortlists (`front_office.market_offers`) and the
   draft board (`front_office.board_value`), all through `front_office.fit_ca` / `scheme_weight`
@@ -1021,7 +1026,7 @@ Reading it: `box_score`/`rank_class` give the box-score standing in the class (`
 `reads` gives the level the numbers imply put back in context (`adj`) and at face value (`raw`). A club's read
 (`club_read`) mixes them by its GM's analytics trait (`mix_of`) with an error that shrinks as it scouts him;
 `board_shift` moves its film estimate by `BOARD_WEIGHT` of the gap (times `INFORMATIVE` by position, at most
-`BOARD_MAX`) and docks `INJURY_DOCK` per college game missed (at most 4). The media board adds `media_points`; college
+`BOARD_MAX`). The media board adds `media_points`; college
 awards (`reputation.prospect_hype`) go to the best final seasons on paper (`honour_score`). Veterans without a career
 (new leagues, old saves) get one on demand (`ensure`), keeping their school. Measured on 6 drafts with and without
 `board_shift`: how well picks follow true potential and how many sleepers go drafted do not change beyond noise.
@@ -1278,6 +1283,22 @@ Rules and prices only; what CPU clubs want is in `front_office.py` (constants ne
 - The fifth-year option lives in the contract: `option` ("used" or "declined") and `next_salary`, which `negotiation.tick` turns into
   his salary when the option season starts. `negotiation.yearly` gives the cap hit of each season.
 - `tools/cap_probe.py` counts all of this over seasons.
+
+### Before the draft: `homework.py`
+
+- Truth, written with the class (`build_class`, own random numbers): `Player.college_trouble` (suspended, likelier for low work
+  rate and temperament; or arrested without a charge, which says nothing) and `Player.old_injury` (region and a lasting extra
+  risk, from a college injury of `SERIOUS`+ games). `injuries._recur` never lets that region fall below it.
+- What a club sees: `traits`/`read` (character, shrunk toward ordinary by the error left), `medical` (exam error around the old
+  injury's risk), both from a fixed draw per club and player, so a visit narrows the same view instead of rolling a new one.
+  Screens show an unsigned rookie's personality through `seen_traits`, never `Player.hidden`.
+- `League.visits`: `VISITS` a club from `season_end` to the first pick (`is_open`). CPU clubs choose in `combine_week`; the user's
+  scouts fill what he leaves in `draft_day`.
+- `board_points` moves a CPU club's board (`draft.board_value`), more for cautious GMs; `media_points` moves the media board for
+  what is public.
+- `opinions`/`split`: each scout's own number around the club's estimate, which stays as it was. `record_arguments` keeps every
+  club's splits of the class in `League.scout_calls`; `judge_arguments` settles them three seasons later (`Scout.right/wrong`).
+- `Player.draft_report`: what the user's staff believed on the day.
 
 ### Waivers and other clubs' practice squads: `waivers.py`
 

@@ -15,6 +15,7 @@ Each item is a plain dict:
 import bidding
 import coordinators
 import free_agency as fa
+import homework
 import identity
 import market
 import roster_rules as rr
@@ -267,6 +268,15 @@ def action_items(lg):
             "cap", 1, f"{fmt_money(-space)} over the salary cap",
             "Restructure deals, or release or trade players, to get under the cap.",
             [("go_finances", "Finances")]))
+
+    # Pre-draft visits
+    if homework.is_open(lg) and ph != "draft" and homework.visits_left(lg, team) > 0:
+        left = homework.visits_left(lg, team)
+        out.append(_item(
+            "visits", 3, f"{left} pre-draft visits left",
+            "Bring prospects in to learn what they are like and let your doctors look again. Your scouts use any you "
+            "leave when the draft begins.",
+            [("go_draft", "Draft")]))
 
     # Draft day
     if ph == "draft":

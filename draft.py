@@ -146,11 +146,13 @@ def generate_class(lg):
     out += sleepers(lg, strength, ident["sleepers"], styles)
     import college
     college.build_class(lg, out)                   # where each played and what he did there (own random numbers)
+    import homework
+    homework.build_class(lg, out)                  # trouble in college, injuries that never healed (its own too)
     import staff as staff_mod
     # Media consensus big board (with noise) -> projected round
     def consensus(p):
         return sum(staff_mod.draft_view(p)) * 0.5 + POSITION_VALUE[p.position] * 18 \
-            + random.gauss(0, 9) - (p.age - 21) * 2 + college.media_points(p) \
+            + random.gauss(0, 9) - (p.age - 21) * 2 + college.media_points(p) + homework.media_points(p) \
             - {"K": 22, "P": 22, "FB": 12}.get(p.position, 0)      # as every club's board does
     score = {p: consensus(p) for p in out}
     # Only so many jobs open at a position: the more prospects already ahead of him there, the later he is
@@ -226,11 +228,12 @@ def scouted_values(lg, team, p):
 def board_value(lg, team, p, needs):
     est_ca, est_pa = scouted_values(lg, team, p)
     import college
+    import homework
     shift = college.board_shift(lg, team, p, est_ca)     # what his college career adds to the film
     est_ca, est_pa = est_ca + shift, est_pa + shift * 0.5
     if getattr(team, "gm", None) is not None:
         import front_office as fo
-        return fo.board_value(lg, team, p, needs, est_ca, est_pa)
+        return fo.board_value(lg, team, p, needs, est_ca, est_pa) + homework.board_points(lg, team, p)
     v = est_ca * 0.45 + est_pa * 0.55 + POSITION_VALUE[p.position] * 22 - (p.age - 21) * 2.0
     v += needs.get(p.position, 0) * 9
     if p.position in ("K", "P"):
@@ -249,6 +252,9 @@ def current_pick(lg):
 def make_pick(lg, abbr, player):
     rnd, pick, _ = lg.draft_order[lg.draft_index]
     team = lg.teams[abbr]
+    if abbr == lg.user_abbr:
+        import homework
+        player.draft_report = homework.report(lg, team, player)
     lg.draft_class.remove(player)
     player.draft = {"year": lg.year + 1, "round": rnd, "pick": pick, "team": abbr}
     player.contract = make_contract(rookie_salary(pick, lg.salary_cap), 4, lg.year)
