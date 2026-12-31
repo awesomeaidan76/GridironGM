@@ -7,6 +7,9 @@ gridiron_errors.log
 tools/_test_settings.json
 *.zip
 ui_state.json
+look.json
+look_find.json
+look.json.tmp
 tools/_test_ui_state.json
 graphics/
 build/

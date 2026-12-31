@@ -7,6 +7,7 @@ on:
   workflow_dispatch:          # the "Run workflow" button: a new app only when one is wanted
   pull_request:
     paths: ["app_paths.py", "app_check.py", "main.py", "shortcut.py", "gridiron.spec", "tools/build_app.py",
+            "look.py", "look_editor.py",
             ".github/workflows/windows-app.yml"]
 
 permissions:
@@ -38,6 +39,13 @@ jobs:
           $p = Start-Process "dist\Gridiron GM\Gridiron GM.exe" -ArgumentList "--check", "$pwd\check" -PassThru
           if (-not $p.WaitForExit(300000)) { $p.Kill(); Write-Output "It did not finish in 5 minutes." }
           if (Test-Path check\check.txt) { Get-Content check\check.txt }
+          if ($p.ExitCode -ne 0) { exit 1 }
+      - name: Start the Look Editor
+        shell: pwsh
+        run: |
+          $p = Start-Process "dist\Gridiron GM\Look Editor.exe" -ArgumentList "--check", "$pwd\check" -PassThru
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); Write-Output "It did not finish in 2 minutes." }
+          if (Test-Path check\look-editor.txt) { Get-Content check\look-editor.txt } else { exit 1 }
           if ($p.ExitCode -ne 0) { exit 1 }
       - uses: actions/upload-artifact@v4
         if: always()

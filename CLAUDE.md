@@ -27,6 +27,9 @@ stay UI-free (see `docs/ARCHITECTURE.md`).
 - Windows app: `python tools/build_app.py` on Windows (or `Build App.bat`, or GitHub > Actions > Windows app). Does this
   copy work (new league, every screen, save and load, ms per screen): `python main.py --check FOLDER`. Player files are
   found through `app_paths.HOME`, never `__file__`.
+- Look Editor (a separate program, never inside the game): `python look_editor.py`; its look.json and how the game
+  follows it: `python -m pytest tests/test_look.py`. A new text style (objectName) that should be editable gets a row
+  in `look.ROLES`, and its font rules come from there, not from the hand-written stylesheet.
 - Main menu summaries of saves (every phase, old and damaged files, no effect on the league):
   `python -m pytest tests/test_menu_summary.py` (~10 s). Icons are drawn by `python tools/make_icons.py`.
 - Drawn faces (same person, same face; no effect on the sim's random numbers): `python -m pytest tests/test_faces.py`.

@@ -13,7 +13,7 @@ import save_manager
 import shortcut
 import ui_art
 from app_paths import HOME
-from ui_main import MainWindow, apply_palette, log_error, ERROR_LOG
+from ui_main import MainWindow, apply_palette, log_error, watch_look, ERROR_LOG
 from ui_menu import LoadDialog, MainMenu, NewGameDialog
 
 
@@ -80,6 +80,7 @@ def main():
         import app_check
         return app_check.run(app, sys.argv[-1] if sys.argv[-1] != "--check" else os.path.join(HOME, "check"))
     sys.excepthook = _excepthook
+    watch_look(app)                               # changes saved in the Look Editor show at once
     app.setQuitOnLastWindowClosed(False)          # the menu closes before the game window opens
     lg, screen = choose_league()
     if lg is None:

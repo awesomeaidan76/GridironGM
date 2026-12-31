@@ -12,18 +12,21 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP = os.path.join(ROOT, "dist", "Gridiron GM")
-YOURS = ("saves", "graphics", "settings.json", "ui_state.json")
+YOURS = ("saves", "graphics", "settings.json", "ui_state.json", "look.json")
 README = """Gridiron GM
 ===========
 
 Double-click "Gridiron GM" to play. Python is not needed. Windows may warn about an unknown app the first
 time: choose "More info", then "Run anyway".
 
+"Look Editor" changes how the game looks: text sizes, bold and italic, fonts, colors and spacing. Save there and
+a running game changes at once. "Back to the game's own look" in the editor undoes it all.
+
 Keep this folder together, somewhere you can write to (your Desktop or Documents, not Program Files).
-Your saves, settings and pictures are kept here, in: saves, graphics, settings.json, ui_state.json.
+Your saves, settings and pictures are kept here, in: saves, graphics, settings.json, ui_state.json, look.json.
 
 Moving from the older version (Play.bat), or to a newer app: choose "Bring my careers over" on the start menu and
-pick the old folder. It copies saves and pictures; copy the two .json files yourself to keep your settings.
+pick the old folder. It copies saves, pictures and your look; copy settings.json yourself to keep your settings.
 """
 
 

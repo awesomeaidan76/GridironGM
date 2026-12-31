@@ -5,13 +5,14 @@ background simulation and autosave.
 import os
 import traceback
 
-from PyQt6.QtCore import Qt, QThread, QUrl, pyqtSignal
+from PyQt6.QtCore import Qt, QThread, QTimer, QUrl, pyqtSignal
 from PyQt6.QtGui import QColor, QDesktopServices, QFontDatabase, QKeySequence, QPalette, QShortcut
 from PyQt6.QtWidgets import (QApplication, QDialog, QFrame, QHBoxLayout, QInputDialog, QLabel,
                              QMainWindow, QMenu, QMessageBox, QPushButton, QStackedWidget,
                              QToolButton, QVBoxLayout, QWidget)
 
 import free_agency as fa
+import look
 import save_manager
 import search
 import season as season_mod
@@ -81,6 +82,36 @@ def apply_palette(app):
     pal.setColor(QPalette.ColorRole.HighlightedText, QColor("#ffffff"))
     app.setPalette(pal)
     app.setStyleSheet(stylesheet())
+
+
+_look_watch = {}
+
+
+def check_look(app):
+    """Follow look.json, which the Look Editor (a separate program) saves: a saved change shows at once. The
+    editor's "Show me in the game" outlines one text style while the editor keeps asking. True when restyled."""
+    found = look.find_target()
+    if look.changed():
+        _look_watch["find"] = found
+        apply_palette(app)
+        for win in WINDOWS:
+            if not win.busy:
+                win.refresh_all()
+        return True
+    if found != _look_watch.get("find"):
+        _look_watch["find"] = found
+        app.setStyleSheet(stylesheet())
+        return True
+    return False
+
+
+def watch_look(app):
+    """Check for a new look every second."""
+    timer = QTimer(app)
+    timer.timeout.connect(lambda: check_look(app))
+    timer.start(1000)
+    _look_watch["timer"] = timer
+    return timer
 
 
 def log_error(text):
