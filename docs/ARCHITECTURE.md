@@ -139,6 +139,12 @@ rosters, rank by rank, with published NFL player ratings, which run higher in
 the middle and at the bottom. Order never changes. New CPU rules must use `grade`, so the look of the scale can never
 move the sim. Team ratings are not raised (74 is still the average club).
 
+**A new league** (`worldgen.py`) opens at the talent level leagues settle at after about five seasons (mean shown
+overall 71, about 66 players at 90+, one or two at 99), so the first season plays like the tenth. `SLOT_MEANS` (by
+place in a club's depth), `SLOT_SD` and `AGE_EDGE` (players of 26 and up are better than their slot, younger ones a
+little worse) were fitted to settled leagues rank by rank; 300 free agents are on the market. Payrolls start at about
+86% of the cap (88-89% later on). Refit them if draft classes or growth change where leagues settle.
+
 **Team ratings.** `Team.unit_ratings()` averages the starters' slot ratings into units (QB, RB, WR, TE,
 OL, DL, LB, DB, ST) and OFF, DEF and OVR. The 1-99 team rating is the club's standing in its own league:
 `League.unit_scale()` (cached like `strength_order`) holds each unit's league mean and a spread that blends
