@@ -25,7 +25,7 @@ there, so porting is a matter of translating it, not inventing it.
 ├──────────────────────────────────────────────────────────────┤
 │ League systems                                               │
 │   free_agency.py, trades.py, market.py, draft.py,            │
-│   draft_classes.py,                                          │
+│   draft_classes.py, college.py,                              │
 │   roster_rules.py, staff.py, development.py, awards.py,      │
 │   records.py, eras.py, committee.py, schedule.py,            │
 │   contracts.py, negotiation.py, capplan.py, glossary.py,     │
@@ -878,6 +878,28 @@ CPU clubs respond to classes in two places: `pick_value_factor` (up to 12% on th
 first-round jobs at his position slides (`draft.FIRST_ROUND_JOBS`). Measure with `tools/class_probe.py`; refit its
 `--baseline` tables after changing creation. `Player.draft["year"]` is the spring of the draft (the 2027 draft follows
 the 2026 season).
+
+*College careers* (`college.py`). Every prospect gets a fictional college career when his class is made
+(`build_class`, after creation and before the media board), from its own random numbers seeded by league, year and
+player id, so nothing else in the sim moves and no rating is touched. Programs (`PROGRAMS`, the 92 schools of
+`names.COLLEGES`, in `CONFERENCES`) have a base level plus a slow random walk (`WALK`, `WALK_SD`) and an offense that
+changes every `ERA_YEARS` or so (`STYLES`: pass share). `season(lg, year)` works out every program's season from the
+league and year alone (no saved state): record against conference-level opponents, conference title games, a 12-team
+playoff, bowls, an FCS playoff, top 25 and strength of schedule. A prospect is recruited by programs whose starters
+are about his level (`_pick_school`), may redshirt, start, rotate or sit (`depth_bar`), may transfer (up from a small
+school, or away from a crowded one), and gets hurt by his own durability (`INJURY_SEASON` x
+`injuries.durability_mult`). His level each season is `LEVEL_AT + LEVEL_PER x (z + 3)` (z: CA against an average NFL
+starter, less `GROWTH` per year back); `edge = (level - opponents' level) / EDGE_SCALE`; `eff = EFF_TOP x tanh(EFF_BEND x
+(edge - 1)) + HELP x supporting cast + luck`; `_stats` turns eff, role, games and the offense into a box score (the best
+cover men are thrown at less). A sleeper's tape shows only part of what the league misses.
+Reading it: `box_score`/`rank_class` give the box-score standing in the class (`pct`, shown as Production);
+`reads` gives the level the numbers imply put back in context (`adj`) and at face value (`raw`). A club's read
+(`club_read`) mixes them by its GM's analytics trait (`mix_of`) with an error that shrinks as it scouts him;
+`board_shift` moves its film estimate by `BOARD_WEIGHT` of the gap (times `INFORMATIVE` by position, at most
+`BOARD_MAX`) and docks `INJURY_DOCK` per college game missed (at most 4). The media board adds `media_points`; college
+awards (`reputation.prospect_hype`) go to the best final seasons on paper (`honour_score`). Veterans without a career
+(new leagues, old saves) get one on demand (`ensure`), keeping their school. Measured on 6 drafts with and without
+`board_shift`: how well picks follow true potential and how many sleepers go drafted do not change beyond noise.
 
 *Late rounds and undrafted.* A class is `DRAFTABLE` (314) ordinary prospects, `CAMP_BODIES` (140) with low ceilings,
 and about `SLEEPERS` (70) future contributors everyone underrates: `Player.overlooked` CA points come off the ceiling

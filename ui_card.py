@@ -4,6 +4,7 @@ ui_card.py — the card beside a table of players: a summary of the man you clic
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QFrame, QHBoxLayout, QPushButton, QScrollArea, QVBoxLayout, QWidget
 
+import college
 import free_agency as fa
 import reputation
 import season as season_mod
@@ -217,7 +218,8 @@ class PlayerCard(QFrame):
                 ("Region", staff_mod.college_region(p.college)), ("Archetype", p.archetype or "—"),
                 ("Personality", personality(p)), ("Development", speed["text"], speed["color"]),
                 ("Hype", f"{p.reputation}")]
-        if p.college_honour:
+        rows += college_rows(lg, user, p)
+        if p.college_honour and college.season_done(lg, p):
             rows.append(("College honour", p.college_honour.replace("College ", "")))
         c = combine(lg, p)
         if c:
@@ -234,6 +236,27 @@ class PlayerCard(QFrame):
             note.setWordWrap(True)
             self.body.addSpacing(4)
             self.body.addWidget(note)
+
+
+def college_rows(lg, user, p):
+    """His school, last college season and your scouts' read of his production, for the prospect card."""
+    rows = college.shown_seasons(lg, p)
+    if not rows:
+        return []
+    last = next((r for r in reversed(rows) if r["role"] != "Redshirt" and r["gp"]), rows[-1])
+    out = [("College", f"{p.college} ({college.conference(p.college)})"),
+           (f"{last['y']} team" + (" so far" if last.get("live") else ""), college.record(last)),
+           (f"{last['y']} season", college.line(p.position, last["st"], short=True) if last["st"]
+            else last["role"])]
+    if college.season_done(lg, p):
+        word = college.production_word(p)
+        if word:
+            out.append(("Production", word))
+        read, _d = college.context_read(lg, user, p, staff_mod.estimate(lg, user, p)[0])
+        if read:
+            out.append(("In context", read, T("good") if read.startswith("Better") else
+                        T("bad") if read.startswith("Worse") else None))
+    return out
 
 
 def combine(lg, p):

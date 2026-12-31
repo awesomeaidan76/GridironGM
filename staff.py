@@ -220,6 +220,8 @@ def weekly_scouting(lg):
     cls = lg.draft_class
     if not cls:
         return
+    import college
+    college.ensure_class(lg)              # a class from an older save gets its college careers
     for team in lg.teams.values():
         kmap = lg.scout_knowledge.setdefault(team.abbr, {})
         covered = {}
