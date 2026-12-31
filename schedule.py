@@ -116,7 +116,9 @@ def _matching(teams, edges_by_team, rng, max_steps=4000):
         # Team with the fewest options first
         best = None
         best_opts = None
-        for t in unmatched:
+        for t in teams:              # in a fixed order: a set's order changes every time the game starts
+            if t not in unmatched:
+                continue
             opts = [g for g in edges_by_team[t]
                     if (g[0] == t and g[1] in unmatched) or (g[1] == t and g[0] in unmatched)]
             if best is None or len(opts) < len(best_opts):
@@ -142,7 +144,7 @@ def _matching(teams, edges_by_team, rng, max_steps=4000):
 def build_schedule(structure, year, ranks, weeks=18, attempts=200):
     teams = [a for c in structure.values() for d in c.values() for a in d]
     games = assign_home(build_matchups(structure, year, ranks), year)
-    rng = random.Random(year * 7919 + len(teams))
+    rng = random.Random(random.randrange(1 << 30))      # every league gets its own order of games
 
     for _ in range(attempts):
         remaining = list(games)
