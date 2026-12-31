@@ -82,9 +82,10 @@ play-by-play text; a few games drift by a play or two (a fumbled sack's yards ar
 totals replace them at the final whistle. Games without play diagrams (CPU games, old saves) show the whole field.
 If the wording of a play changes in the engine, check `live_stats.py` and `tests/test_live_stats.py`.
 
-**The depth chart.** `ui_depth.py` draws the lineup on a field beside the list of the slot you clicked. Which men
-stand where is data in `formation.py` (no UI code): personnel groups and defensive packages, together covering every
-slot, filled in the order the engine uses (one spot per man, package lists set by hand first).
+**The depth chart.** `ui_depth.py` draws the lineup on a field, each starter with his backups in smaller lines under
+him (`formation.backups`), beside the list of the slot you clicked. Which men stand where is data in `formation.py`
+(no UI code): personnel groups and defensive packages, together covering every slot, filled in the order the engine
+uses (one spot per man, package lists set by hand first).
 
 **Faces and badges.** `faces.py` (no UI code) draws a person as SVG from their id with its own dice, so a face is
 always the same, needs nothing in the save and never disturbs the simulation. The parts in `assets/faces/` come from
