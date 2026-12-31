@@ -1186,7 +1186,7 @@ class BracketGame(QFrame):
         mine = lg.user_abbr in pair
         self.setObjectName("decision")
         edge = accent() if mine else T("border")
-        self.setStyleSheet(f"QFrame#decision {{ background: {T('bg2')}; border: 1px solid {edge}; border-radius: 4px; }}")
+        self.setStyleSheet(f"QFrame#decision {{ background: {T('bg2')}; border: 1px solid {edge}; border-radius: 0; }}")
         lay = QVBoxLayout(self)
         lay.setContentsMargins(9, 7, 9, 7)
         lay.setSpacing(5)

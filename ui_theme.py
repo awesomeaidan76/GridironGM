@@ -22,6 +22,7 @@ ACCENTS = {
 # Soft slate, never black: panels sit edge to edge on a slightly darker floor
 DARK = {
     "bg0": "#14181e", "bg1": "#1c2129", "bg2": "#2a313c", "card": "#222831",
+    "btn": "#323a47", "btn_edge": "#1a1e25", "btn_hover": "#394352",
     "card_alt": "#252c36", "hover": "#323b48", "border": "#3a4452",
     "border_soft": "#2f3844", "text": "#e4e8ee", "text2": "#bcc5d1",
     "muted": "#98a4b4", "good": "#6fd3a3", "warn": "#e8be5c", "bad": "#f09a92",
@@ -31,6 +32,7 @@ DARK = {
 }
 LIGHT = {
     "bg0": "#dfe5ec", "bg1": "#f7f9fb", "bg2": "#eef2f7", "card": "#ffffff",
+    "btn": "#eef2f7", "btn_edge": "#c0cbd8", "btn_hover": "#dfe7f1",
     "card_alt": "#f7f9fc", "hover": "#e3eaf3", "border": "#c6d0dc",
     "border_soft": "#e2e8f0", "text": "#18212e", "text2": "#45566c",
     "muted": "#536177", "good": "#0c6e43", "warn": "#855300", "bad": "#b52a31",
@@ -169,8 +171,8 @@ def fs(delta=0):
     return max(8, settings["font_size"] + delta)
 
 
-# Bundled in assets/fonts (SIL Open Font License): Inter with equal-width digits for text and
-# tables, Plus Jakarta Sans for headings. Without the files the game uses the system font.
+# Bundled in assets/fonts (SIL Open Font License): Archivo with Libre Franklin digits for text and
+# tables, the same design set wider for headings (tools/make_fonts.py builds them). Without the files the game uses the system font.
 ICON_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "icons").replace(os.sep, "/")
 FONT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "fonts")
 FONT_FILES = ("GridironText-Regular.ttf", "GridironText-Bold.ttf",
@@ -222,6 +224,11 @@ def club_tint(team_color):
     return p["bg2"]
 
 
+def _shade(color):
+    """The darker bottom edge under a colored button."""
+    return "#" + "".join(f"{round(c * 0.62):02x}" for c in _channels(color))
+
+
 def stylesheet():
     p = palette()
     a = accent()
@@ -245,17 +252,17 @@ def stylesheet():
                    }}
     QLabel#bigvalue {{ font-family: {disp}; font-size: {f + 8}px; font-weight: 800; }}
     QLabel#chip {{ background: {p['chip']}; border: 1px solid {p['border']};
-                   border-radius: 4px; padding: 1px 7px; color: {p['text2']};
+                   border-radius: 2px; padding: 1px 7px; color: {p['text2']};
                    font-size: {f - 2}px; font-weight: 600; }}
 
     QFrame#topbar {{ background: {p['bg1']}; border-bottom: 1px solid {p['border']}; }}
     QFrame#sidebar {{ background: {p['bg1']}; border-right: 1px solid {p['border']}; }}
-    QFrame#card {{ background: {p['card']}; border: none; border-radius: 3px; }}
-    QFrame#tile {{ background: {p['card']}; border: none; border-radius: 3px; }}
-    QFrame#hero {{ border-radius: 3px; }}
+    QFrame#card {{ background: {p['card']}; border: none; border-radius: 0; }}
+    QFrame#tile {{ background: {p['card']}; border: none; border-radius: 0; }}
+    QFrame#hero {{ border-radius: 0; }}
     QFrame#panel {{ background: {p['card']}; border: none; }}
     QFrame#hovercard {{ background: {p['card']}; border: 1px solid {p['border']}; }}
-    QFrame#fact {{ background: {p['bg2']}; border: none; border-radius: 3px; }}
+    QFrame#fact {{ background: {p['bg2']}; border: none; border-radius: 0; }}
     QDialog#menu, QWidget#lines {{ background: {p['border_soft']}; }}
     QLabel#strong {{ font-weight: 700; }}
     QLabel#matchscore {{ font-family: {disp}; font-size: {f + 22}px; font-weight: 800; }}
@@ -263,16 +270,16 @@ def stylesheet():
     QWidget#feed {{ background: {p['card']}; }}
     QFrame#feedrow {{ background: {p['card']}; border: none; border-bottom: 1px solid {p['border_soft']}; }}
     QWidget#fieldbar {{ background: {p['bg1']}; }}
-    QPushButton#unitbtn {{ background: transparent; border: none; border-bottom: 2px solid transparent;
-                           border-radius: 0; padding: 3px 10px; color: {p['text2']}; font-weight: 600; }}
+    QPushButton#unitbtn {{ background: transparent; border: none;
+                           border-radius: 0; padding: 4px 11px; color: {p['text2']}; font-weight: 700; }}
     QPushButton#unitbtn:hover {{ color: {p['text']}; }}
-    QPushButton#unitbtn:checked {{ color: {p['text']}; font-weight: 700; border-bottom-color: {a}; }}
+    QPushButton#unitbtn:checked {{ color: {p['text']}; background: {_rgba(a, 0.2)}; }}
     QLabel#story {{ font-size: {f + 1}px; font-weight: 700; }}
     QLabel#kind {{ font-size: {f - 1}px; font-weight: 700; }}
     QLabel#menunote {{ color: #ffffff; font-size: {f - 1}px; }}
     QPushButton#menurow, QPushButton#menugo, QPushButton#clubpick {{ border: none; border-radius: 0; padding: 0; }}
     QPushButton#menurow {{ background: {p['card']}; border-bottom: 1px solid {p['border_soft']}; }}
-    QPushButton#clubpick {{ background: transparent; border-radius: 3px; }}
+    QPushButton#clubpick {{ background: transparent; border-radius: 0; }}
     QPushButton#menurow:hover, QPushButton#clubpick:hover, QPushButton#menurow:focus,
     QPushButton#clubpick:focus {{ background: {p['hover']}; }}
     QPushButton#menugo {{ background: {p['go']}; }}
@@ -281,17 +288,17 @@ def stylesheet():
     QPushButton#link:hover {{ color: {p['text']}; }}
     QFrame#divider {{ background: {p['border']}; border: none; max-height: 1px; min-height: 1px; }}
 
-    QPushButton {{ background: {p['bg2']}; border: 1px solid {p['border']};
-                   border-radius: 4px; padding: 5px 12px; color: {p['text']}; }}
-    QPushButton:hover {{ background: {p['hover']}; }}
-    QPushButton:pressed {{ background: {p['border']}; }}
+    QPushButton {{ background: {p['btn']}; border: none; border-bottom: 2px solid {p['btn_edge']};
+                   border-radius: 2px; padding: 5px 13px; color: {p['text']}; font-weight: 700; }}
+    QPushButton:hover {{ background: {p['btn_hover']}; }}
+    QPushButton:pressed {{ background: {p['btn_edge']}; }}
     QPushButton:disabled {{ color: {p['muted']}; background: {p['bg1']};
                             border-color: {p['border_soft']}; }}
-    QPushButton#primary {{ background: {fill}; border: 1px solid {fill}; color: white;
-                           font-weight: 700; padding: 5px 15px; }}
+    QPushButton#primary {{ background: {fill}; border: none; border-bottom: 2px solid {_shade(fill)}; color: white;
+                           font-weight: 700; padding: 5px 16px; }}
     QPushButton#primary:hover {{ background: {_rgba(fill, 0.85)}; }}
-    QPushButton#go {{ background: {p['go']}; border: 1px solid {p['go']}; color: white;
-                      font-family: {disp}; font-size: {f + 1}px; font-weight: 700; padding: 5px 16px; }}
+    QPushButton#go {{ background: {p['go']}; border: none; border-bottom: 3px solid {_shade(p['go'])}; color: white;
+                      font-family: {disp}; font-size: {f + 1}px; font-weight: 700; padding: 5px 17px 4px 17px; }}
     QPushButton#go:hover {{ background: {p['go_hover']}; }}
     QPushButton#go:disabled {{ background: {p['bg2']}; border-color: transparent; color: {p['muted']}; }}
     QPushButton#primary:disabled {{ background: {_rgba(fill, 0.35)}; border-color: transparent;
@@ -301,48 +308,49 @@ def stylesheet():
                          padding: 4px 8px; }}
     QPushButton#ghost:hover {{ color: {p['text']}; background: {p['hover']}; }}
     QPushButton#nav {{ background: transparent; border: none; border-radius: 0;
-                       text-align: left; padding: 4px 8px 4px 37px; color: {p['text2']}; }}
+                       text-align: left; padding: 4px 8px 4px 37px; color: {p['text2']};
+                       font-weight: 400; }}
     QPushButton#nav:hover {{ background: {p['hover']}; color: {p['text']}; }}
-    QPushButton#nav:checked {{ background: {_rgba(a, 0.2)}; color: {p['text']};
-                               font-weight: 700; border-left: 3px solid {a}; padding-left: 34px; }}
+    QPushButton#nav:checked {{ background: {fill}; color: white; font-weight: 700; }}
     QPushButton#navhead {{ background: transparent; border: none; border-radius: 0; text-align: left;
                            padding: 6px 10px 3px 10px; font-family: {disp}; font-weight: 700; }}
     QPushButton#navhead:hover {{ color: {a}; }}
     QPushButton#navfoot {{ background: transparent; border: none; border-radius: 0; text-align: right;
                            padding: 6px 12px; color: {p['text2']}; }}
     QPushButton#navfoot:hover, QPushButton#navfoot:checked {{ color: {p['text']}; }}
-    QToolButton#rail {{ background: transparent; border: none; border-radius: 4px; padding: 4px 0 2px 0;
+    QToolButton#rail {{ background: transparent; border: none; border-radius: 2px; padding: 4px 0 2px 0;
                         color: {p['text2']}; font-size: {f - 2}px; }}
     QToolButton#rail:hover {{ background: {p['hover']}; }}
     QToolButton#rail:checked {{ background: {_rgba(a, 0.2)}; color: {p['text']}; font-weight: 700; }}
     QLabel#count {{ background: #c94742; color: #ffffff; border-radius: 7px; padding: 0 5px;
                     font-size: {f - 2}px; font-weight: 700; }}
     QPushButton#bandtab {{ background: transparent; border: none; border-radius: 0; color: {p['text2']};
-                           padding: 5px 12px; font-weight: 600; }}
+                           padding: 5px 14px; font-weight: 700; }}
     QPushButton#bandtab:hover {{ background: {_rgba(p['text'], 0.07)}; color: {p['text']}; }}
-    QPushButton#bandtab:checked {{ background: {_rgba(p['text'], 0.14)}; color: {p['text']}; }}
+    QPushButton#bandtab:checked {{ background: {p['card']}; color: {p['text']}; }}
     QLabel#bandname {{ font-family: {disp}; font-size: {f + 9}px; font-weight: 800; }}
     QLabel#bandvalue {{ font-family: {disp}; font-size: {f + 7}px; font-weight: 800; }}
     QLabel#bandcap, QLabel#bandnote {{ color: {p['text2']}; font-size: {f - 1}px; }}
     QLabel#bandcap, QLabel#bandrole {{ font-weight: 700; }}
     QPushButton#crumb {{ background: transparent; border: none; color: {p['text2']}; padding: 2px 0; }}
     QPushButton#crumb:hover {{ color: {a}; }}
-    QFrame#results {{ background: {p['bg2']}; border: 1px solid {p['border']}; border-radius: 4px; }}
-    QPushButton#result {{ background: transparent; border: none; border-radius: 3px; padding: 0; }}
+    QFrame#results {{ background: {p['bg2']}; border: 1px solid {p['border']}; border-radius: 2px; }}
+    QPushButton#result {{ background: transparent; border: none; border-radius: 0; padding: 0; }}
     QPushButton#result:hover {{ background: {p['hover']}; }}
     QPushButton#result:checked {{ background: {_rgba(a, 0.24)}; }}
-    QPushButton#chipbtn {{ background: {p['chip']}; border: 1px solid {p['border']};
-                           border-radius: 4px; padding: 3px 9px; color: {p['text2']};
+    QPushButton#chipbtn {{ background: {p['btn']}; border: none; border-bottom: 2px solid {p['btn_edge']};
+                           border-radius: 2px; padding: 3px 9px; color: {p['text2']};
                            font-size: {f - 1}px; }}
     QPushButton#chipbtn:checked {{ background: {_rgba(a, 0.2)}; border-color: {a};
                                    color: {p['text']}; font-weight: 700; }}
-    QToolButton {{ background: {p['bg2']}; border: 1px solid {p['border']};
-                   border-radius: 4px; padding: 5px 8px; color: {p['text']}; }}
-    QToolButton:hover {{ background: {p['hover']}; }}
+    QPushButton#chipbtn:hover {{ background: {p['btn_hover']}; color: {p['text']}; }}
+    QToolButton {{ background: {p['btn']}; border: none; border-bottom: 2px solid {p['btn_edge']};
+                   border-radius: 2px; padding: 5px 9px; color: {p['text']}; font-weight: 700; }}
+    QToolButton:hover {{ background: {p['btn_hover']}; }}
     QToolButton::menu-indicator {{ image: none; }}
 
     QLineEdit, QSpinBox, QDoubleSpinBox, QComboBox {{
-        background: {p['input']}; border: 1px solid {p['border']}; border-radius: 4px;
+        background: {p['input']}; border: 1px solid {p['border']}; border-radius: 2px;
         padding: 4px 8px; color: {p['text']}; selection-background-color: {fill}; }}
     QLineEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus, QComboBox:focus {{
         border-color: {a}; }}
@@ -358,7 +366,7 @@ def stylesheet():
         selection-background-color: {_rgba(a, 0.3)}; color: {p['text']}; }}
 
     QTableWidget, QTableView {{ background: {p['card']}; alternate-background-color: {p['card_alt']};
-        border: none; border-radius: 3px; gridline-color: transparent;
+        border: none; border-radius: 0; gridline-color: transparent;
         selection-background-color: {_rgba(a, 0.28)}; selection-color: {p['text']}; }}
     QTableWidget::item {{ padding: {pad}; border-bottom: 1px solid {p['border_soft']}; }}
     QHeaderView::section {{ background: {p['header']}; color: {p['muted']}; border: none;
@@ -371,17 +379,17 @@ def stylesheet():
     QHeaderView::section:hover {{ color: {p['text']}; }}
     QTableCornerButton::section {{ background: {p['header']}; border: none; }}
 
-    QListWidget {{ background: {p['card']}; border: none; border-radius: 3px; padding: 2px; }}
-    QListWidget::item {{ padding: 4px 7px; border-radius: 3px; }}
+    QListWidget {{ background: {p['card']}; border: none; border-radius: 0; padding: 2px; }}
+    QListWidget::item {{ padding: 4px 7px; border-radius: 0; }}
     QListWidget::item:selected {{ background: {_rgba(a, 0.25)}; color: {p['text']}; }}
     QListWidget::item:hover {{ background: {p['hover']}; }}
 
-    QTextBrowser {{ background: {p['card']}; border: none; border-radius: 3px; padding: 6px; }}
+    QTextBrowser {{ background: {p['card']}; border: none; border-radius: 0; padding: 6px; }}
 
     QTabWidget::pane {{ border: none; }}
-    QTabBar::tab {{ background: transparent; color: {p['muted']}; padding: 5px 12px;
-                    border: none; border-bottom: 2px solid transparent; font-weight: 600; }}
-    QTabBar::tab:selected {{ color: {p['text']}; border-bottom: 2px solid {a}; }}
+    QTabBar::tab {{ background: transparent; color: {p['muted']}; padding: 6px 14px;
+                    border: none; font-weight: 700; }}
+    QTabBar::tab:selected {{ color: {p['text']}; background: {_rgba(a, 0.2)}; }}
     QTabBar::tab:hover {{ color: {p['text']}; }}
 
     QScrollArea {{ border: none; background: transparent; }}
@@ -394,7 +402,7 @@ def stylesheet():
     QScrollBar::add-page, QScrollBar::sub-page {{ background: transparent; }}
 
     QCheckBox {{ spacing: 8px; }}
-    QCheckBox::indicator {{ width: 16px; height: 16px; border-radius: 4px;
+    QCheckBox::indicator {{ width: 16px; height: 16px; border-radius: 2px;
                             border: 1px solid {p['border']}; background: {p['input']}; }}
     QCheckBox::indicator:checked {{ background: {fill}; border-color: {a};
                                     image: url("{ICON_DIR}/check.png"); }}
@@ -407,12 +415,12 @@ def stylesheet():
                     height: 8px; text-align: center; color: transparent; }}
     QProgressBar::chunk {{ background: {a}; border-radius: 4px; }}
     QMenu {{ background: {p['card']}; border: 1px solid {p['border']}; padding: 4px; }}
-    QMenu::item {{ padding: 6px 18px; border-radius: 5px; }}
+    QMenu::item {{ padding: 6px 18px; border-radius: 2px; }}
     QMenu::item:selected {{ background: {_rgba(a, 0.25)}; }}
     QToolTip {{ background: {p['card']}; color: {p['text']}; border: 1px solid {p['border']};
                 padding: 5px; }}
     QStatusBar {{ background: {p['bg1']}; color: {p['text2']}; border-top: 1px solid {p['border']}; }}
-    QGroupBox {{ border: 1px solid {p['border_soft']}; border-radius: 4px; margin-top: 14px;
+    QGroupBox {{ border: 1px solid {p['border_soft']}; border-radius: 2px; margin-top: 14px;
                  padding: 8px; font-weight: 700; }}
     QGroupBox::title {{ subcontrol-origin: margin; left: 10px; padding: 0 4px; color: {p['muted']}; }}
     QSplitter::handle {{ background: {p['border_soft']}; }}
