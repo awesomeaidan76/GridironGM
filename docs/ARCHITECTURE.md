@@ -80,6 +80,10 @@ real skills. On draft day nobody is selected until you click, so a refilled boar
 feed and running team totals. The engine keeps only final totals, so `live_stats.py` (no UI) adds them up from the
 play-by-play text; a few games drift by a play or two (a fumbled sack's yards are not in the text), and the official
 totals replace them at the final whistle. Games without play diagrams (CPU games, old saves) show the whole field.
+The play is drawn at true scale (one yard is the same length across and up the field; a man's token is about
+a yard and a half wide): the camera holds the formation sideline to sideline and moves up with the ball. Only the man with the ball (or the pass's target) moves; the rest hold their spots. Every man
+shows his position and jersey number, and "On the field" under it lists all 22. The engine adds the passer, the line
+and the defense to each play diagram (`_diag_people`, no random numbers); older diagrams show positions only.
 If the wording of a play changes in the engine, check `live_stats.py` and `tests/test_live_stats.py`.
 
 **The depth chart.** `ui_depth.py` draws the lineup on a field beside the list of the slot you clicked. Which men

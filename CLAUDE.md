@@ -23,6 +23,7 @@ stay UI-free (see `docs/ARCHITECTURE.md`).
 - Drawn faces (same person, same face; no effect on the sim's random numbers): `python -m pytest tests/test_faces.py`.
 - Depth chart formations (eleven different men, injured men out, package lists): `python -m pytest tests/test_formation.py`.
 - Running totals of the match view, read from the play-by-play text: `python -m pytest tests/test_live_stats.py`.
+- Match view draws the eleven men a side who are really on the field: `python -m pytest tests/test_match_view.py`.
 - Benching on tape (CPU staffs' read on recent game grades, draft-pick investment, in-game QB pulls):
   `python -m pytest tests/test_benching.py`; starting jobs by years in the league against NFL snap counts, starters
   kept from season to season, QB pulls and tape job changes: `python tools/jobs_probe.py [seasons] [seed]` (~20 s a season).
