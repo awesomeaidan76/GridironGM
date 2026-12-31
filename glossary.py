@@ -1267,6 +1267,9 @@ SETTING_DESC = {
         "travel cost (rest after a bye still counts).",
     "home_field_strength": "Crowd noise, travel and familiarity. 1 is about the NFL's real edge, about two "
         "points in an average stadium (more in a loud one, less in a quiet one); 0 removes it, 2 doubles it.",
+    "scheme_fit_strength": "How much a player's fit with his club's system (his scheme overall against his overall) "
+        "changes how he plays: a man who suits the system is called into the plays he does best. 1 gives about a "
+        "quarter of an attribute point per point of fit; 0 makes fit only the staff's opinion.",
     "game_randomness": "How far players and units stray from their usual level on the day. Higher means more upsets, lower "
         "lets the stronger roster win more often.",
     "momentum": "How much big plays and scores lift one sideline and rattle the other for the next few plays. 0 turns "
