@@ -35,6 +35,7 @@ app = QApplication([])
 ui_main.apply_palette(app)
 
 import save_manager  # noqa: E402
+import bidding  # noqa: E402
 import ui_dialogs  # noqa: E402
 import ui_menu  # noqa: E402
 import ui_profile  # noqa: E402
@@ -1052,6 +1053,29 @@ def main():
     step("resign")
     exercise_cap_planner(win, "resign")
     win.continue_clicked()
+    assert lg.phase == "free_agency", lg.phase
+    assert lg.bids, "no CPU club has an offer in"
+    win.goto("fa")
+    fa_scr._set_filter("WR")
+    fa_scr.table.selectRow(0)
+    fa_scr._offer()
+    # A contested offer waits for the end of the round, shows on the screens and can be raised or taken back
+    p = max((q for q in lg.free_agents if bidding.rivals(lg, q)), key=lambda q: q.ca)
+    win.goto("home")
+    fa_scr._set_filter("All")
+    lg.bids[p.id].append(dict(bidding.best_rival(lg, p)[0], club=lg.user_abbr, apy=1_000_000, top=1_000_000, called=0))
+    win.goto("fa")
+    exercise_inbox(win, "free_agency")
+    lg.bids[p.id] = [b for b in lg.bids.get(p.id, []) if b["club"] != lg.user_abbr]
+    lg.bids[p.id].append(dict(bidding.best_rival(lg, p)[0], club=lg.user_abbr, apy=1_000_000, top=1_000_000))
+    fa_scr.refresh()
+    fa_scr.table.selectRow(next(r for r in range(fa_scr.table.rowCount()) if fa_scr.table.key_at(r) == p.id))
+    fa_scr._withdraw()
+    assert bidding.user_offer(lg, p) is None, "the offer was not taken back"
+    fa_scr._wave()
+    assert lg.market_log and fa_scr.signed.rowCount(), "nobody signed in the first round"
+    step("free agency")
+    win.continue_clicked()
     assert lg.phase == "draft", lg.phase
     exercise_inbox(win, "draft")
     win.goto("draft")
@@ -1065,14 +1089,6 @@ def main():
     dr._auto()
     dr._set_filter("QB")
     step("draft")
-    win.continue_clicked()
-    assert lg.phase == "free_agency", lg.phase
-    win.goto("fa")
-    fa_scr._set_filter("WR")
-    fa_scr.table.selectRow(0)
-    fa_scr._offer()
-    fa_scr._wave()
-    step("free agency")
     win.continue_clicked()
     assert lg.phase == "preseason", lg.phase
     visit_all("preseason2")

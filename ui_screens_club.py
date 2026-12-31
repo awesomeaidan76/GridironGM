@@ -149,6 +149,12 @@ def run_inbox_action(main, item, action):
             if OfferDialog(main, p, resign=True).exec():
                 main.refresh_all()
         return
+    if action == "bid":
+        if p is not None:
+            from ui_dialogs import OfferDialog
+            if OfferDialog(main, p).exec():
+                main.refresh_all()
+        return
     if action == "accept_offer" and not confirm(main, "Accept offer", "Accept this trade?"):
         return
     if action == "tag":

@@ -9,6 +9,7 @@ from PyQt6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QFor
                              QSpinBox, QTabWidget, QVBoxLayout, QWidget)
 
 import development as dev
+import bidding
 import free_agency as fa
 import position_fit as fit
 from contracts import market_value, POSITION_MAX_SHARE
@@ -168,8 +169,13 @@ class OfferDialog(BaseDialog):
             f"<b>{money(dem['apy'])}</b> per year · {dem['years']} yr · "
             f"~{dem['guar'] * 100:.0f}% guaranteed"))
         grid.addRow("Market value:", QLabel(money(market_value(player, cap))))
-        space = team.cap_space(cap) + (player.salary if resign else 0)
-        grid.addRow("Your cap space:", QLabel(money(space)))
+        self.contested = not resign and not self.sheet and bidding.is_open(self.lg)
+        if self.contested:
+            grid.addRow("Rival clubs:", QLabel(self._rivals()))
+        held = bidding.promised(self.lg, but=player)
+        space = team.cap_space(cap) + (player.salary if resign else 0) - held
+        grid.addRow("Your cap space:", QLabel(money(space) + (f" ({money(held)} more is in your open offers)" if held
+                                                              else "")))
         self.salary = QDoubleSpinBox()
         self.salary.setDecimals(2)
         self.salary.setRange(round(fa.min_salary(cap) / 1e6, 2), 120.0)
@@ -196,6 +202,9 @@ class OfferDialog(BaseDialog):
         tot = dem["apy"] * 0.9 * dem["years"]
         self.guar.setValue(round(tot * dem["guar"] * 0.8 / 1e6, 2))
         self.bonus.setValue(round(tot * dem["bonus"] * 0.8 / 1e6, 2))
+        mine = bidding.user_offer(self.lg, player)
+        if mine:
+            self._fill(mine)
         self.root.addLayout(grid)
         self.summary = QLabel("")
         self.summary.setObjectName("muted")
@@ -230,6 +239,23 @@ class OfferDialog(BaseDialog):
         self.root.addLayout(row)
         self._update()
 
+    def _rivals(self):
+        """What the agent lets on about the other clubs, and where the user's own offer stands."""
+        n, about = bidding.interest(self.lg, self.p)
+        mine, beat = bidding.user_offer(self.lg, self.p), bidding.beaten(self.lg, self.p)
+        if beat:
+            rival = bidding.best_rival(self.lg, self.p)[0]
+            return (f"the {self.lg.teams[rival['club']].name} offer {money(rival['apy'])} a year for {rival['years']} yr. "
+                    f"About <b>{money(beat)}</b> beats it")
+        text = f"{n} in, the best at about {money(about)} a year" if n else "nobody else is in on him"
+        return text + (f" · your offer: {money(mine['apy'])}" if mine else "")
+
+    def _fill(self, terms):
+        self.salary.setValue(round(terms["apy"] / 1e6, 2))
+        self.years.setValue(terms["years"])
+        self.bonus.setValue(round(terms["bonus"] / 1e6, 2))
+        self.guar.setValue(round(terms["guaranteed"] / 1e6, 2))
+
     def _values(self):
         sal = int(self.salary.value() * 1e6)
         yrs = self.years.value()
@@ -247,25 +273,21 @@ class OfferDialog(BaseDialog):
                              f"of dead money.")
 
     def _apply_counter(self):
-        c = self.counter
-        if not c:
-            return
-        self.salary.setValue(round(c["apy"] / 1e6, 2))
-        self.years.setValue(c["years"])
-        self.bonus.setValue(round(c["bonus"] / 1e6, 2))
-        self.guar.setValue(round(c["guaranteed"] / 1e6, 2))
+        if self.counter:
+            self._fill(self.counter)
 
     def _submit(self):
         import negotiation as nego
         sal, yrs, bonus, guar = self._values()
         team = self.lg.user_team
         cap = self.lg.salary_cap
-        space = team.cap_space(cap) + (self.p.salary if self.resign else 0)
+        space = team.cap_space(cap) + (self.p.salary if self.resign else 0) - bidding.promised(self.lg, but=self.p)
         if settings["hard_cap"] and sal > space:
             self.hint.setText(f"✖ Not enough cap space ({money(space)} available).")
             self.hint.setStyleSheet(f"color: {T('warn')};")
             return
-        if not self.resign and fa.active_count(team) >= fa.roster_limit(self.lg):
+        others = sum(p is not self.p for p, _b in bidding.user_offers(self.lg))
+        if not self.resign and fa.active_count(team) + others >= fa.roster_limit(self.lg):
             self.hint.setText(f"✖ Your roster is full ({fa.roster_limit(self.lg)} max). Release someone first.")
             self.hint.setStyleSheet(f"color: {T('warn')};")
             return
@@ -278,6 +300,11 @@ class OfferDialog(BaseDialog):
             elif self.sheet:
                 import tenders
                 msg = tenders.offer_sheet(self.lg, team, self.p, sal, yrs, bonus, guar)[1]
+            elif self.contested:
+                signed, msg = bidding.submit(self.lg, self.p, sal, yrs, bonus, guar)
+                info(self, "Deal done" if signed else "Offer made", msg)
+                self.accept()
+                return
             else:
                 fa.sign(self.lg, team, self.p, sal, yrs, bonus=bonus, guaranteed=guar)
             info(self, "Deal done", msg)

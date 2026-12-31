@@ -6,8 +6,8 @@ Phases, in order:
   playoffs     one round per Continue
   season_end   awards are out; retirements are announced on Continue
   resign       re-sign your expiring players (AI teams decide on Continue)
-  draft        pick when you're on the clock
-  free_agency  sign free agents; AI teams sign in waves on Continue
+  free_agency  the open market: clubs bid for free agents over five rounds (bidding.py)
+  draft        pick when you're on the clock; afterwards the last free agents find jobs
   preseason    training camp & development; Continue starts the new season
 """
 import math

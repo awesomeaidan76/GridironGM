@@ -12,6 +12,7 @@ Each item is a plain dict:
     offer     the trade offer dict, for 'offer' items
     actions   [(action id, button label)] — inline actions first, then navigation
 """
+import bidding
 import free_agency as fa
 import identity
 import market
@@ -79,8 +80,27 @@ def action_items(lg):
             f"He signed their offer sheet: {s['years']} years at {fmt_money(s['apy'])} a year, "
             f"{fmt_money(s['guaranteed'])} guaranteed. Match it to keep him on those terms, or let him go "
             + (f"for their next round {rnd} pick" if rnd else "for nothing")
-            + ". Your staff decides if you haven't by the next signing wave.",
+            + ". Your staff decides if you haven't by the end of the round.",
             [("match_sheet", "Match"), ("let_go", "Let Him Go"), ("open_player", "Profile")], pid=p.id, offer=s))
+
+    # Your open offers to free agents
+    offers = bidding.user_offers(lg) if bidding.is_open(lg) else []
+    for p, b in offers:
+        beat = bidding.beaten(lg, p)
+        if beat:
+            rival = bidding.best_rival(lg, p)[0]
+            out.append(_item(
+                "bid", 1, f"You've been outbid for {p.position} {p.name}",
+                f"The {lg.teams[rival['club']].name} offer {fmt_money(rival['apy'])} a year for {rival['years']} years. "
+                f"About {fmt_money(beat)} a year would win him. With no answer he signs there when the round ends.",
+                [("bid", "Raise Offer"), ("withdraw", "Let Him Go"), ("open_player", "Profile")], pid=p.id))
+    if offers and not all(bidding.beaten(lg, p) for p, _b in offers):
+        waiting = [(p, b) for p, b in offers if not bidding.beaten(lg, p)]
+        out.append(_item(
+            "bids", 3, f"{len(waiting)} offer{'s' if len(waiting) > 1 else ''} to free agents on the table",
+            ", ".join(f"{p.position} {p.name} ({fmt_money(b['apy'])})" for p, b in waiting[:5])
+            + (". He decides" if len(waiting) == 1 else ". They decide") + " when the round ends.",
+            [("go_fa", "Free Agents")]))
 
     # First-round picks with a fifth-year option to decide
     for p in team.roster:
@@ -252,6 +272,9 @@ def act(lg, item, action):
     p = lg.find_player(item["pid"]) if item.get("pid") is not None else None
     if p is None:
         return False, "That player is no longer here."
+    if action == "withdraw":
+        bidding.withdraw(lg, p)
+        return True, f"You are out of the bidding for {p.name}."
     if action == "place_ir":
         return rr.place_ir(lg, lg.user_team, p)
     if action in ("match_sheet", "let_go"):

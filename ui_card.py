@@ -5,6 +5,7 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QFrame, QHBoxLayout, QPushButton, QScrollArea, QVBoxLayout, QWidget
 
 import college
+import bidding
 import free_agency as fa
 import reputation
 import season as season_mod
@@ -194,6 +195,9 @@ class PlayerCard(QFrame):
         elif p in lg.free_agents and user:
             word, _n, color = interest(lg, user, p)
             rows += [("Asking", money(fa.asking(lg, p))), ("Interest in you", word, color)]
+            n, about = bidding.interest(lg, p)
+            if bidding.is_open(lg):
+                rows.append(("Rival offers", f"{n}, best about {money(about)}" if n else "None"))
         rows += [("Market value", money(market_value(p, cap))), ("Personality", personality(p))]
         role, rating = p.best_role
         if not rookie:

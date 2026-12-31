@@ -26,9 +26,9 @@ def active_count(team):
 
 
 # What free agents ask for against their market value: by round of the market, then after the draft
-MOOD = [1.05, 1.01, 0.96, 0.88, 0.78]
-MOOD_LATE = [0.68, 0.56, 0.46]
-MOOD_CAMP, MOOD_OPENING, MOOD_SEASON = 0.46, 0.44, 0.42
+MOOD = [1.0, 0.92, 0.83, 0.73, 0.63]
+MOOD_LATE = [0.55, 0.47, 0.40]
+MOOD_CAMP, MOOD_OPENING, MOOD_SEASON = 0.40, 0.40, 0.40
 
 
 def mood(lg):
@@ -227,6 +227,22 @@ def ai_extensions(lg, team):
 FILLER_ASK = 2.5       # a player asking more than this many minimum salaries won't sign for one
 
 
+def street(lg, team, cands, best=None):
+    """
+    (player, salary) for a club that needs a body now: the best of these it can pay. Good players don't play for
+    the minimum, and the user's staff only signs men who do.
+    """
+    low = min_salary(lg.salary_cap)
+    room = 0 if team.abbr == lg.user_abbr else team.cap_space(lg.salary_cap)
+    prices = {p.id: low if asking(lg, p) <= low * FILLER_ASK else int(asking(lg, p) * 0.9) for p in cands}
+    fits = [p for p in cands if prices[p.id] <= max(low, room)]
+    if fits:
+        p = max(fits, key=best or (lambda x: x.ca))
+        return p, prices[p.id]
+    p = min(cands, key=lambda x: prices[x.id])       # nobody cheap is left at the position
+    return p, prices[p.id]
+
+
 def ai_fill_minimums(lg, team):
     """Make sure the roster can field a team: sign cheap bodies if short."""
     counts = team.position_counts()
@@ -239,11 +255,10 @@ def ai_fill_minimums(lg, team):
                 p.years_pro = random.randint(1, 4)
                 lg.free_agents.append(p)
                 cands = [p]
-            sal = min_salary(lg.salary_cap)
-            cheap = [p for p in cands if asking(lg, p) <= sal * FILLER_ASK]     # good players don't play for the minimum
-            p = max(cheap, key=player_value) if cheap else min(cands, key=lambda p: asking(lg, p))
+            p, sal = street(lg, team, cands, player_value)
             sign(lg, team, p, sal, 1, quiet=True)
-            lg.add_transaction(f"{team.abbr} signed {p.position} {p.name} (minimum)")
+            lg.add_transaction(f"{team.abbr} signed {p.position} {p.name}"
+                               + (" (minimum)" if sal <= min_salary(lg.salary_cap) else ""))
             counts[pos] += 1
 
 
@@ -333,9 +348,8 @@ def in_season_moves(lg):
             cands = [p for p in lg.free_agents if p.position == pos and not p.is_injured]
             if not cands:
                 continue
-            p = max(cands, key=lambda x: x.ca)
-            sign(lg, team, p, max(min_salary(lg.salary_cap), int(asking(lg, p) * 0.9)), 1,
-                 quiet=True)
+            p, sal = street(lg, team, cands)
+            sign(lg, team, p, sal, 1, quiet=True)
             lg.add_transaction(f"{team.abbr} signed {p.position} {p.name} (injury replacement)")
 
 

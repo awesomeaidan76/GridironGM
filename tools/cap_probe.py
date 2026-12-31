@@ -55,7 +55,7 @@ def run(seasons=8, seed=3):
         while True:
             ph = lg.phase
             advance(lg)
-            if ph == "draft" and lg.phase == "free_agency" and fa_top is None:
+            if ph == "resign" and lg.phase == "free_agency" and fa_top is None:
                 pool = [p for p in lg.free_agents]
                 fa_top = (sum(1 for p in pool if p.grade >= 80), sum(1 for p in pool if p.grade >= 85))
             if lg.phase == "regular" and lg.week == 0:

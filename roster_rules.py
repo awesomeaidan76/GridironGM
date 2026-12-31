@@ -318,7 +318,7 @@ def seed_practice_squads(lg):
 
 def fill_active_roster(lg, team):
     """AI keeps 53 on the active roster: promote from the practice squad, else sign the best cheap free agent."""
-    from free_agency import active_count, sign
+    from free_agency import active_count, sign, street
     limit = settings["roster_size"]
     guard = 0
     while active_count(team) < limit and guard < 12:
@@ -334,8 +334,8 @@ def fill_active_roster(lg, team):
                 [p for p in lg.free_agents if not p.is_injured]
         if not cands:
             break
-        p = max(cands, key=lambda x: x.ca)
-        sign(lg, team, p, min_salary(lg.salary_cap), 1, quiet=True)
+        p, sal = street(lg, team, cands)
+        sign(lg, team, p, sal, 1, quiet=True)
 
 
 def ai_poach(lg, team, pos):

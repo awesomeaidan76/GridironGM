@@ -1288,7 +1288,7 @@ def market_offers(lg, team, rng=random):
         for p in sorted(sorted(pool, key=lambda p: -p.ca)[:14], key=liking, reverse=True):
             if tried >= 2 or len(out) >= most:
                 break
-            price = fa.asking(lg, p) * rng.uniform(0.98, 1.12) * (1.0 + need * 0.05) * (1 + 0.2 * (eager - 1))
+            price = fa.asking(lg, p) * rng.uniform(0.95, 1.12) * (1.0 + need * 0.05) * (1 + 0.2 * (eager - 1))
             if g is not None:
                 price *= 1.0 + (g.t("stars") - 0.5) * 0.12 - (g.t("cap_disc") - 0.5) * 0.10
             starts = len(have) < jobs or p.ca > have[jobs - 1].ca

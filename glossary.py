@@ -450,7 +450,7 @@ CONTRACT_DESC = [
      "to an offer sheet. His club can match it, but gets no pick if it lets him go."),
     ("Offer sheet", "A contract a restricted or transition-tagged player signs with another club. His own club can match it "
      "and keep him on those terms, or let him go and take the pick his tender was worth. They come in the first two signing "
-     "waves of free agency and are rare, because most are matched. You need your own pick in that round to make one."),
+     "rounds of free agency and are rare, because most are matched. You need your own pick in that round to make one."),
     ("Fifth-year option", "After a first-round pick's third season his club can add a fifth year to his deal. The price is "
      "guaranteed and depends on what he has done: the franchise tag price after two All-Pro seasons, the transition tag "
      "price after one, and otherwise an average of the 3rd to 20th best salaries at his position for a regular, or the 3rd "
@@ -964,6 +964,11 @@ COLUMN_DESC = {
     "Market Value": "What he would command on the open market each season.",
     "Value / Cost": "Market value divided by salary. Above 1.0x he is a bargain; below 0.8x he is overpaid.",
     "Asking": "What he is asking for per season.",
+    "Rivals": "How many other clubs have an offer in this round, and about what the best one pays a year.",
+    "Your Offer": "What you have offered him a year. He decides when the round ends. Outbid means a rival has gone higher "
+                  "and his agent has called: raise it before the round ends or he signs there.",
+    "Signed With": "The club he signed with.",
+    "Deal": "Years and pay a season.",
     "Rights": "Free, or the club that holds the rights to a restricted player. It may match your offer sheet and keep "
               "him; if it doesn't, you give up your next draft pick in the round shown.",
     "Interest": "How keen he is on your club (Keen, Open or Reluctant): whether you contend, whether he "

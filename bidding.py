@@ -14,7 +14,7 @@ Free agency opens before the draft and runs for LAST_ROUND rounds, the first one
 
 League.bids = {player id: [offer]}, an offer being
   {"club", "apy", "years", "bonus", "guaranteed", "top"}   top: the most the club would go to (the user's: his offer)
-and on the user's own: "called" (the round the agent called back) and "beat" (what it takes to win him).
+and on the user's own "called": the round the agent called back.
 League.market_year is the season whose market has run; League.market_log the signings of the last round.
 """
 import random
@@ -111,22 +111,37 @@ def interest(lg, p):
     return len(bids), int(round(high / step) * step)
 
 
+def beaten(lg, p):
+    """What it would take a year to win him back after his agent has called, or None."""
+    mine = user_offer(lg, p)
+    if not mine or mine.get("called") is None:
+        return None
+    rival = best_rival(lg, p)
+    return int(mine["apy"] * rival[1] / max(0.01, standing(lg, p, mine)) * 1.005) + 1 if rival else None
+
+
 def submit(lg, p, apy, years, bonus, guaranteed):
     """
     The user's offer, once the agent finds it acceptable. With nobody else in, or far above everyone who is,
-    he signs at once. Otherwise it stays on the table until the round ends. Returns (signed, message).
+    he signs at once, and so he does when his agent has called back and this beats the rival's best. Otherwise it
+    stays on the table until the round ends. Returns (signed, message).
     """
     team = lg.user_team
     mine = {"club": team.abbr, "apy": int(apy), "years": int(years), "bonus": int(bonus),
             "guaranteed": int(guaranteed), "top": int(apy)}
     old = user_offer(lg, p)
     rival = best_rival(lg, p)
-    if rival is None or standing(lg, p, mine) >= rival[1] * BLOWN_AWAY:
+    called = bool(old and old.get("called") is not None)
+    if rival is None or standing(lg, p, mine) > rival[1] * (1.0 if called else BLOWN_AWAY):
         _sign(lg, p, mine)
         return True, (f"{p.name} signs: {years} yr / {fmt_money(int(apy))} per year"
-                      + (". Nobody else was close." if rival else "."))
-    if old and old.get("called") is not None:
+                      + ("." if not rival else ". That beat the best rival offer." if called
+                         else ". Nobody else was close."))
+    if called:
         mine["called"] = old["called"]
+        lg.bids[p.id] = rivals(lg, p) + [mine]
+        return False, (f"{p.name} still likes the {lg.teams[rival[0]['club']].name}' offer better. About "
+                       f"{fmt_money(beaten(lg, p))} a year on these terms would win him.")
     lg.bids[p.id] = rivals(lg, p) + [mine]
     n, about = interest(lg, p)
     return False, (f"Your offer to {p.name} is on the table. {n} other club{'s are' if n > 1 else ' is'} in, the best at "
@@ -221,13 +236,12 @@ def resolve(lg):
         bids.sort(key=lambda x: -x[0])
         s, b = bids[0]
         mine = next((x for x in bids if user is not None and x[1]["club"] == user.abbr), None)
-        if s < WAITS:
+        if s < WAITS and mine is not bids[0]:       # (his agent has already said yes to the user's terms)
             continue
         if mine is None or mine[1] is not b:
             if mine is not None and mine[0] >= s * CALL_BACK and "called" not in mine[1] and not last:
                 rival = _priced(b, b["top"])
                 mine[1]["called"] = lg.fa_wave
-                mine[1]["beat"] = int(mine[1]["apy"] * s / mine[0] * 1.005) + 1
                 lg.bids[p.id] = [rival, mine[1]]
                 lg.add_news("Free Agency", f"{p.position} {p.name}'s agent calls: the {lg.teams[b['club']].full_name} "
                                            f"have offered {fmt_money(rival['apy'])} a year. Beat it now or he signs there.",
