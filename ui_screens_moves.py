@@ -2,6 +2,7 @@
 ui_screens_moves.py — Draft, Free Agency and Trades.
 """
 from PyQt6.QtCore import QSize, Qt
+from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import (QComboBox, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
                              QPushButton, QVBoxLayout, QWidget)
 
@@ -146,7 +147,7 @@ class DraftScreen(Screen):
                                    + "".join(f" Part of {n[0].lower() + n[1:]}."
                                              for n in draft_classes.era_names(lg, lg.year + 1)))
             self.class_lbl.setToolTip("What the media make of this class from their draft board. They can be wrong.")
-        cols = DRAFT_VIEWS[self.view]
+        cols = [c for c in DRAFT_VIEWS[self.view] if c != "Archetype" or settings["show_archetype"]]
         if self.table.columns != cols:
             self.table.set_columns(cols)
         self.table.optional = DRAFT_OPTIONAL[self.view]
@@ -277,7 +278,7 @@ class FreeAgencyScreen(Screen):
         body = QHBoxLayout()
         body.setSpacing(1)
         self.table = DataTable(["Name", "Pos", "Age", "OVR", "Your Sch", "POT", "Speed", "Trend", "Asking",
-                                "Market", "Interest", "Personality", "Archetype"], stretch=0)
+                                "Market", "Interest", "Personality"], stretch=0)
         self.table.optional = (("Archetype",), ("Personality",), ("Speed", "Trend"))      # the card shows them too
         self.table.on_activate = self.main.open_player
         body.addWidget(self.table, 1)
@@ -306,19 +307,23 @@ class FreeAgencyScreen(Screen):
         rows, keys = [], []
         scouting = team.scouting
         seen = {p.id: self._rating(p) for p in lg.free_agents}
+        arch = settings["show_archetype"]
+        cols = [c for c in self.table.columns if c != "Archetype"] + ["Archetype"] * arch
+        if self.table.columns != cols:
+            self.table.set_columns(cols)
         for p in sorted(lg.free_agents, key=lambda x: -seen[x.id]):
             if not pos_matches(p, self.filter):
                 continue
             word, appeal, color = interest(lg, team, p)
             ask = fa.asking(lg, p)
             rows.append([cell(p.name, icon=face_icon(p)), cell(p.position, POSITIONS.index(p.position)), p.age,
-                         ovr_cell(seen[p.id], settings["show_ca_number"]),
-                         fit_cell(p, team, seen[p.id], show=settings["show_ca_number"]),
+                         ovr_cell(seen[p.id]),
+                         fit_cell(p, team, seen[p.id]),
                          pot_cell(p, scouting), speed_cell(p, team), trend_cell(p, lg.year),
                          cell(money(ask), ask),
                          cell(money(market_value(p, cap)), market_value(p, cap)),
                          cell(word, appeal, color=color),
-                         personality(p), p.archetype or ""])
+                         personality(p)] + [p.archetype or ""] * arch)
             keys.append(p.id)
             if len(rows) >= 400:
                 break
@@ -694,7 +699,7 @@ def asset_item(lg, asset):
         if asset[3] in lg.teams:
             it.setIcon(badge_icon(lg.teams[asset[3]]))
     else:
-        it.setIcon(face_icon(asset, lg.teams.get(asset.team)))
+        it.setIcon(face_icon(asset, lg.teams.get(asset.team)) or QIcon())
     it.setData(USER_ROLE, asset_key(asset))
     return it
 
@@ -702,7 +707,7 @@ def asset_item(lg, asset):
 def asset_text(lg, asset):
     if trades.is_pick(asset):
         return trades.asset_label(lg, asset)
-    return f"{asset.position} {asset.name} · {asset.ovr} · {money(asset.salary)}"
+    return f"{asset.position} {asset.name} · {ovr_cell(asset.ovr)['text']} · {money(asset.salary)}"
 
 
 def fill_asset_table(main, table, team, block=()):

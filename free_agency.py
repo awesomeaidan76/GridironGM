@@ -196,13 +196,14 @@ def ai_free_agency_wave(lg, max_signings=3):
     random.shuffle(teams)
     teams.sort(key=lambda t: -t.cap_space(lg.salary_cap) * fo.spend_factor(t) * random.uniform(0.6, 1.4))
     aggr = settings["ai_fa_aggression"]
+    eager = max(1.0, aggr)           # above 1 clubs also sign more men, pay more and settle for smaller upgrades
     wave = getattr(lg, "fa_wave", 0)
     signed = 0
     for team in teams:
         g = fo.gm_of(team)
         mode = fo.plan_of(team)
         spend = fo.spend_factor(team)
-        limit = max(1, int(round(max_signings * min(1.4, 0.55 + spend * 0.45))))
+        limit = max(1, int(round(max_signings * min(1.4, 0.55 + spend * 0.45) * eager)))
         needs = fo.needs(team)
         ranked = sorted(needs.items(), key=lambda kv: -kv[1])
         # Star-chasers (and clubs out to land a star) look at the best names first, whatever the
@@ -225,7 +226,7 @@ def ai_free_agency_wave(lg, max_signings=3):
             bar = at_pos[starters - 1] if len(at_pos) >= starters else 0
             if len(at_pos) < ROSTER_MINIMUM[pos]:
                 bar = min(bar, 70)
-            cands = [p for p in lg.free_agents if p.position == pos and p.ca > bar + 3]
+            cands = [p for p in lg.free_agents if p.position == pos and p.ca > bar + 3 / eager]
             if mode in ("Rebuild", "Tank", "Youth Movement", "Cap Reset"):
                 cands = [p for p in cands if p.age <= 28 or p.grade < 72]
             if pos == "QB" and "Develop the young QB" in fo.focus_of(team):
@@ -248,9 +249,10 @@ def ai_free_agency_wave(lg, max_signings=3):
                 mult = 1.0
                 if g is not None:
                     mult = 1.0 + (g.t("stars") - 0.5) * 0.12 - (g.t("cap_disc") - 0.5) * 0.10
-                price = int(ask * mult * (1.08 - (appeal - 0.8) * 0.4) * random.uniform(0.95, 1.08))
+                price = int(ask * mult * (1.08 - (appeal - 0.8) * 0.4) * random.uniform(0.95, 1.08)
+                            * (1 + 0.15 * (eager - 1)))
                 act = 0.75 + (fo.activity(team) - 0.5) * 0.4
-                if price <= space * min(1.0, spend) and random.random() < act * aggr:
+                if price <= space * min(1.0, spend * eager) and random.random() < act * aggr:
                     sign(lg, team, p, price, contract_length(p))
                     n += 1
                     signed += 1

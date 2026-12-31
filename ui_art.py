@@ -22,6 +22,7 @@ from PyQt6.QtWidgets import QLabel
 
 import faces
 from app_paths import HOME
+from settings import settings
 from ui_theme import ICON_DIR, T, display_name
 
 try:
@@ -260,7 +261,9 @@ def _portrait(person, colors, size, ratio, coach):
 
 
 def face_icon(person, team=None, size=20, coach=False):
-    """A person's picture for a table row."""
+    """A person's picture for a table row (None when the Display setting leaves them out)."""
+    if not settings["show_faces"]:
+        return None
     colors = team.colors if team else None
     return _cached(("faceicon", faces.seed_of(person), person.name, _age(person), tuple(colors or ()), size, coach,
                     T("bg2")), lambda: QIcon(face(person, colors, size, 2.0, coach)))

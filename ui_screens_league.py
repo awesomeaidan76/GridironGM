@@ -28,7 +28,7 @@ from ui_art import badge_icon, face_icon
 from ui_card import PlayerCard
 from ui_menu import ShortLabel, label, panel
 from ui_widgets import (ALIGN_CENTER, ALIGN_RIGHT, Card, DataTable, LineChart, TeamBadge, ovr_cell, fit_cell, pot_cell, speed_cell,
-                        trend_cell, team_cell, cell, clear_layout, filter_chips, h_label, money, personality)
+                        trend_cell, team_cell, cell, clear_layout, filter_chips, h_label, mine_color, money, personality)
 
 
 # ── Schedule ──────────────────────────────────────────────────────────────────
@@ -96,7 +96,7 @@ class ScheduleScreen(Screen):
 
     def _club(self, abbr, bold=False, before="", mark=True):
         t, mine = self.lg.teams[abbr], mark and abbr == self.lg.user_abbr
-        return cell(before + t.full_name, bold=bold, color=accent() if mine else None, icon=badge_icon(t))
+        return cell(before + t.full_name, bold=bold, color=mine_color(mine), icon=badge_icon(t))
 
     def _fill_week(self):
         lg = self.lg
@@ -621,7 +621,7 @@ class StandingsScreen(Screen):
         t = lg.teams[r.abbr]
         mine = r.abbr == lg.user_abbr
         name = (f"{seed}. " if seed else "") + t.full_name
-        return [cell(name, bold=mine, color=accent() if mine else None, icon=badge_icon(t)), r.w, r.l, r.t,
+        return [cell(name, bold=mine, color=mine_color(mine), icon=badge_icon(t)), r.w, r.l, r.t,
                 cell(f"{r.pct:.3f}".lstrip("0"), r.pct), r.pf, r.pa,
                 cell(f"{r.diff:+d}", r.diff, color=T("good") if r.diff > 0 else T("bad") if r.diff < 0 else None),
                 f"{r.div_w}-{r.div_l}" + (f"-{r.div_t}" if r.div_t else ""),
@@ -649,7 +649,7 @@ class StandingsScreen(Screen):
                               key=lambda r: r.sort_key(), reverse=True)
                 rows = [self._row(lg.standings[a], i + 1) for i, a in enumerate(seeds)]
                 rows += [self._row(r) for r in rest]
-                self._table(f"{conf}: the top {n} are in", rows, list(seeds) + [r.abbr for r in rest], 0, ci)
+                self._table(f"{conf}: the top {len(seeds)} are in", rows, list(seeds) + [r.abbr for r in rest], 0, ci)
             self.grid.setRowStretch(1, 1)
         else:
             recs = sorted(lg.standings.values(), key=lambda r: r.sort_key(), reverse=True)
@@ -809,7 +809,7 @@ class StatsScreen(Screen):
                 continue
             age = p.age - (lg.year - year)
             mine = abbr == lg.user_abbr
-            rows.append([cell(p.name, color=accent() if mine and settings["highlight_player_team"] else None,
+            rows.append([cell(p.name, color=mine_color(mine),
                               bold=mine), abbr, cell(p.position, POSITIONS.index(p.position)), age,
                          s["gp"]] + ui_stats.values(self.group, s, {"team_tgt": team_tgt[abbr]}))
             keys.append(p.id)
@@ -1091,7 +1091,7 @@ class TeamsScreen(Screen):
             u = t.unit_ratings()
             r = lg.standings[t.abbr]
             mine = t.abbr == lg.user_abbr
-            rows.append([cell(t.full_name, bold=mine, color=accent() if mine else None, icon=badge_icon(t)), t.conference,
+            rows.append([cell(t.full_name, bold=mine, color=mine_color(mine), icon=badge_icon(t)), t.conference,
                          t.division, cell(r.wlt(), r.pct), team_cell(u["OVR"], "OVR", sc),
                          team_cell(u["OFF"], "OFF", sc), team_cell(u["DEF"], "DEF", sc),
                          cell(t.coach.name, icon=face_icon(t.coach, t, coach=True)), t.coach.off_scheme,
@@ -1113,7 +1113,7 @@ class TeamsScreen(Screen):
             o = fo.owner_traits(t.owner)
             mine = t.abbr == lg.user_abbr
             plan = t.plan or {}
-            rows.append([cell(t.full_name, bold=mine, color=accent() if mine else None, icon=badge_icon(t)),
+            rows.append([cell(t.full_name, bold=mine, color=mine_color(mine), icon=badge_icon(t)),
                          "—" if mine else fo.plan_of(t),
                          cell(coaching.heat_label(coaching.heat(t)), -coaching.heat(t), color=seat_color(t)),
                          cell(coaching.buy_label(coaching.buy_in(t)), coaching.buy_in(t),
@@ -1234,7 +1234,7 @@ class PlayoffsScreen(Screen):
         text = "Projected field if the season ended today" if projected else f"{lg.year} playoffs"
         if lg.phase == "playoffs" and not lg.champion:
             text += f" · next: {playoff_round_name(lg)}"
-        self.set_subtitle(f"{text} · {n} clubs from each conference")
+        self.set_subtitle(f"{text} · {max(map(len, lg.playoff_seeds.values())) if lg.playoff_seeds else n} clubs from each conference")
         if lg.champion:
             champ = lg.teams[lg.champion]
             box, lay = panel()

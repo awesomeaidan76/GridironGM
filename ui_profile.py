@@ -33,7 +33,7 @@ from ui_menu import ShortLabel, label as text_label, panel
 from ui_shell import Band
 from ui_theme import GAP, PAGE, T, accent, morale_color, overall_color, team_color
 from ui_widgets import (SPEED_COLORS, AttrBar, Card, Chip, DataTable, LineChart, PotentialBar, RadarChart, StatTile,
-                        TeamBadge, cell, clear_layout, confirm, fit_cell, h_label, money, ovr_cell, personality,
+                        TeamBadge, cell, clear_layout, confirm, fit_cell, h_label, money, ovr_cell, ovr_text, personality,
                         pot_cell, pot_text, speed_cell, speed_word, trait_word, trend_cell)
 
 
@@ -844,7 +844,7 @@ class PlayerPage(DetailPage):
         lay.addWidget(rep, 3)
 
         side = Card("Position")
-        side.add(QLabel(f"Listed at <b>{POSITION_NAMES[p.position]}</b>: {p.ovr} OVR"))
+        side.add(QLabel(f"Listed at <b>{POSITION_NAMES[p.position]}</b>: {ovr_text(p.ovr)}"))
         if p.converted_from:
             st = QLabel(fit.conversion_status(p))
             st.setWordWrap(True)
@@ -1006,8 +1006,9 @@ class TeamPage(DetailPage):
 
     def _roster_tab(self):
         lg, team = self.lg, self.team
-        roster = DataTable(["Name", "Pos", "Age", "OVR", "Sch OVR", "POT", "Speed", "Trend", "Arch", "Salary", "Yrs",
-                            "Status"], stretch=0)
+        arch = settings["show_archetype"]
+        roster = DataTable(["Name", "Pos", "Age", "OVR", "Sch OVR", "POT", "Speed", "Trend"] + ["Arch"] * arch
+                           + ["Salary", "Yrs", "Status"], stretch=0)
         rows, keys = [], []
         for p in sorted(team.roster, key=lambda x: (POSITIONS.index(x.position), -x.ca)):
             seen = (p.scouted_ovr(lg.user_team.scouting if lg.user_team else 10)
@@ -1016,7 +1017,7 @@ class TeamPage(DetailPage):
                          ovr_cell(seen), fit_cell(p, team, seen),
                          pot_cell(p, lg.user_team.scouting if lg.user_team else 10),
                          speed_cell(p, lg.user_team), trend_cell(p, lg.year),
-                         p.archetype or "", cell(money(p.salary), p.salary),
+                         *[p.archetype or ""] * arch, cell(money(p.salary), p.salary),
                          p.contract_years, p.injury["name"] if p.injury else ""])
             keys.append(p.id)
         roster.set_rows(rows, keys)

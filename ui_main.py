@@ -34,7 +34,7 @@ from ui_screens_league import (GameCenterScreen, HistoryScreen, NewsScreen, Play
 from ui_screens_moves import DraftScreen, FreeAgencyScreen, TradeScreen, TradingBlockScreen
 from ui_shell import GROUP_OF, GROUPS, TITLES, ClubBand, SearchBox, Sidebar, pending, when_text
 from ui_theme import FONT_DIR, FONT_FILES, accent_fill, palette, stylesheet
-from ui_widgets import DataTable, confirm, info
+from ui_widgets import DataTable, confirm, info, set_window_mode
 
 SCREENS = {
     "home": HomeScreen, "inbox": InboxScreen, "roster": RosterScreen, "depth": DepthChartScreen,
@@ -124,6 +124,8 @@ class MainWindow(QMainWindow):
         self.setWindowTitle(f"Gridiron GM — {lg.user_team.full_name}")
         self.setWindowIcon(ui_art.game_icon())
         self.resize(1440, 900)
+        if settings["window_mode"] != "window":
+            set_window_mode(self)
         self.setMinimumSize(1180, 720)
 
         central = QWidget()
@@ -174,7 +176,9 @@ class MainWindow(QMainWindow):
         self._sc_find.activated.connect(self.search.start)
         self._sc_side = QShortcut(QKeySequence("Ctrl+B"), self)
         self._sc_side.activated.connect(self.sidebar.toggle)
-        self.goto("home")
+        self._sc_full = QShortcut(QKeySequence("F11"), self)
+        self._sc_full.activated.connect(self.toggle_full_screen)
+        self.goto({"depth chart": "depth"}.get(settings["start_screen"], settings["start_screen"]))
         self.refresh_topbar()
         WINDOWS.append(self)
 
@@ -280,7 +284,7 @@ class MainWindow(QMainWindow):
     def show_shortcuts(self):
         info(self, "Keyboard shortcuts",
              "Ctrl+Space\tContinue\nCtrl+K\tSearch\nAlt+Left\tBack\nAlt+Right\tForward\n"
-             "Ctrl+B\tShrink or widen the sidebar\nCtrl+S\tSave\nEscape\tLeave a player or club page")
+             "Ctrl+B\tShrink or widen the sidebar\nF11\tFull screen on or off\nCtrl+S\tSave\nEscape\tLeave a player or club page")
 
     # ── Navigation ───────────────────────────────────────────────────────────
 
@@ -446,6 +450,11 @@ class MainWindow(QMainWindow):
             apply_palette(app)
         self.refresh_all()
 
+    def toggle_full_screen(self):
+        settings.set("window_mode", "window" if self.isFullScreen() else "full screen")
+        settings.save()
+        set_window_mode(self)
+
     def toggle_theme(self):
         settings.set("theme", "light" if settings["theme"] == "dark" else "dark")
         settings.save()
@@ -570,9 +579,8 @@ class MainWindow(QMainWindow):
             app.quit()
 
     def _ask_to_save(self, title, question):
-        """Offer to save. False if the user changed their mind, or the save failed."""
-        if not settings["confirm_actions"]:
-            return True
+        """Offer to save. False if the user changed their mind, or the save failed. Always asked: unsaved
+        weeks can't be brought back."""
         btn = QMessageBox.question(self, title, question,
                                    QMessageBox.StandardButton.Save | QMessageBox.StandardButton.Discard
                                    | QMessageBox.StandardButton.Cancel)

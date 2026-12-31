@@ -14,10 +14,11 @@ import position_fit as fit
 from contracts import market_value, POSITION_MAX_SHARE
 from ratings import (ATTRIBUTES, POSITIONS, POSITION_NAMES)
 from glossary import SETTING_DESC, league_readings, setting_reading
-from settings import settings, SPEC, GROUPS as SETTING_GROUPS
+from settings import settings, SPEC, GROUPS as SETTING_GROUPS, SECTIONS as SETTING_SECTIONS, value_text
 from stats import summary_line
-from ui_theme import PAGE, ROW, T
-from ui_widgets import (DataTable, ovr_cell, team_ovr_cell, cell, h_label, info, money, personality, speed_word)
+from ui_theme import PAGE, ROW, T, accent
+from ui_widgets import (DataTable, team_ovr_cell, cell, h_label, info, money, ovr_text, personality, set_window_mode,
+                        speed_word)
 
 
 class BaseDialog(QDialog):
@@ -42,7 +43,7 @@ class PositionChangeDialog(BaseDialog):
         self.lg = main.lg
         self.team = self.lg.teams.get(player.team) if player.team else None
         p = player
-        title = QLabel(f"{p.name} · {POSITION_NAMES[p.position]} · {p.ovr} OVR · Age {p.age}")
+        title = QLabel(f"{p.name} · {POSITION_NAMES[p.position]} · {ovr_text(p.ovr)} · Age {p.age}")
         title.setObjectName("h2")
         self.root.addWidget(title)
         row = QHBoxLayout()
@@ -148,7 +149,7 @@ class OfferDialog(BaseDialog):
         dem = nego.demands(self.lg, team, player, resign, self.mood)
         ag = dem["agent"]
         self.root.addWidget(h_label(player.name, "h2"))
-        info_lbl = QLabel(f"{player.position} · Age {player.age} · OVR {player.ovr} · "
+        info_lbl = QLabel(f"{player.position} · Age {player.age} · {ovr_text(player.ovr)} · "
                           f"{personality(player)}" + ("  ·  HOLDING OUT" if player.holdout else ""))
         info_lbl.setObjectName("sub")
         self.root.addWidget(info_lbl)
@@ -375,54 +376,54 @@ class CompareDialog(BaseDialog):
 
 # ── Settings ──────────────────────────────────────────────────────────────────
 
+def label(text, name):
+    lab = QLabel(text)
+    lab.setObjectName(name)
+    return lab
+
+
+class SettingSlider(QSlider):
+    """The wheel scrolls the page: it never changes a setting the mouse happens to pass over."""
+
+    def wheelEvent(self, event):
+        event.ignore()
+
+
+class SettingChoice(QComboBox):
+
+    def wheelEvent(self, event):
+        event.ignore()
+
+
 class SettingsDialog(BaseDialog):
+    """Every setting with what it does written under its name. Nothing changes before Save."""
+
+    CONTROL_W = 400
+
     def __init__(self, main):
-        super().__init__(main, "Settings", 1000, 680)
-        self.controls = {}
-        self.tips = {}
+        super().__init__(main, "Settings", 1080, 760)
+        self.controls, self.tips, self.start, self.show_value = {}, {}, {}, {}
+        lg = main.lg
         self.root.addWidget(h_label("Settings", "h1"))
-        note = QLabel("Match Engine, League, Development and AI settings here apply to careers you start from now "
-                      "on. Each career keeps its own: change those from inside it. The realistic baseline is 1.0 "
-                      "everywhere; use Reset to go back to it."
-                      if main.lg is None else
-                      "Match Engine, League, Development and AI settings belong to this league and are "
-                      "saved with it (your other leagues keep their own). They apply from the next game "
-                      "or offseason. New leagues start from the values you last saved. The realistic "
-                      "baseline is 1.0 everywhere; use Reset to go back to it.")
+        note = QLabel("Display and Game settings count everywhere. The other tabs are the starting values for careers you "
+                      "begin from now on: each career keeps its own, which you change from inside it."
+                      if lg is None else
+                      "Display and Game settings count everywhere. The other tabs belong to this career and are saved "
+                      "with it. To change what new careers start with, open Settings from the main menu.")
         note.setObjectName("sub")
         note.setWordWrap(True)
         self.root.addWidget(note)
-        self.readings, self.readings_when = league_readings(main.lg)
-        tabs = QTabWidget()
+        self.readings, self.readings_when = league_readings(lg)
+        self.tabs = QTabWidget()
         for group in SETTING_GROUPS:
-            page = QWidget()
-            form = QFormLayout(page)
-            form.setContentsMargins(8, 12, 8, 8)
-            form.setSpacing(ROW)
-            for key, (default, g, label, kind, extra) in SPEC.items():
-                if g != group:
-                    continue
-                ctrl = self._control(key, kind, extra)
-                tip = SETTING_DESC.get(key, "")
-                reading = setting_reading(key, self.readings, self.readings_when, detail=True)
-                if reading:
-                    tip = f"{tip}\n{reading}" if tip else reading
-                lab = QLabel(label + ":")
-                self.tips[key] = tip
-                if tip:
-                    lab.setToolTip(tip)
-                    ctrl.setToolTip(tip)
-                form.addRow(lab, ctrl)
-            reset = QPushButton(f"Reset {group} to defaults")
-            reset.setObjectName("ghost")
-            reset.clicked.connect(lambda _c=False, grp=group: self._reset(grp))
-            form.addRow("", reset)
-            scroll = QScrollArea()
-            scroll.setWidgetResizable(True)
-            scroll.setWidget(page)
-            tabs.addTab(scroll, group)
-        self.root.addWidget(tabs, 1)
+            self.tabs.addTab(self._page(group), group)
+        self.root.addWidget(self.tabs, 1)
         row = QHBoxLayout()
+        reset = QPushButton("Reset This Tab")
+        reset.setObjectName("ghost")
+        reset.setToolTip("Puts every setting in the open tab back to its default. Nothing is kept until you save.")
+        reset.clicked.connect(lambda _c=False: self._reset(SETTING_GROUPS[self.tabs.currentIndex()]))
+        row.addWidget(reset)
         row.addStretch(1)
         cancel = QPushButton("Cancel")
         cancel.clicked.connect(self.reject)
@@ -433,81 +434,152 @@ class SettingsDialog(BaseDialog):
         row.addWidget(ok)
         self.root.addLayout(row)
 
+    def _page(self, group):
+        page = QWidget()
+        lay = QVBoxLayout(page)
+        lay.setContentsMargins(8, 4, 14, 8)
+        lay.setSpacing(0)
+        for key, spec in SPEC.items():
+            if spec[1] != group:
+                continue
+            if key in SETTING_SECTIONS:
+                lay.addSpacing(10)
+                lay.addWidget(h_label(SETTING_SECTIONS[key], "h2"))
+            lay.addWidget(self._row(key))
+        lay.addStretch(1)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setWidget(page)
+        return scroll
+
+    def _row(self, key):
+        """The name and what it does on the left, the control and what it leads to on the right."""
+        _default, _group, name, kind, extra = SPEC[key]
+        desc = SETTING_DESC.get(key, "")
+        reading = setting_reading(key, self.readings, self.readings_when, detail=True)
+        self.tips[key] = f"{desc}\n{reading}" if reading else desc
+        row = QWidget()
+        lay = QHBoxLayout(row)
+        lay.setContentsMargins(0, 7, 0, 7)
+        lay.setSpacing(24)
+        words = QVBoxLayout()
+        words.setSpacing(1)
+        words.addWidget(label(name, "strong"))
+        text = label(desc, "muted")
+        text.setWordWrap(True)
+        words.addWidget(text)
+        lay.addLayout(words, 1)
+        side = QWidget()
+        side.setFixedWidth(self.CONTROL_W)
+        right = QVBoxLayout(side)
+        right.setContentsMargins(0, 0, 0, 0)
+        right.setSpacing(1)
+        right.addWidget(self._control(key, kind, extra))
+        short = setting_reading(key, self.readings, self.readings_when)
+        if short:
+            under = label(short, "muted")
+            under.setWordWrap(True)
+            under.setToolTip(reading)
+            right.addWidget(under)
+        right.addStretch(1)
+        lay.addWidget(side)
+        return row
+
+    def _now(self, key):
+        """The value in force: a running career's cap has grown since the setting was made."""
+        lg = self.main.lg
+        return lg.salary_cap if key == "salary_cap" and lg is not None else settings[key]
+
     def _control(self, key, kind, extra):
-        val = settings[key]
+        val = self._now(key)
         if kind == "bool":
             w = QCheckBox()
+            w.toggled.connect(lambda on, w=w: w.setText("On" if on else "Off"))
+            w.setText("On" if val else "Off")
             w.setChecked(bool(val))
             self.controls[key] = ("bool", w)
-            return w
-        if kind == "choice":
-            w = QComboBox()
+        elif kind == "choice":
+            w = SettingChoice()
             for opt in extra:
-                w.addItem(opt.title() if opt.islower() else opt, opt)
+                w.addItem(opt.capitalize(), opt)
             w.setCurrentIndex(max(0, list(extra).index(val) if val in extra else 0))
             self.controls[key] = ("choice", w)
-            return w
+        else:
+            w = self._slider(key, kind, extra, val)
+        self.start[key] = self._position(key)
+        return w
+
+    def _slider(self, key, kind, extra, val):
         lo, hi, step = extra
-        if kind == "int" and (hi - lo) / step > 400:
-            w = QSpinBox()
-            w.setRange(int(lo), int(hi))
-            w.setSingleStep(int(step))
-            w.setValue(int(val))
-            w.setGroupSeparatorShown(True)
-            self.controls[key] = ("spin", w)
-            return w
-        # Slider with live value label
+        hi = max(hi, -(-val // step) * step)         # a cap that has outgrown the scale stretches it
         box = QWidget()
         lay = QHBoxLayout(box)
         lay.setContentsMargins(0, 0, 0, 0)
-        steps = int(round((hi - lo) / step))
-        slider = QSlider(Qt.Orientation.Horizontal)
-        slider.setRange(0, steps)
+        slider = SettingSlider(Qt.Orientation.Horizontal)
+        slider.setRange(0, int(round((hi - lo) / step)))
         slider.setValue(int(round((val - lo) / step)))
+        first = slider.value()
         lab = QLabel()
-        lab.setMinimumWidth(52)
+        lab.setFixedWidth(126)
 
-        def show(pos, lo=lo, step=step, kind=kind, lab=lab):
-            v = lo + pos * step
-            lab.setText(f"{int(round(v))}" if kind == "int" else f"{v:.2f}")
+        def show(pos):
+            v = val if pos == first else lo + pos * step        # untouched, it shows the exact value
+            text = value_text(key, v)
+            changed = key != "salary_cap" and text != value_text(key, SPEC[key][0])
+            lab.setText(f"<b style='color:{accent()}'>{text}</b>" if changed else text)
         slider.valueChanged.connect(show)
-        show(slider.value())
+        show(first)
+        lab.setToolTip(f"Default: {value_text(key, SPEC[key][0])}")
         lay.addWidget(slider, 1)
         lay.addWidget(lab)
-        if SPEC[key][1] == "Match Engine":
-            # What the setting currently produces in this league, next to the slider
-            # (a fixed-width column so every slider in the tab lines up)
-            reading = setting_reading(key, self.readings, self.readings_when)
-            avg = QLabel(reading.split(": ", 1)[1] if reading.startswith(self.readings_when.capitalize() + ": ")
-                         and self.readings_when else reading)
-            avg.setObjectName("muted")
-            avg.setFixedWidth(340)
-            avg.setToolTip(setting_reading(key, self.readings, self.readings_when, detail=True))
-            lay.addWidget(avg)
         self.controls[key] = ("slider", slider, lo, step, kind)
         return box
 
+    def _position(self, key):
+        kind, w = self.controls[key][:2]
+        return w.isChecked() if kind == "bool" else w.currentIndex() if kind == "choice" else w.value()
+
+    def _value(self, key):
+        spec = self.controls[key]
+        if spec[0] == "bool":
+            return spec[1].isChecked()
+        if spec[0] == "choice":
+            return spec[1].currentData()
+        _, slider, lo, step, kind = spec
+        v = lo + slider.value() * step
+        return int(round(v)) if kind == "int" else round(v, 4)
+
     def _reset(self, group):
-        settings.reset(group)
-        self.main.apply_theme()
-        self.accept()
-        self.main.open_settings()
+        """Back to the defaults on screen only. A running career's cap stays: it has grown with the years."""
+        for key, (default, g, _name, kind, extra) in SPEC.items():
+            if g != group or (key == "salary_cap" and self.main.lg is not None):
+                continue
+            w = self.controls[key][1]
+            if kind == "bool":
+                w.setChecked(default)
+            elif kind == "choice":
+                w.setCurrentIndex(extra.index(default))
+            else:
+                w.setValue(int(round((default - extra[0]) / extra[2])))
 
     def _save(self):
-        for key, spec in self.controls.items():
-            kind = spec[0]
-            w = spec[1]
-            if kind == "bool":
-                settings.set(key, w.isChecked())
-            elif kind == "choice":
-                settings.set(key, w.currentData())
-            elif kind == "spin":
-                settings.set(key, w.value())
-            else:
-                _, slider, lo, step, k = spec
-                v = lo + slider.value() * step
-                settings.set(key, int(round(v)) if k == "int" else round(v, 4))
+        lg = self.main.lg
+        changed = [k for k in self.controls if self._position(k) != self.start[k]]
+        for key in changed:
+            old, value = settings[key], self._value(key)
+            settings.set(key, value)
+            if lg is None:
+                continue
+            if key == "salary_cap":
+                lg.salary_cap = value
+            elif key == "ai_personality_strength":
+                import front_office
+                front_office.rescale_personalities(lg, old, value)
+            elif key == "sim_stop_offer" and getattr(lg, "vacation_prefs", None):
+                lg.vacation_prefs = {**lg.vacation_prefs, "trades": "stop" if value else "reject"}
         settings.save()
+        if "window_mode" in changed:
+            set_window_mode(self.main)
         self.main.apply_theme()
         self.accept()
 

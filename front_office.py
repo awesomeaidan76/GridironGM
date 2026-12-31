@@ -413,6 +413,21 @@ def _roll_power(o):
     return "GM-led"
 
 
+def rescale_personalities(lg, old, new):
+    """The front office variety setting changed in a running career: today's GMs move with it, as if they had
+    been made that way. Each keeps his archetype and what is his own beyond it."""
+    if old == new:
+        return
+    for g in [gm_of(t) for t in lg.teams.values()] + list(getattr(lg, "gm_pool", None) or []):
+        if g is None:
+            continue
+        src = GM_ARCHETYPES[g.archetype][1]
+        for k in TRAITS:
+            lean = src.get(k, 0.5) - 0.5
+            own = max(-0.2, min(0.2, g.traits.get(k, 0.5) - _clamp(0.5 + lean * old)))
+            g.traits[k] = round(_clamp(0.5 + lean * new + own), 3)
+
+
 def gm_of(team):
     return getattr(team, "gm", None)
 

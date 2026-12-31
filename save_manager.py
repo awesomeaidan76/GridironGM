@@ -103,7 +103,8 @@ def autosave(lg, keep=5):
     _ensure_dirs()
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     path = save(lg, f"auto_{lg.user_abbr}_{lg.year}_{stamp}", folder=AUTO_DIR)
-    autos = sorted(f for f in os.listdir(AUTO_DIR) if f.endswith(".gsav"))
+    # Oldest first by the time in the name, not by club or season: another career's come between
+    autos = sorted((f for f in os.listdir(AUTO_DIR) if f.endswith(".gsav")), key=lambda f: (f[-20:], f))
     while len(autos) > keep:
         try:
             delete(os.path.join(AUTO_DIR, autos.pop(0)))
