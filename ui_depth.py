@@ -2,9 +2,9 @@
 ui_depth.py — the Depth Chart: your lineup on the field, one slot's list beside it, every player's rating at
 every position, and game day (who dresses). The formations themselves are data in formation.py.
 """
-from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QColor, QKeySequence, QPainter, QPen, QShortcut
-from PyQt6.QtWidgets import (QCheckBox, QComboBox, QDialog, QGridLayout, QHBoxLayout, QLabel, QPushButton,
+from PyQt6.QtCore import QMimeData, QRectF, Qt
+from PyQt6.QtGui import QBrush, QColor, QDrag, QFont, QKeySequence, QPainter, QPen, QShortcut
+from PyQt6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QGridLayout, QHBoxLayout, QLabel, QPushButton,
                              QScrollArea, QTabWidget, QVBoxLayout, QWidget)
 
 import formation
@@ -16,12 +16,12 @@ import substitutions as sub
 from position_fit import DEPTH_SLOTS, RETURN_SLOTS, STARTERS
 from ratings import ATTRIBUTES, POSITIONS, POSITION_NAMES, key_attributes
 from settings import settings
-from ui_art import Face, face_icon
+from ui_art import face as face_picture, face_icon
 from ui_menu import ShortLabel, label as text_label, panel
 from ui_screens_club import Screen
-from ui_theme import GAP, PAGE, T, accent, attr_color, fill_css, ovr_color, overall_color
+from ui_theme import GAP, PAGE, T, accent, attr_color, ovr_color, overall_color
 from ui_widgets import (ALIGN_CENTER, ALIGN_RIGHT, Card, DataTable, DragTable, cell, clear_layout, divider, h_label,
-                        info, ovr_cell, pot_value_cell)
+                        info, ovr_cell, pot_value_cell, rating_brush)
 
 # ── Depth chart ───────────────────────────────────────────────────────────────
 
@@ -38,96 +38,199 @@ def slot_name(slot):
 
 
 class Spot(QPushButton):
-    """One spot on the field: the starter (face, spot, name, rating there), the injured starter he replaces, and
-    the men behind him in a smaller line each."""
+    """One man on the field: his face in the club's ring with his rating there, and under it a plate with his name,
+    his spot, the injured starter he replaces and the men behind him in smaller lines."""
 
-    HEAD, ROW, TAG = 46, 17, 17
-
-    def __init__(self, field, slot, label, p, rating, tag="", picked=False, behind=()):
+    def __init__(self, field, slot, label, p, rating, tag=None, picked=False, behind=()):
         super().__init__(field)
-        self.pid = p.id if p is not None else None
-        self.field, self.slot = field, slot
-        self.setObjectName("spoton" if picked else "spothurt" if tag else "spot")
+        self.p, self.pid = p, p.id if p is not None else None
+        self.field, self.slot, self.label, self.rating = field, slot, label, rating
+        self.tag, self.picked = tag, picked
+        self.behind = [(q.name.split(" ", 1)[-1], field.rating(q, slot)) for q in behind]
+        self.shown, self.face_size = len(self.behind), 48
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setAcceptDrops(True)
+        self.over = False               # somebody is being dragged over this spot
+        self.pressed_at = None
         self.clicked.connect(lambda _c=False: field.on_pick(slot, self.pid))
-        box = QVBoxLayout(self)
-        box.setContentsMargins(6, 4, 6, 4)
-        box.setSpacing(0)
-        row = QHBoxLayout()
-        row.setContentsMargins(0, 0, 0, 0)
-        row.setSpacing(6)
-        self.face = Face(p, field.team, 32) if p is not None else None
-        if self.face is not None:
-            row.addWidget(self.face)
-        col = QVBoxLayout()
-        col.setSpacing(1)
-        col.addWidget(ShortLabel(p.name.split(" ", 1)[-1] if p is not None else "Nobody", "spotname"))
-        sub_row = QHBoxLayout()
-        sub_row.setSpacing(4)
-        sub_row.addWidget(ShortLabel(label.upper(), "spotpos"), 1)
-        if p is not None:
-            chip = QLabel(str(rating))
-            chip.setObjectName("spotovr")
-            chip.setAlignment(ALIGN_CENTER)
-            chip.setFixedSize(26, 17)
-            chip.setStyleSheet(fill_css(overall_color(rating)))
-            sub_row.addWidget(chip)
-        col.addLayout(sub_row)
-        row.addLayout(col, 1)
-        box.addLayout(row)
-        self.tag = None
-        if tag:
-            self.tag = ShortLabel(tag, "spottag")
-            box.addWidget(self.tag)
-        # The men behind him, smaller
-        self.rows = []
-        for k, q in enumerate(behind):
-            line = QWidget()
-            line.setObjectName("spotbk")
-            r = QHBoxLayout(line)
-            r.setContentsMargins(0, 0, 0, 0)
-            r.setSpacing(4)
-            r.addWidget(ShortLabel(q.name.split(" ", 1)[-1], "spotbkname"), 1)
-            v = field.rating(q, slot)
-            r.addWidget(text_label(str(v), "spotbkovr", ovr_color(v), ALIGN_RIGHT))
-            line.setFixedHeight(self.ROW)
-            box.addWidget(line)
-            self.rows.append(line)
         if p is not None:
             more = "".join(f"\nBehind him: {q.name} ({field.rating(q, slot)})" for q in behind)
             self.setToolTip(f"{p.name} ({p.position}, {p.ovr} OVR) at {slot_name(slot).lower()}: {rating}"
-                            + (f"\nStarting in place of {tag}" if tag else "") + more
-                            + "\nClick for this slot's list, double-click for his profile.")
+                            + (f"\nStarting while {tag[0]} is out" if tag else "") + more
+                            + "\nClick for this slot's list, double-click for his profile, drag him to another spot.")
 
     def mouseDoubleClickEvent(self, event):
         if self.pid is not None:
             self.field.on_open(self.pid)
 
-    def full_height(self, rows=None):
-        """Height with `rows` of the men behind him shown (all of them by default)."""
-        n = len(self.rows) if rows is None else min(rows, len(self.rows))
-        return self.HEAD + (self.TAG if self.tag is not None else 0) + (self.ROW * n + 4 if n else 0)
+    # Dragging: a man from the list, or from another spot, takes this spot
 
-    def fit_to(self, width, height):
-        """Show the face and as many of the men behind him as the space allows; returns the height used."""
-        if self.face is not None:
-            self.face.setVisible(width >= 118)
-        n = len(self.rows)
-        while n and self.full_height(n) > height:
-            n -= 1
-        for k, line in enumerate(self.rows):
-            line.setVisible(k < n)
-        return self.full_height(n)
+    def mousePressEvent(self, event):
+        self.pressed_at = event.position().toPoint()
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event):
+        far = self.pressed_at is not None and \
+            (event.position().toPoint() - self.pressed_at).manhattanLength() >= QApplication.startDragDistance()
+        if not far or self.pid is None or not event.buttons() & Qt.MouseButton.LeftButton:
+            super().mouseMoveEvent(event)
+            return
+        self.pressed_at = None
+        self.setDown(False)
+        drag = QDrag(self)
+        data = QMimeData()
+        data.setText(self.p.name)
+        drag.setMimeData(data)
+        drag.setPixmap(face_picture(self.p, self.field.team.colors, 40))
+        self.field.pending = None
+        drag.exec(Qt.DropAction.CopyAction)
+        # Only now: the drop redraws the field, and with it this very spot
+        pending, self.field.pending = self.field.pending, None
+        if pending is not None:
+            self.field.on_put(*pending)
+
+    def _dragged(self, event):
+        """The id of the man being dragged here, or None."""
+        source = event.source()
+        pid = None
+        if isinstance(source, Spot):
+            pid = source.pid
+        elif isinstance(source, DragTable):
+            pid = source.selected_key()
+        return None if pid == self.pid else pid
+
+    def _set_over(self, on):
+        self.over = on
+        self.update()
+
+    def dragEnterEvent(self, event):
+        if self._dragged(event) is None:
+            event.ignore()
+            return
+        event.setDropAction(Qt.DropAction.CopyAction)
+        event.accept()
+        self._set_over(True)
+
+    def dragMoveEvent(self, event):
+        event.setDropAction(Qt.DropAction.CopyAction)
+        event.accept()
+
+    def dragLeaveEvent(self, event):
+        self._set_over(False)
+
+    def dropEvent(self, event):
+        pid, source = self._dragged(event), event.source()
+        self._set_over(False)
+        if pid is None:
+            event.ignore()
+            return
+        event.setDropAction(Qt.DropAction.CopyAction)        # copy: Qt must not clear the dragged row
+        event.accept()
+        if isinstance(source, Spot):
+            self.field.pending = (self.slot, self.pid, pid)
+        else:
+            self.field.on_put(self.slot, self.pid, pid)
+
+    @staticmethod
+    def rows_high():
+        """Heights of the name, the spot under it and one of the men behind him, at the text size in the settings."""
+        f = settings["font_size"]
+        return f + 4, f, f + 2
+
+    def full_height(self, rows=None, tag=None):
+        """Height with `rows` of the men behind him shown (all of them by default)."""
+        name, pos, row = self.rows_high()
+        n = len(self.behind) if rows is None else rows
+        tagged = bool(self.tag) if tag is None else tag
+        return self.face_size + name + pos + (row if tagged else 0) + (row * n + 3 if n else 0) + 4
+
+    def fit_to(self, face, height):
+        """Use this size of face and show as many of the men behind him as fit; returns the height used."""
+        self.face_size = face
+        self.shown = len(self.behind)
+        while self.shown and self.full_height(self.shown) > height:
+            self.shown -= 1
+        return self.full_height(self.shown)
+
+    def paintEvent(self, event):
+        q = QPainter(self)
+        q.setRenderHint(QPainter.RenderHint.Antialiasing)
+        w, h, fs = self.width(), self.height(), self.face_size
+        name_h, pos_h, row_h = self.rows_high()
+        hover = self.underMouse()
+        # The plate, tucked under the face
+        edge = accent() if self.picked or self.over else T("bad") if self.tag else \
+            T("text2") if self.hasFocus() else T("border")
+        q.setPen(QPen(QColor(edge), 2 if self.picked or self.over else 1))
+        q.setBrush(QBrush(QColor(T("hover" if hover or self.over else "card"))))
+        top = fs - 5
+        q.drawRoundedRect(QRectF(1, top, w - 2, h - top - 1), 5, 5)
+        # The face in a ring of the club's color
+        x0 = (w - fs) / 2
+        ring = QColor(accent() if self.picked else self.field.team.colors[1])
+        q.setPen(Qt.PenStyle.NoPen)
+        q.setBrush(QBrush(ring))
+        q.drawEllipse(QRectF(x0, 0, fs, fs))
+        if self.p is not None:
+            pic = face_picture(self.p, self.field.team.colors, fs - 6, max(1.0, self.devicePixelRatioF()))
+            q.drawPixmap(int(x0) + 3, 3, pic)
+        small, bold = QFont(self.font()), QFont(self.font())
+        f = settings["font_size"]
+        bold.setPixelSize(f)
+        bold.setBold(True)
+        small.setPixelSize(max(9, f - 2))
+        if self.p is not None:
+            chip = QRectF(min(w - 27, x0 + fs - 13), fs - 24, 26, 17)
+            q.setBrush(rating_brush(overall_color(self.rating), chip))
+            q.setPen(QPen(QColor(T("card")), 1))
+            q.drawRoundedRect(chip, 3, 3)
+            q.setFont(bold)
+            q.setPen(QColor(T("ink")))
+            q.drawText(chip, int(ALIGN_CENTER.value), str(self.rating))
+        y = fs - 2
+
+        def text(line, high, font, color, align=ALIGN_CENTER, right=0):
+            q.setFont(font)
+            q.setPen(QColor(color))
+            room = w - 8 - right
+            while q.fontMetrics().horizontalAdvance(line) > room and font.pixelSize() > 10:      # a long name: smaller
+                font = QFont(font)
+                font.setPixelSize(font.pixelSize() - 1)
+                q.setFont(font)
+            line = q.fontMetrics().elidedText(line, Qt.TextElideMode.ElideRight, int(room))
+            q.drawText(QRectF(4, y, room, high), int(align.value), line)
+        text(self.p.name.split(" ", 1)[-1] if self.p is not None else "Nobody", name_h, bold, T("text"))
+        y += name_h
+        caps = QFont(small)
+        caps.setPixelSize(max(9, f - 3))
+        caps.setBold(True)
+        text(self.label.upper(), pos_h, caps, T("muted"))
+        y += pos_h
+        if self.tag:
+            text(" ".join(self.tag), row_h, caps, T("bad"))
+            y += row_h
+        if self.shown:
+            q.setPen(QPen(QColor(T("border")), 1))
+            q.drawLine(5, int(y) + 1, w - 6, int(y) + 1)
+            y += 2
+        for who, v in self.behind[:self.shown]:
+            text(who, row_h, small, T("text2"), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, 20)
+            text(str(v), row_h, small, ovr_color(v), ALIGN_RIGHT)
+            y += row_h
+        q.end()
 
 
 class Field(QWidget):
-    """Your lineup standing on a strip of field. on_pick(slot, player id) is called when a man is clicked."""
+    """Your lineup standing on a strip of field, at its line of scrimmage. on_pick(slot, player id) is called when a
+    man is clicked, on_put(slot, id of the man there, id of the dragged man) when somebody is dropped on a spot."""
 
-    YARDS = 22                          # yards of field shown top to bottom
-
-    def __init__(self, on_pick, on_open):
+    def __init__(self, on_pick, on_open, on_put):
         super().__init__()
-        self.on_pick, self.on_open = on_pick, on_open
+        self.on_pick, self.on_open, self.on_put = on_pick, on_open, on_put
+        self.pending = None             # a drop waiting for its drag to end
         self.team = None
+        self.unit = "off"
+        self.los = None                 # where the line of scrimmage is drawn, in pixels from the top
         self.spots = []                 # [(Spot, across, down)]
         self.setMinimumSize(420, 330)
 
@@ -135,17 +238,17 @@ class Field(QWidget):
     def rating(p, slot):
         return p.return_rating if slot in RETURN_SLOTS else p.ovr_at(slot)
 
-    def show_lineup(self, team, men, players, hurt, slot, pid, behind=None):
-        """hurt: {index in men: the injured starter he replaces}; behind: the men behind each spot."""
+    def show_lineup(self, team, unit, men, players, hurt, slot, pid, behind=None):
+        """hurt: {index in men: (the injured starter he replaces, how long he is out)}; behind: the men behind each spot."""
         for w, _x, _y in self.spots:
             w.hide()
             w.deleteLater()
-        self.team, self.spots = team, []
+        self.team, self.unit, self.spots = team, unit, []
         behind = behind or [[] for _ in men]
         picked = [i for i, (m, p) in enumerate(zip(men, players)) if m[0] == slot and p is not None and p.id == pid]
         for i, (m, p) in enumerate(zip(men, players)):
             rating = 0 if p is None else self.rating(p, m[0])
-            w = Spot(self, m[0], m[1], p, rating, hurt.get(i, ""), i in picked, behind[i])
+            w = Spot(self, m[0], m[1], p, rating, hurt.get(i), i in picked, behind[i])
             w.show()
             self.spots.append((w, m[2], m[3]))
         self._place()
@@ -156,54 +259,68 @@ class Field(QWidget):
         self._place()
 
     def _place(self):
+        if not self.spots:
+            return
         w, h = self.width(), self.height()
         # As wide as the two closest men on about the same line allow
-        gaps = [abs(x2 - x) for _s, x, y in self.spots for _s2, x2, y2 in self.spots if x2 != x and abs(y2 - y) < 0.15]
-        cw = min(176, int(w * min(gaps + [0.25])) - 10)
-        top0, bottom = 10, 10
-        rows = sorted({y for _s, _x, y in self.spots})
-        # Room for each card: down to the next row that has a card beside it
+        gaps = [abs(x2 - x) for _s, x, y in self.spots for _s2, x2, y2 in self.spots
+                if x2 != x and abs(y2 - y) < 0.25]
+        edge = min(min(x, 1 - x) for _s, x, _y in self.spots)
+        cw = min(118, int(w * min(gaps + [0.25])) - 4, int(w * edge * 2) - 6)
+        face = max(34, min(60, int(h * 0.078)))
+        above, below = {"off": (30, 10), "def": (12, 26)}.get(self.unit, (12, 12))
+        for spot, _x, _y in self.spots:
+            spot.face_size = face
+        tall = max(spot.full_height() for spot, _x, _y in self.spots)
+        rows = {y: int(above + (h - above - below - tall) * y) for _s, _x, y in self.spots}
         for spot, x, y in self.spots:
-            left = max(4, min(w - cw - 4, int(w * x - cw / 2)))
-            below = [y2 for s2, x2, y2 in self.spots if y2 > y and abs(x2 - x) * w < cw + 6]
-            y_next = min(below) if below else None
-            head = Spot.HEAD
-            top = int(top0 + (h - top0 - bottom - head) * y) if len(rows) > 1 else top0
-            limit = (int(top0 + (h - top0 - bottom - head) * y_next) - 6 if y_next is not None else h - bottom) - top
-            ch = spot.fit_to(cw, limit)
-            top = max(top0, min(top, h - bottom - ch))
-            spot.setGeometry(left, top, cw, ch)
+            left = max(3, min(w - cw - 3, int(w * x - cw / 2)))
+            under = [rows[y2] for _s, x2, y2 in self.spots if y2 > y and abs(x2 - x) * w < cw + 4]
+            limit = (min(under) - 5 if under else h - below) - rows[y]
+            spot.setGeometry(left, rows[y], cw, spot.fit_to(face, limit))
+        if self.unit == "off":
+            self.los = above - 8
+        elif self.unit == "def":
+            self.los = h - below + 8
+        else:
+            self.los = None
 
     def paintEvent(self, event):
         q = QPainter(self)
         q.setRenderHint(QPainter.RenderHint.Antialiasing)
         w, h = self.width(), self.height()
         q.fillRect(0, 0, w, h, QColor(T("turf")))
-        yd = h / self.YARDS
-        # Mowing stripes every five yards
-        for k in range(0, self.YARDS + 5, 5):
+        # Yard lines are counted from the line of scrimmage, one every five yards, with mowing stripes between them
+        yd = h / 15
+        zero = self.los if self.los is not None else 0
+        first = -int(zero / yd) - 1
+        for k in range(first - first % 5 - 5, 21, 5):
             if (k // 5) % 2:
-                q.fillRect(0, int(k * yd), w, int(5 * yd) + 1, QColor(T("turf_alt")))
-        line = QColor(255, 255, 255, 70)
-        tick = QColor(255, 255, 255, 55)
-        for k in range(self.YARDS + 1):
-            y = int(k * yd)
+                q.fillRect(0, int(zero + k * yd), w, int(5 * yd) + 1, QColor(T("turf_alt")))
+        for k in range(first, 17):
+            y = int(zero + k * yd)
             if k % 5 == 0:
-                q.setPen(QPen(line, 2))
+                q.setPen(QPen(QColor(255, 255, 255, 60), 2))
                 q.drawLine(0, y, w, y)
             else:
-                q.setPen(QPen(tick, 1))
-                for x in (0, w * 0.36, w * 0.64, w - 9):
+                q.setPen(QPen(QColor(255, 255, 255, 50), 1))
+                for x in (4, w * 0.36, w * 0.64, w - 13):
                     q.drawLine(int(x), y, int(x) + 9, y)
-        # Sidelines
         q.setPen(QPen(QColor(255, 255, 255, 110), 3))
         q.drawLine(1, 0, 1, h)
         q.drawLine(w - 2, 0, w - 2, h)
+        if self.los is not None:
+            q.setPen(QPen(QColor(accent()), 3))
+            q.drawLine(3, int(self.los), w - 4, int(self.los))
+            q.setPen(QPen(QColor("#f4e9dc"), 1))                     # the ball
+            q.setBrush(QBrush(QColor("#8a4b2a")))
+            q.drawEllipse(QRectF(w / 2 - 9, self.los - 6, 18, 11))
+            q.drawLine(int(w / 2 - 4), int(self.los), int(w / 2 + 4), int(self.los))
         q.end()
 
 
 class DepthChartScreen(Screen):
-    subtitle = "Click a man on the field for his slot's list. Ratings are for the slot shown."
+    subtitle = "Click a man for his slot's list. Drag a player onto a spot to start him there."
 
     def __init__(self, main):
         super().__init__(main)
@@ -230,7 +347,7 @@ class DepthChartScreen(Screen):
         bars.addLayout(self.kind_row)
         self.unit, self.form = "off", "11"
         left.addWidget(bar)
-        self.field = Field(self._pick_spot, self.main.open_player)
+        self.field = Field(self._pick_spot, self.main.open_player, self._put_on_field)
         left.addWidget(self.field, 1)
         both.addLayout(left, 1)
         # Right: one slot's list
@@ -426,6 +543,21 @@ class DepthChartScreen(Screen):
             self.order.selectRow(self._listed_ids.index(pid))
         self._draw_field()
 
+    def _put_on_field(self, slot, there, pid):
+        """A man was dropped on a spot: he takes it, and the man who had it takes his place on the slot's list."""
+        if self.user.get_player(pid) is None:
+            return
+        if slot != self._slot():
+            self._open_slot(slot)
+        ids = list(self._listed_ids)
+        at = ids.index(there) if there in ids else 0
+        if pid in ids:
+            i = ids.index(pid)
+            ids[i], ids[at] = ids[at], ids[i]
+        else:
+            ids.insert(at, pid)
+        self._set_order(ids, pid)
+
     def _draw_field(self):
         team, slot = self.user, self._slot()
         self.unit, self.form = formation.where(slot, self.unit, self.form)
@@ -450,11 +582,11 @@ class DepthChartScreen(Screen):
             for i, p in zip(reversed(spots), out):
                 wk = (p.injury or {}).get("weeks", 0)
                 told.add(p.id)
-                hurt[i] = f"{p.name.split(' ', 1)[-1]} " + (f"out {wk} wk" if 0 < wk < 18 else "out")
+                hurt[i] = (p.name.split(" ", 1)[-1], f"{wk}w" if 0 < wk < 18 else "out")
         pid = self.order.selected_key()
         if pid is None:
             pid = next((p.id for m, p in zip(men, players) if m[0] == slot and p is not None), None)
-        self.field.show_lineup(team, men, players, hurt, slot, pid, behind)
+        self.field.show_lineup(team, self.unit, men, players, hurt, slot, pid, behind)
         n = self.n_warnings
         self.warn_link.setText(f"{n} warning{'s' if n != 1 else ''} ›" if n else "")
 

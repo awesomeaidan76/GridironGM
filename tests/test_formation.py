@@ -70,3 +70,14 @@ def test_returners_shown_in_the_order_the_club_uses_them():
     order = formation.return_order(team, "KR")
     team.depth_overrides["KR"] = [order[4].id]
     assert formation.return_order(team, "KR")[0] is order[4] is team.returner("KR")
+
+
+def test_offense_lines_up_legally():
+    """Nobody past the line of scrimmage, seven men on it, the five linemen covered by a receiver at each end."""
+    for name, _what, men in formation.FORMATIONS["off"]:
+        assert min(y for _s, _l, _x, y in men) == formation.ON
+        on = [m for m in men if m[3] == formation.ON]
+        assert len(on) == 7 and set(formation.LINE) <= set(on), name
+        across = sorted(m[2] for m in on)
+        ends = [m[0] for m in on if m[2] in (across[0], across[-1])]
+        assert all(slot in ("WR", "TE") for slot in ends), name          # the ends are the eligible men

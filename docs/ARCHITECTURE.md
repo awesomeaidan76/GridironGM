@@ -106,7 +106,9 @@ the main window after the dialog closes). CPU games and old saves have no tape: 
 **The depth chart.** `ui_depth.py` draws the lineup on a field, each starter with his backups in smaller lines under
 him (`formation.backups`), beside the list of the slot you clicked. Which men stand where is data in `formation.py`
 (no UI code): personnel groups and defensive packages, together covering every slot, filled in the order the engine
-uses (one spot per man, package lists set by hand first).
+uses (one spot per man, package lists set by hand first). On offense nobody stands past the line of scrimmage and
+seven men are on it; the defense faces it from the other side. Dropping a player on a spot starts him there
+(`_put_on_field`).
 
 **Faces and badges.** `faces.py` (no UI code) draws a person as SVG from their id with its own dice, so a face is
 always the same, needs nothing in the save and never disturbs the simulation. The parts in `assets/faces/` come from

@@ -9,60 +9,67 @@ import packages
 from coach import DEFENSIVE_SCHEMES
 from position_fit import RETURN_SLOTS
 
-LINE = [("OT", "LT", 0.10, 0.36), ("IOL", "LG", 0.30, 0.36), ("IOL", "C", 0.50, 0.36), ("IOL", "RG", 0.70, 0.36),
-        ("OT", "RT", 0.90, 0.36)]
-QB, RB = ("QB", "QB", 0.50, 0.59), ("RB", "RB", 0.50, 0.82)
-X, Z = ("WR", "WR X", 0.10, 0.13), ("WR", "WR Z", 0.90, 0.13)
-TE, TE2 = ("TE", "TE", 0.70, 0.13), ("TE", "TE 2", 0.30, 0.13)
-FB = ("FB", "FB", 0.30, 0.70)
-FRONT = [("DT", "DT", 0.40, 0.83), ("DT", "DT", 0.60, 0.83), ("EDGE", "Edge", 0.20, 0.83), ("EDGE", "Edge", 0.80, 0.83)]
-RUSH = [("RDT", "DT", 0.40, 0.83), ("RDT", "DT", 0.60, 0.83), ("RE", "Edge", 0.20, 0.83), ("RE", "Edge", 0.80, 0.83)]
-CORNERS = [("CB", "CB", 0.10, 0.36), ("CB", "CB", 0.90, 0.36)]
-SAFETIES = [("S", "S", 0.35, 0.13), ("S", "S", 0.65, 0.13)]
-SUB_LB = [("SUBLB", "LB", 0.40, 0.60), ("SUBLB", "LB", 0.60, 0.60)]
+# Across: the line stands shoulder to shoulder at the ball, tight ends next to the tackles, receivers split wide.
+# Down, on offense: 0 is the line of scrimmage at the top, and nobody stands past it. On defense 1 is the line, at
+# the bottom. ON and OFF: seven men on the line, everybody else a step or more behind it.
+ON, OFF = 0.0, 0.17
+LINE = [("OT", "LT", 0.28, ON), ("IOL", "LG", 0.39, ON), ("IOL", "C", 0.50, ON), ("IOL", "RG", 0.61, ON),
+        ("OT", "RT", 0.72, ON)]
+QB, RB = ("QB", "QB", 0.50, 0.42), ("RB", "RB", 0.50, 0.84)
+X, Z, Z_ON = ("WR", "WR X", 0.06, ON), ("WR", "WR Z", 0.94, OFF), ("WR", "WR Z", 0.94, ON)
+SLOT, SLOT2 = ("SLOT", "Slot", 0.17, OFF), ("SLOT", "Slot 2", 0.83, OFF)
+TE, TE2, TE2_ON = ("TE", "TE", 0.83, ON), ("TE", "TE 2", 0.17, OFF), ("TE", "TE 2", 0.17, ON)
+TE3 = ("JTE", "TE 3", 0.94, OFF)
+FB = ("FB", "FB", 0.39, 0.63)
+FRONT = [("DT", "DT", 0.42, 1.0), ("DT", "DT", 0.58, 1.0), ("EDGE", "Edge", 0.25, 1.0), ("EDGE", "Edge", 0.75, 1.0)]
+RUSH = [("RDT", "DT", 0.42, 1.0), ("RDT", "DT", 0.58, 1.0), ("RE", "Edge", 0.25, 1.0), ("RE", "Edge", 0.75, 1.0)]
+CORNERS = [("CB", "CB", 0.06, 0.72), ("CB", "CB", 0.94, 0.72)]
+SAFETIES = [("S", "S", 0.32, 0.0), ("S", "S", 0.68, 0.0)]
+SUB_LB = [("SUBLB", "LB", 0.40, 0.52), ("SUBLB", "LB", 0.60, 0.52)]
+NICKEL = ("NCB", "Nickel", 0.80, 0.58)
 
 # unit: [(name, what it is, the men)]
 FORMATIONS = {
     "off": [
         ("11", "One back, one tight end, three receivers",
-         [QB] + LINE + [RB, TE, X, Z, ("SLOT", "Slot", 0.50, 0.13)]),
+         [QB] + LINE + [RB, TE, X, Z, SLOT]),
         ("12", "One back, two tight ends", [QB] + LINE + [RB, TE, TE2, X, Z]),
         ("21", "Two backs, one tight end",
          [QB] + LINE + [RB, TE, X, Z, FB]),
         ("10", "One back, four receivers",
-         [QB] + LINE + [RB, X, Z, ("SLOT", "Slot", 0.30, 0.13), ("SLOT", "Slot 2", 0.70, 0.13)]),
+         [QB] + LINE + [RB, X, Z_ON, SLOT, SLOT2]),
         ("13", "One back, three tight ends",
-         [QB] + LINE + [RB, TE, TE2, ("JTE", "TE 3", 0.90, 0.13), X]),
+         [QB] + LINE + [RB, TE, TE2, TE3, X]),
         ("3rd down", "Passing downs, with the third-down back",
-         [QB] + LINE + [("3DRB", "3rd RB", 0.72, 0.59), TE, X, Z, ("SLOT", "Slot", 0.50, 0.13)]),
+         [QB] + LINE + [("3DRB", "3rd RB", 0.64, 0.42), TE, X, Z, SLOT]),
         ("Goal line", "Two backs, three tight ends, with the power back",
-         [QB] + LINE + [("PWRB", "Power", 0.50, 0.82), TE, TE2, ("JTE", "TE 3", 0.90, 0.13), FB]),
+         [QB] + LINE + [("PWRB", "Power", 0.50, 0.84), TE, TE2_ON, TE3, FB]),
     ],
     "def": [
         ("Base", "Against two receivers",
-         FRONT + [("LB", "LB", 0.20, 0.60), ("LB", "LB", 0.50, 0.60), ("LB", "LB", 0.80, 0.60)] + CORNERS + SAFETIES),
+         FRONT + [("LB", "LB", 0.28, 0.52), ("LB", "LB", 0.50, 0.52), ("LB", "LB", 0.72, 0.52)] + CORNERS + SAFETIES),
         ("Nickel", "Against three receivers",
-         FRONT + SUB_LB + CORNERS + [("NCB", "Nickel", 0.80, 0.60)] + SAFETIES),
+         FRONT + SUB_LB + CORNERS + [NICKEL] + SAFETIES),
         ("Big nickel", "A third safety instead of the nickel corner",
-         FRONT + SUB_LB + CORNERS + SAFETIES + [("S3", "S 3", 0.80, 0.60)]),
+         FRONT + SUB_LB + CORNERS + SAFETIES + [("S3", "S 3", 0.80, 0.58)]),
         ("Dime", "Against four receivers",
-         FRONT + [("SUBLB", "LB", 0.50, 0.60)] + CORNERS
-         + [("NCB", "Nickel", 0.80, 0.60), ("NCB", "Dime", 0.20, 0.60)] + SAFETIES),
+         FRONT + [("SUBLB", "LB", 0.50, 0.52)] + CORNERS
+         + [NICKEL, ("NCB", "Dime", 0.20, 0.58)] + SAFETIES),
         ("Pass rush", "Passing downs, with the pass-rush line",
-         RUSH + SUB_LB + CORNERS + [("NCB", "Nickel", 0.80, 0.60)] + SAFETIES),
+         RUSH + SUB_LB + CORNERS + [NICKEL] + SAFETIES),
         ("Goal line", "Everybody big near the goal line",
-         [("DT", "DT", 0.30, 0.83), ("DT", "DT", 0.50, 0.83), ("DT", "DT", 0.70, 0.83), ("EDGE", "Edge", 0.10, 0.83),
-          ("EDGE", "Edge", 0.90, 0.83), ("LB", "LB", 0.20, 0.60), ("LB", "LB", 0.50, 0.60), ("LB", "LB", 0.80, 0.60)]
-         + CORNERS + [("S", "S", 0.50, 0.13)]),
+         [("DT", "DT", 0.37, 1.0), ("DT", "DT", 0.50, 1.0), ("DT", "DT", 0.63, 1.0), ("EDGE", "Edge", 0.22, 1.0),
+          ("EDGE", "Edge", 0.78, 1.0), ("LB", "LB", 0.28, 0.52), ("LB", "LB", 0.50, 0.52), ("LB", "LB", 0.72, 0.52)]
+         + CORNERS + [("S", "S", 0.50, 0.0)]),
     ],
     "st": [
         ("Special teams", "Kickers and returners",
-         [("KR", "KR", 0.35, 0.13), ("PR", "PR", 0.65, 0.13),
-          ("K", "Kicker", 0.35, 0.83), ("P", "Punter", 0.65, 0.83)]),
+         [("KR", "KR", 0.35, 0.05), ("PR", "PR", 0.65, 0.05),
+          ("K", "Kicker", 0.35, 0.85), ("P", "Punter", 0.65, 0.85)]),
     ],
 }
-BASE_34 = [("DT", "Nose", 0.50, 0.83), ("EDGE", "Edge", 0.20, 0.83), ("EDGE", "Edge", 0.80, 0.83),
-           ("LB", "LB", 0.12, 0.60), ("LB", "LB", 0.37, 0.60), ("LB", "LB", 0.63, 0.60), ("LB", "LB", 0.88, 0.60)] \
+BASE_34 = [("DT", "Nose", 0.50, 1.0), ("EDGE", "Edge", 0.30, 1.0), ("EDGE", "Edge", 0.70, 1.0),
+           ("LB", "LB", 0.20, 0.60), ("LB", "LB", 0.40, 0.52), ("LB", "LB", 0.60, 0.52), ("LB", "LB", 0.80, 0.60)] \
     + CORNERS + SAFETIES
 
 

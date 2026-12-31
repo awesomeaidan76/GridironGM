@@ -443,6 +443,20 @@ def main():
                 dc._pick_spot(spot.slot, spot.pid)
                 assert dc._slot() == spot.slot and (dc.unit, dc.form) == (unit, name)
     dc.field.paintEvent(None)
+    # A man dropped on a spot takes it: the backup swaps with the starter, a receiver joins the tight ends
+    dc._set_formation("off", "11")
+    spot = next(s[0] for s in dc.field.spots if s[0].label == "RT")
+    spot.paintEvent(None)
+    third = lg.user_team.depth("OT")[2]
+    dc._put_on_field("OT", spot.pid, third.id)
+    now = {s[0].label: s[0].pid for s in dc.field.spots}
+    assert now["RT"] == third.id and lg.user_team.depth("OT")[2].id == spot.pid, now
+    dc._reset()
+    spot = next(s[0] for s in dc.field.spots if s[0].label == "TE")
+    wr5 = lg.user_team.depth("WR")[4]
+    dc._put_on_field("TE", spot.pid, wr5.id)
+    assert {s[0].label: s[0].pid for s in dc.field.spots}["TE"] == wr5.id
+    dc._reset()
     step("depth chart")
     # Anyone at any slot: the Everyone list, adding a receiver at running back, locks, auto sort
     user = lg.user_team
