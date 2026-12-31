@@ -87,6 +87,7 @@ TACKLE_NORM = {"DT": 59.0, "EDGE": 69.0, "LB": 66.0, "S": 68.5, "CB": 67.5}   # 
 TACKLE_SKILL = 40.0        # rating points per e-fold of tackle chance (pursuit, tackling, speed)
 RUSH_HELP = 0.15           # protection help toward a feared pass rusher (at reputation 100)
 SCRAMBLE_BASE = 0.08       # chance a pressured (not sacked) quarterback takes off, before his speed
+EARLY_LEAN = 0.5           # how much a coordinator's 1st and 2nd down habit counts (his pass lean already sets the base)
 RUN_BASE_MEAN = 2.1        # the sure part of a run's gain before blocking and matchups
 READ_ORDER_SD = 0.9       # how much the play design, not the pecking order, decides the first read
 TWO_WAY_TOUCH = 0.30       # share of the backup back's carries a two-way star (a receiver, say) takes
@@ -1798,7 +1799,7 @@ class GameSim:
         # The coordinator's own situational habits
         oc = self.poss.team.coach
         if d <= 2:
-            p += sit_tendency(oc, "sit_early")
+            p += EARLY_LEAN * sit_tendency(oc, "sit_early")
         elif t <= 2:
             p += sit_tendency(oc, "sit_short")
         if self.yl >= 80:

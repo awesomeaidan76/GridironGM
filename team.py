@@ -22,7 +22,7 @@ from packages import PACKAGE_SLOTS
 # position only goes ahead of a natural player when he is clearly better there
 NATURAL_BONUS = 8.0
 SCHEME_DEPTH = 0.5      # share of a player's scheme OVR edge a CPU coach counts when ordering the depth chart
-PASS_LEAN_SPREAD = 0.15   # pass-rate points per unit of the coach's pass lean (-1 run heavy .. +1 pass heavy)
+PASS_LEAN_SPREAD = 0.10   # pass-rate points per unit of the coach's pass lean (-1 run heavy .. +1 pass heavy)
 
 # When a position runs dry (injuries), who can fill in
 FALLBACK = {
@@ -514,8 +514,8 @@ class Team:
         roster_lean = 0.07 * math.tanh((pass_score - run_score) / 150.0 / 0.07) * adapt
 
         plan = {
-            # Coach philosophy moves the pass rate about 15 points either way: the run-heaviest
-            # and pass-happiest NFL offences sit roughly 0.40 and 0.68 in dropbacks
+            # Coach philosophy moves the planned pass rate about 10 points either way; his
+            # situational habits and the score widen that on the field
             "pass_rate": 0.54 + PASS_LEAN_SPREAD * t["pass_lean"] + roster_lean,
             "deep": t["deep"],
             "outside": t["outside"],
