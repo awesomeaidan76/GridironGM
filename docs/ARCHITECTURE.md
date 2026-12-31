@@ -427,8 +427,13 @@ attributes judged by what one club's system asks for:
   6 higher in Air Raid; about one player in ten is 4+ below his OVR in his own club's system.
 - Positions a system names no roles at, and K/P, read their OVR. The edge is cached per scheme in
   `Player._fit_cache` (cleared by `recalc`), so it is cheap to call every week.
-- The edge comes from his real attributes and changes nothing in the match engine by itself (the engine
-  plays the attributes; the play calls a system makes are what reward a fit). It feeds:
+- On the field (`engine.GameSim._fit_form`): a share of the edge goes into his game-day form, `FIT_FORM` 0.25
+  attribute points per point of edge (about +1.5 for a perfect fit, -2.5 for the worst), times the
+  `scheme_fit_strength` setting (0 turns it off). The system is whoever runs that side (`scheme_for` reads
+  `Coach.off_scheme` / `def_scheme`, the coordinator's system where the head coach hands it over). Starters' fit
+  averages near zero (+0.0 to +0.3 over a league's first seasons), so league rates do not move: against main over
+  16 leagues x 3 seasons every league rate stayed within 0.5% and every count of big seasons within its noise.
+  No familiarity or learning-the-system effect (that is separate). It also feeds:
   CPU depth charts (`Team.depth_score`, `SCHEME_DEPTH` 0.5 of the edge at his own position, CPU clubs only),
   trade value (`front_office.player_mult`), free-agent shortlists (`free_agency.ai_free_agency_wave`) and the
   draft board (`front_office.board_value`), all through `front_office.fit_ca` / `scheme_weight`
