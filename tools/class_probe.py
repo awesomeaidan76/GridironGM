@@ -26,13 +26,21 @@ POS = dc.POSITIONS
 CUTS = (99, 90, 84, 77)
 
 
+def short(rec):
+    """A class's name for counting: one named after its best man counts as that kind."""
+    if " far above everyone" in rec["blurb"] or " stands alone" in rec["blurb"]:
+        return "(named after two rivals)" if " stand far" in rec["blurb"] else "(named after one man)"
+    return rec["label"]
+
+
 def job(args):
     kind, n, seed = args
     random.seed(seed)
     lg = new_league(user_abbr="DAL", seed=seed)
     lg.pipeline = {g: 0.0 for g in lg.pipeline}        # no position running hot or cold
     real, v = ("ordinary", 0.0) if kind == "uniform" else (kind, 1.0)
-    dc.roll = lambda lg_, rng=random: dc.build(real, v, rng)
+    dc.step_era = lambda lg_: None                      # themes and flavors alone
+    dc.roll = lambda lg_, rng=random: dc.build(real, v, rng, dc.pick_flavor(v, rng) if v else None)
     out = []
     for _ in range(n):
         lg.news = []
@@ -40,7 +48,7 @@ def job(args):
         s = dc.board_stats(cls)
         out.append({"n": {(c, p): sum(x.pot >= c for x in cls if x.position == p) for c in CUTS for p in POS},
                     "r1": s["r1"], "t100": s["t100"], "pro": s["pro"], "strength": s["strength"], "elite": len(s["elite"]),
-                    "label": lg.draft_classes[lg.year + 1]["label"],
+                    "label": short(lg.draft_classes[lg.year + 1]),
                     "blurb": lg.draft_classes[lg.year + 1]["blurb"]})
     return kind, out
 
@@ -80,17 +88,15 @@ def main(n=40, seed=1, baseline=False):
     for k in ["uniform"] + kinds:
         print(f"{k:11}" + "".join(f"{sum(c['n'][84, p] for c in res[k]) / len(res[k]):6.1f}" for p in POS)
               + "   " + " / ".join(f"{sum(count(c, cut, 'all') for c in res[k]) / len(res[k]):.0f}" for cut in (90, 84)))
-    print("\nFirst-round grades from the media, average class of each identity")
-    for k in ["uniform"] + kinds:
-        print(f"{k:11}" + "".join(f"{sum(c['r1'][p] for c in res[k]) / len(res[k]):6.1f}" for p in POS))
     print("\nWhat the media call each identity")
     for k in ["uniform"] + kinds:
         lab = collections.Counter(c["label"] for c in res[k])
-        print(f"{k:11}" + ", ".join(f"{x} {100 * v / len(res[k]):.0f}%" for x, v in lab.most_common(5)))
+        print(f"{k:12}" + ", ".join(f"{x} {100 * v / len(res[k]):.0f}%" for x, v in lab.most_common(5)))
     share = collections.Counter()
     for c, w in now:
         share[c["label"]] += w
-    print("all classes: " + ", ".join(f"{x} {100 * v:.0f}%" for x, v in share.most_common()))
+    print("all classes: " + ", ".join(f"{x} {100 * v:.0f}%" for x, v in share.most_common(30))
+          + f"; {len(share)} different names")
     if baseline:
         def f(get):
             return "({:.1f}, {:.1f})".format(*ms([(get(c), w) for c, w in now]))

@@ -847,19 +847,29 @@ underplaying his rating with real snaps moves it by up to about 15% a year.
 with one rating have very different ceilings. `PA_MEAN` is set so that the league's talent level stays where the match
 engine is calibrated; re-check it with `tools/career_probe.py` after any change here.
 
-*Class identities* (`draft_classes.py`). `roll` picks a class's personality from `IDENTITIES` (quarterback class,
-defensive generation, receiver class, weak class with 2-3 franchise talents, deep, top-heavy, ... or none), likelier
-when its position group's pipeline runs hot (`PIPE_PULL`). It sets each position's share of the prospects (`depth`) and
-ceilings (`lift`), leaves a position or two thin, and adds headline prospects (`stars`) of different archetypes. Every
-class also gets a little random texture. `_expectations` divides the averages back out, so league talent does not move;
-`TRIM` takes off what the wider spread adds at the top. Setting `draft_class_variety` scales it, 0 = uniform classes.
-The game never shows the personality: `describe` names the class from the consensus board (`BOARD_NORM`, what a typical
+*Class identities* (`draft_classes.py`). `roll` picks a theme from `IDENTITIES` (29: single positions, combinations,
+and shapes such as one generational prospect, two rivals, weak, deep, no stars, hidden talent, or nothing special),
+likelier when its position group's pipeline runs hot (`PIPE_PULL`), rarely one seen in the last four classes, and about
+two times in five a flavor from `FLAVORS` (raw, pro-ready, speed, power: the mix of development profiles, ages and
+archetypes). `build` turns that into each position's share of the prospects (`depth`) and ceilings (`lift`), thin
+positions and headline prospects (`stars`). `_expectations` divides the averages back out, so league talent does not
+move; `TRIM` takes off what the wider spread adds at the top. Setting `draft_class_variety` scales it, 0 = uniform.
+The game never shows the theme: `describe` names the class from the consensus board (`BOARD_NORM`, what a typical
 board looks like) and can be wrong. `League.draft_classes[draft year]` keeps the name, the outlook and, from
-`JUDGE_AFTER` seasons on, how the class turned out (`judge`, against `TYPICAL`). CPU clubs respond in two places:
-`pick_value_factor` (up to 12% on this spring's picks in rounds 1-3) and `run_value` (a needed position about to run
-dry on draft day). On the consensus board every prospect past the usual first-round jobs at his position slides
-(`draft.FIRST_ROUND_JOBS`). Measure with `tools/class_probe.py`; refit its `--baseline` tables after changing creation.
-`Player.draft["year"]` is the spring of the draft (the 2027 draft follows the 2026 season).
+`JUDGE_AFTER` seasons on, how the class turned out (`judge`, against `TYPICAL`).
+
+*Draft eras.* `step_era` runs before each class. Every movement in `MOVEMENTS` that is running (at most two) gains or
+loses heat with what the league calls for (`_era_pull`: fame and money by position group, league averages, pipelines, a
+star over `STAR_FAME`), builds at first, tires a little more each year, and ends below `ERA_COLD`; the same pull weighs
+which one starts next. While it runs its positions get deeper and better at the others' expense, and its themes and
+flavor come up more. Nothing has a set length or order. The players feed back into play through rosters, `adapt_coaching`
+and archetype popularity. `League.draft_eras` keeps them all; `known` is set once scouts have noticed (news, History).
+
+CPU clubs respond to classes in two places: `pick_value_factor` (up to 12% on this spring's picks in rounds 1-3) and
+`run_value` (a needed position about to run dry on draft day). On the consensus board every prospect past the usual
+first-round jobs at his position slides (`draft.FIRST_ROUND_JOBS`). Measure with `tools/class_probe.py`; refit its
+`--baseline` tables after changing creation. `Player.draft["year"]` is the spring of the draft (the 2027 draft follows
+the 2026 season).
 
 *Late rounds and undrafted.* A class is `DRAFTABLE` (314) ordinary prospects, `CAMP_BODIES` (140) with low ceilings,
 and about `SLEEPERS` (70) future contributors everyone underrates: `Player.overlooked` CA points come off the ceiling

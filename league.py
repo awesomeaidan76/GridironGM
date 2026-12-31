@@ -166,6 +166,7 @@ class League:
         self.meta = {}
         self.class_strength = 0.0
         self.class_identity = None  # the coming class's personality (draft_classes.roll); never shown
+        self.draft_eras = []        # movements that shape the classes of several years, past and running (draft_classes.step_era)
         self.draft_classes = {}     # draft year -> what the media called it and how it turned out (draft_classes)
         self.playoff_exit = {}
         self.archetype_weights = {}

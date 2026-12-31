@@ -142,7 +142,9 @@ class DraftScreen(Screen):
         rec = draft_classes.current(lg) if cls else None
         self.class_lbl.setVisible(rec is not None)
         if rec:
-            self.class_lbl.setText(f"<b style='color:{T('text')}'>{rec['label']}</b>: {rec['blurb']}")
+            self.class_lbl.setText(f"<b style='color:{T('text')}'>{rec['label']}</b>: {rec['blurb']}"
+                                   + "".join(f" Part of {n[0].lower() + n[1:]}."
+                                             for n in draft_classes.era_names(lg, lg.year + 1)))
             self.class_lbl.setToolTip("What the media make of this class from their draft board. They can be wrong.")
         cols = DRAFT_VIEWS[self.view]
         if self.table.columns != cols:

@@ -63,8 +63,9 @@ def combine_numbers(p):
     return {"forty": round(forty, 2), "bench": bench, "vertical": vert, "cone": cone}
 
 
-def _prospect(lg, pos, age, ca, pa, prof, archetype=None):
-    p = generate_player(pos, age, ca, pa=pa, archetype=archetype, archetype_weights=lg.archetype_weights.get(pos))
+def _prospect(lg, pos, age, ca, pa, prof, archetype=None, styles=None):
+    p = generate_player(pos, age, ca, pa=pa, archetype=archetype,
+                        archetype_weights=(styles or lg.archetype_weights).get(pos))
     p.set_profile(prof)
     p.years_pro = 0
     p.reputation = int(max(1, min(60, (p.ca - 60) * 0.35 + random.gauss(0, 6))))
@@ -75,20 +76,20 @@ def _prospect(lg, pos, age, ca, pa, prof, archetype=None):
     return p
 
 
-def sleepers(lg, strength=0.0):
+def sleepers(lg, strength=0.0, share=1.0, styles=None):
     """The prospects the whole league misjudges: ordinary on film today, future starters underneath."""
     positions = [p for p in DRAFT_POS_DIST if p not in ("K", "P", "FB")]
     weights = [DRAFT_POS_DIST[p] for p in positions]
     scale = settings["draft_class_strength"]
     out = []
-    for _ in range(int(round(SLEEPERS * random.uniform(0.75, 1.25)))):
+    for _ in range(int(round(SLEEPERS * share * random.uniform(0.75, 1.25)))):
         pos = random.choices(positions, weights=weights, k=1)[0]
         mu, sd = OVR_ANCHORS[pos]
         pa = mu + sd * random.gauss(*SLEEPER_PA) + strength * 0.5
         pa = int(max(60, min(200, 100 + (pa - 100) * scale)))
         ca = int(max(45, pa - max(8.0, random.gauss(*SLEEPER_GAP))))
         age = random.choices([21, 22, 23, 24], weights=[15, 45, 30, 10], k=1)[0]
-        p = _prospect(lg, pos, age, ca, pa, random_profile())
+        p = _prospect(lg, pos, age, ca, pa, random_profile(), styles=styles)
         p.overlooked = int(random.uniform(*SLEEPER_MISS))
         out.append(p)
     return out
@@ -96,7 +97,9 @@ def sleepers(lg, strength=0.0):
 
 def generate_class(lg):
     import draft_classes
+    draft_classes.step_era(lg)
     ident = draft_classes.roll(lg)
+    styles = draft_classes.archetype_weights(lg, ident)
     lg.class_identity = ident
     strength = random.gauss(0, ident["noise"]) + ident["strength"]
     lg.class_strength = strength
@@ -106,13 +109,13 @@ def generate_class(lg):
     out = []
 
     def make(pos, pa, age=None):
-        age = age or random.choices([21, 22, 23, 24], weights=[30, 45, 20, 5], k=1)[0]
+        age = age or random.choices([21, 22, 23, 24], weights=ident["ages"] or [30, 45, 20, 5], k=1)[0]
         pa = 100 + (pa - 100) * scale
         pa = int(max(60, min(200, pa)))
         k = youth_gap(pos)
         # What he is now says little about what he could be: a polished prospect may already be
         # most of the player he will ever be, a raw one with the same rating may have it all ahead
-        prof = random_profile()
+        prof = draft_classes.profile(ident)
         mean = AGE_GAP[age] * k * DEV_GAP[prof] + (pa - 100) * CEILING_GAP
         gap = max(3.0, random.gauss(mean, AGE_GAP[age] * k * GAP_SPREAD))
         ca = int(max(45, min(pa, pa - gap)))
@@ -123,7 +126,7 @@ def generate_class(lg):
     for pos, lift in ident["stars"]:
         by_pos.setdefault(pos, []).append(lift)
     for pos, lifts in by_pos.items():
-        for lift, arch in zip(lifts, draft_classes.star_archetypes(lg, pos, len(lifts))):
+        for lift, arch in zip(lifts, draft_classes.star_archetypes(styles, pos, len(lifts))):
             pipe = lg.pipeline.get(POS_GROUP[pos], 0.0)
             pa = PA_MEAN + PA_POS_OFFSET[pos] + pipe + lift + random.gauss(0, 6)
             age, ca, pa, prof = make(pos, pa, random.choices([21, 22, 23], weights=[45, 45, 10], k=1)[0])
@@ -134,12 +137,13 @@ def generate_class(lg):
         if i >= DRAFTABLE:
             pa = random.gauss(CAMP_PA[0] + PA_POS_OFFSET[pos], CAMP_PA[1])
         else:
-            pa = random.gauss(PA_MEAN + PA_POS_OFFSET[pos] + strength + pipe + ident["lift"].get(pos, 0.0), PA_SD)
+            pa = random.gauss(PA_MEAN + PA_POS_OFFSET[pos] + strength + pipe + ident["lift"].get(pos, 0.0),
+                              PA_SD * ident["spread"])
             if random.random() < ELITE_CHANCE * ident["elite"].get(pos, 1.0):
                 pa += random.uniform(22, 45)      # elite ceiling
         age, ca, pa, prof = make(pos, pa)
-        out.append(_prospect(lg, pos, age, ca, pa, prof))
-    out += sleepers(lg, strength)
+        out.append(_prospect(lg, pos, age, ca, pa, prof, styles=styles))
+    out += sleepers(lg, strength, ident["sleepers"], styles)
     import staff as staff_mod
     # Media consensus big board (with noise) -> projected round
     def consensus(p):
@@ -162,6 +166,7 @@ def generate_class(lg):
     reputation.prospect_hype(lg, ranked)           # draft-board talk and college stars
     lg.draft_class = ranked
     draft_classes.record(lg, ranked, ident)        # the media name the class
+    draft_classes.notice_eras(lg)
     staff_mod.reset_scouting(lg)
     return ranked
 

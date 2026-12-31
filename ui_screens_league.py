@@ -1381,13 +1381,15 @@ class HistoryScreen(Screen):
         rl.addWidget(self.rec_table, 1)
         self.tabs.addTab(rw, "Record Book")
         # Draft classes
-        self.classes = DataTable(["Draft", "Billed as", "Turned out as", "Pro Bowl level", "Elite", "Best players",
-                                  "First pick"], stretch=5)
+        self.classes = DataTable(["Draft", "Billed as", "Turned out as", "Era", "Pro Bowl level", "Elite",
+                                  "Best players", "First pick"], stretch=6)
         self.classes.header_tips = {
             "Draft": "The spring the class was drafted.",
             "Billed as": "What the media called the class before the draft.",
             "Turned out as": f"How the class is remembered, judged once it has played {draft_classes.JUDGE_AFTER} "
                              "seasons and updated as careers go on.",
+            "Era": "The stretch of years the class belonged to, once scouts noticed it. Eras grow out of what the "
+                   "league rewards, can overlap, and end when their time has passed.",
             "Pro Bowl level": f"Drafted players who have reached {draft_classes.HIT} overall so far.",
             "Elite": f"Drafted players who have reached {draft_classes.STAR} overall so far.",
             "Best players": "The highest peaks so far. Double-click to open the best of them.",
@@ -1492,6 +1494,7 @@ class HistoryScreen(Screen):
                          cell(rec["verdict"] or ("Too early to say" if drafted else "Not drafted yet"),
                               tip=rec.get("verdict_text") or None, bold=bool(rec["verdict"]),
                               color=None if rec["verdict"] else T("muted")),
+                         ", ".join(n[4:] for n in draft_classes.era_names(lg, year)),
                          rec.get("hits", 0) if best else "", rec.get("stars", 0) if best else "",
                          ", ".join(f"{n} ({pos})" for _i, n, pos, _o in best[:3]),
                          f"{first[1]} ({first[2]})" if first else ""])
