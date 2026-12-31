@@ -1120,7 +1120,7 @@ SETTING_DESC = {
     "fatigue_rate": "How quickly players tire during a game. Higher makes rotation and depth matter more.",
     "fatigue_effect": "How much tiredness hurts a player's performance. 0 means tired players play as well as fresh ones.",
     # League
-    "playoff_teams": "How many clubs from each conference get in (7 in today's NFL). A change counts from the next "
+    "playoff_teams": "How many clubs from each conference get in. With 7, as in today's NFL, only the top seed gets a first-round bye. A change counts from the next "
         "playoffs to begin.",
     "overtime_rules": "Modern: both teams get a possession, then the next score wins (10-minute period in the regular "
         "season). Sudden death: the first score wins. Full period: the whole overtime period is played.",
