@@ -7,6 +7,7 @@ from PyQt6.QtWidgets import QFrame, QHBoxLayout, QPushButton, QScrollArea, QVBox
 import college
 import free_agency as fa
 import reputation
+import waivers
 import season as season_mod
 import staff as staff_mod
 from contracts import market_value
@@ -191,6 +192,8 @@ class PlayerCard(QFrame):
         rows = []
         if p.contract and p.team:
             rows.append(("Contract", f"{money(p.salary)} · {p.contract_years} yr"))
+        elif p.waived:
+            rows += [("Contract", waivers.contract_text(p)), ("On waivers from", p.waived["from"], T("warn"))]
         elif p in lg.free_agents and user:
             word, _n, color = interest(lg, user, p)
             rows += [("Asking", money(fa.asking(lg, p))), ("Interest in you", word, color)]

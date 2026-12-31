@@ -15,6 +15,7 @@ import tenders
 import free_agency as fa
 import front_office
 import trades
+import waivers
 import ui_columns
 import ui_hover
 from ratings import POSITIONS
@@ -320,17 +321,30 @@ FA_COLUMNS = ["Name", "Pos", "Age", "OVR", "Your Sch", "POT", "Speed", "Trend", 
 
 
 def _asking(p, ctx):
+    if p.waived:
+        return cell(waivers.contract_text(p), waivers.claim_salary(p), tip="You take over the contract he has.")
+    if p.ps:
+        return cell(money(waivers.raid_salary(ctx.lg)), waivers.raid_salary(ctx.lg))
     ask = fa.asking(ctx.lg, p)
     return cell(money(ask), ask)
 
 
 def _interest(p, ctx):
+    if p.waived:
+        mine = waivers.claim_of(ctx.lg, p) is not None
+        return cell("Claimed" if mine else "—", 2 if mine else 0, color=T("good") if mine else None)
     word, appeal, color = interest(ctx.lg, ctx.user, p)
     return cell(word, appeal, color=color)
 
 
 def _rights(p, ctx):
     """Free to sign anywhere, or a rival's restricted player and the pick he costs."""
+    if p.waived:
+        return cell(f"{p.waived['from']} · waivers", 7, color=T("warn"), tip="Claims are settled before the next game: "
+                    "the worst club that wants him gets him.")
+    if p.ps and p.team:
+        return cell(f"{p.team} · practice squad", 6, color=T("warn"),
+                    tip="You can sign him to your active roster. His club may promote him to keep him.")
     if p.team is None:
         return cell("Free", 9)
     rnd = tenders.compensation(p)
@@ -348,6 +362,22 @@ class FreeAgencyScreen(Screen):
         super().__init__(main)
         chips, get = filter_chips(POS_GROUP_FILTERS[:-1], self._set_filter, state_key="fa")
         self.filter = get()
+        # Free agents, the waiver wire and the other clubs' practice squads share the table; the last two only in season
+        self.kinds = QWidget()
+        kl = QHBoxLayout(self.kinds)
+        kl.setContentsMargins(0, 0, 0, 0)
+        kl.setSpacing(6)
+        self.kind, self.kind_btns = "free", {}
+        for key, name in (("free", "Free Agents"), ("waivers", "Waivers"), ("ps", "Practice Squads")):
+            b = QPushButton(name)
+            b.setObjectName("chipbtn")
+            b.setCheckable(True)
+            b.setChecked(key == "free")
+            b.clicked.connect(lambda _c=False, k=key: self.show_kind(k))
+            kl.addWidget(b)
+            self.kind_btns[key] = b
+        kl.addStretch(1)
+        self.outer.addWidget(self.kinds)
         tops = QHBoxLayout()
         tops.addWidget(chips)
         self.note = ShortLabel("", "muted")
@@ -371,7 +401,12 @@ class FreeAgencyScreen(Screen):
         offer = QPushButton("Make Offer…")
         offer.setObjectName("primary")
         offer.clicked.connect(self._offer)
-        self.card.changed = lambda p: offer.setEnabled(p is not None)
+        self.offer_btn = offer
+        self.card.changed = self._card_changed
+        self.drop_lbl = label("If he joins, release", "muted")
+        self.card.extra.addWidget(self.drop_lbl)
+        self.drop = QComboBox()
+        self.card.extra.addWidget(self.drop)
         self.card.extra.addWidget(offer)
         self.card.follow(self.table)
         body.addWidget(self.card)
@@ -385,12 +420,55 @@ class FreeAgencyScreen(Screen):
         self.filter = f
         self.refresh()
 
+    def show_kind(self, kind, pid=None):
+        """Switch between free agents, waivers and practice squads (and select one player)."""
+        self.kind = kind
+        self.refresh()
+        if pid is not None:
+            for r in range(self.table.rowCount()):
+                if self.table.key_at(r) == pid:
+                    self.table.selectRow(r)
+                    break
+
+    def _card_changed(self, p):
+        self.offer_btn.setEnabled(p is not None and not (p.waived and p.waived["from"] == self.lg.user_abbr))
+        claimed = p is not None and self.kind == "waivers" and waivers.claim_of(self.lg, p) is not None
+        self.offer_btn.setText({"free": "Make Offer…", "ps": "Sign to Active Roster"}.get(
+            self.kind, "Withdraw Claim" if claimed else "Put In a Claim"))
+
+    def _fill_drop(self):
+        """Who makes way for a claimed or signed player when the active roster is full: the last men first."""
+        full = fa.active_count(self.user) >= settings["roster_size"]
+        show = self.kind != "free" and full
+        self.drop_lbl.setVisible(show)
+        self.drop.setVisible(show)
+        if not show:
+            return
+        old = self.drop.currentData()
+        self.drop.clear()
+        men = sorted((p for p in self.user.roster if rr.is_active(p) and not waivers.must_stay(self.lg, p)), key=fa.player_value)
+        for p in men:
+            self.drop.addItem(f"{p.position} {p.name} ({p.ovr})", p.id)
+        i = self.drop.findData(old)
+        self.drop.setCurrentIndex(max(0, i))
+
     def _market(self):
-        """Everyone the user can make an offer to: free agents, and rivals' restricted players."""
-        return self.lg.free_agents + [p for p in tenders.restricted_market(self.lg) if p.team != self.lg.user_abbr]
+        """Everyone the user can go after in this list. Free agents come with rivals' restricted players."""
+        if self.kind == "waivers":
+            return waivers.wire(self.lg)
+        if self.kind == "ps":
+            return [p for t in self.lg.teams.values() if t is not self.user for p in rr.practice_squad(t) if not p.waived]
+        return fa.pool(self.lg) + [p for p in tenders.restricted_market(self.lg) if p.team != self.lg.user_abbr]
 
     def refresh(self):
         lg, team = self.lg, self.user
+        season = lg.phase in ("preseason", "regular")
+        self.kinds.setVisible(season)
+        if not season:
+            self.kind = "free"
+        for k, b in self.kind_btns.items():
+            b.setChecked(k == self.kind)
+        self._fill_drop()
         rows, keys = [], []
         cols = self.colset.columns("market")
         if self.table.columns != cols:
@@ -414,16 +492,25 @@ class FreeAgencyScreen(Screen):
         if lg.phase == "free_agency":
             self.note.set_text("Rival teams sign players in waves. Each wave you let pass, the best "
                               "free agents may be gone — but asking prices also drop over time.")
+        elif self.kind == "waivers":
+            self.note.set_text("" if lg.phase == "preseason" else
+                               f"Number {waivers.claim_order(lg).index(team.abbr) + 1} in line. Claims are settled before the next game.")
+        elif self.kind == "ps":
+            self.note.set_text("He must stay on your active roster for three weeks. His club can promote him to keep him.")
         else:
             self.note.set_text("Unsigned free agents can be added at any time to cover injuries.")
         wave = f" · signing wave {lg.fa_wave}/4" if lg.phase == "free_agency" else ""
-        self.set_subtitle(f"{len(lg.free_agents)} free agents · roster {fa.active_count(team)}/{fa.roster_limit(lg)}{wave}")
+        what = {"free": "free agents", "waivers": "players on waivers", "ps": "players on other practice squads"}[self.kind]
+        self.set_subtitle(f"{len(market)} {what} · roster {fa.active_count(team)}/{fa.roster_limit(lg)}{wave}")
 
     def _offer(self):
         pid = self.table.selected_key()
         p = next((x for x in self._market() if x.id == pid), None)
         if p is None:
-            info(self, "Free Agency", "Select a free agent first.")
+            info(self, "Free Agency", "Select a player first.")
+            return
+        if self.kind != "free":
+            self._wire_move(p)
             return
         from ui_dialogs import OfferDialog
         if p.team:
@@ -434,6 +521,25 @@ class FreeAgencyScreen(Screen):
         dlg = OfferDialog(self.main, p)
         if dlg.exec():
             self.main.refresh_all()
+
+    def _wire_move(self, p):
+        """Claim a waived player (or take the claim back), or sign one off another club's practice squad."""
+        drop = self.drop.currentData() if fa.active_count(self.user) >= settings["roster_size"] else None
+        if self.kind == "waivers":
+            if waivers.claim_of(self.lg, p) is not None:
+                waivers.withdraw(self.lg, p)
+                msg = f"Your claim for {p.name} is withdrawn."
+            else:
+                _ok, msg = waivers.put_claim(self.lg, p, drop)
+        else:
+            man = self.lg.find_player(drop) if drop is not None else None
+            if not confirm(self, "Practice squad", f"Sign {p.name} off the {self.lg.teams[p.team].name} practice squad for "
+                           f"{money(waivers.raid_salary(self.lg))} a year"
+                           + (f" and release {man.name}" if man is not None else "") + "?"):
+                return
+            _ok, msg = waivers.raid(self.lg, self.user, p, drop)
+        info(self, "Waivers" if self.kind == "waivers" else "Practice squad", msg)
+        self.main.refresh_all()
 
     def _wave(self):
         from season import fa_next_wave

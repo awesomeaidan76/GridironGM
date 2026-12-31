@@ -324,7 +324,7 @@ def depth_churn(lg):
         needs = fo.needs(team)
         pos = max(needs, key=needs.get)
         mine = sorted(team.players_at(pos), key=lambda p: p.ca)
-        cands = [p for p in lg.free_agents if p.position == pos and not p.is_injured]
+        cands = [p for p in fa.pool(lg) if p.position == pos and not p.is_injured]
         if not mine or not cands:
             continue
         best = max(cands, key=lambda p: p.ca)

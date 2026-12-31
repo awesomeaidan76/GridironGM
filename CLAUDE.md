@@ -44,6 +44,8 @@ stay UI-free (see `docs/ARCHITECTURE.md`).
 - Locker rooms (chemistry spread and parts, events a season, captains, what form is worth with `--experiment`,
   partnership levels): `python tools/room_probe.py [seasons] [seed] [--experiment]` (~25 s a season); tests
   `python -m pytest tests/test_locker_room.py`.
+- Waivers and players signed off other practice squads (moves a season against the NFL, who they are, whether they play):
+  `python tools/wire_probe.py [seasons] [seed]` (~30 s a season; run seeds in parallel); tests `python -m pytest tests/test_waivers.py`.
 - Home crowds, rest and travel (home win rate against the NFL's, edge by atmosphere, byes and time zones adjusted for team
   strength): `python tools/crowd_probe.py [seasons] [seed] [--json f.json]` (~30 s a season; run seeds in parallel), then
   `--report f1.json f2.json` to pool leagues; tests `python -m pytest tests/test_crowd.py`.

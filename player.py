@@ -388,6 +388,8 @@ def choose_archetype(position, weights=None):
 class Player:
     # Roster-status defaults (class level so older saves pick them up too)
     ps = False              # on the practice squad
+    waived = None           # on waivers: {"from", "contract", "rookie", "kind", "refund"} (waivers.py)
+    ps_stay = None          # (season, week) until which he must stay on the roster that signed him off a practice squad
     ir = None               # {"year", "week", "season_ending"} while on injured reserve
     tag_count = 0           # straight seasons on a tag, counting the last one
     tag_last = None         # re-signing window he was last tagged in (tenders.py)

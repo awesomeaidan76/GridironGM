@@ -5,7 +5,7 @@ roster_rules.py — the league's roster rules beyond the 53-man limit.
     roster. They must stay there at least 4 weeks, and a team may bring back
     a limited number of players per season.
   * Practice squad: young players (and a few veterans) who practise but don't
-    count against the 53. Other teams can sign them to their active roster.
+    count against the 53. Other teams can sign them to their active roster (waivers.py).
   * Tags, tenders, offer sheets and the fifth-year option are in tenders.py.
   * Compensatory picks: teams that lose more free agents than they sign get
     extra picks at the end of rounds 3-7 of the next draft.
@@ -28,6 +28,7 @@ from settings import settings
 IR_MIN_WEEKS = 4
 IR_RETURNS = 8
 PS_VET_LIMIT = 6
+POACH_CHANCE = 0.45         # a CPU club short of healthy men tries another club's practice squad before the street
 
 
 # ── Availability helpers ──────────────────────────────────────────────────────
@@ -230,19 +231,27 @@ def can_move_to_ps(lg, team, p):
         return False, f"{p.name} is already on the practice squad."
     if getattr(p, "ir", None):
         return False, "Players on injured reserve can't join the practice squad."
+    import waivers
+    if waivers.must_stay(lg, p):
+        return False, f"{p.name} was signed off a practice squad: he must stay on your roster until week {p.ps_stay[1] + 1}."
     if len(practice_squad(team)) >= ps_size():
         return False, f"The practice squad is full ({ps_size()})."
     return ps_eligible(team, p)
 
 
 def move_to_ps(lg, team, p, quiet=False):
+    import waivers
     ok, msg = can_move_to_ps(lg, team, p)
     if not ok:
         return False, msg
+    owed = 0
     if p.contract and not p.on_rookie_deal and p.salary > ps_salary(lg.salary_cap):
         # A real contract is torn up: part of it lands as dead money
         frac = 0.35 if lg.phase in ("regular", "playoffs") else 0.15
-        team.dead_cap += int((p.salary - ps_salary(lg.salary_cap)) * frac)
+        owed = int((p.salary - ps_salary(lg.salary_cap)) * frac)
+        team.dead_cap += owed
+    if p.contract and waivers.subject(lg, p):       # the rest of the league may claim him first
+        waivers.place(lg, team, p, p.contract, p.on_rookie_deal, "ps", owed)
     p.contract = make_contract(ps_salary(lg.salary_cap), 1, lg.year)
     p.ps = True
     for ids in team.depth_overrides.values():
@@ -270,6 +279,7 @@ def promote(lg, team, p, quiet=False):
     if not ok:
         return False, msg
     p.ps = False
+    p.waived = None
     p.contract = make_contract(min_salary(lg.salary_cap), max(1, 2 if p.age <= 24 else 1), lg.year)
     p.morale = min(100, p.morale + 12)
     if not quiet:
@@ -282,7 +292,8 @@ def ai_build_practice_squad(lg, team):
     room = ps_size() - len(practice_squad(team))
     if room <= 0:
         return
-    pool = [p for p in lg.free_agents if p.years_pro <= 2 and p.age <= 25 and not p.is_injured]
+    from free_agency import pool as signable
+    pool = [p for p in signable(lg) if p.years_pro <= 2 and p.age <= 25 and not p.is_injured]
     pool.sort(key=lambda p: -(p.pa * 0.7 + p.ca * 0.3))
     needs = team.needs()
     for p in pool[: room * 3]:
@@ -318,7 +329,7 @@ def seed_practice_squads(lg):
 
 def fill_active_roster(lg, team):
     """AI keeps 53 on the active roster: promote from the practice squad, else sign the best cheap free agent."""
-    from free_agency import active_count, sign
+    from free_agency import active_count, pool, sign
     limit = settings["roster_size"]
     guard = 0
     while active_count(team) < limit and guard < 12:
@@ -330,8 +341,8 @@ def fill_active_roster(lg, team):
             if ok:
                 continue
         pos = max(needs, key=needs.get)
-        cands = [p for p in lg.free_agents if p.position == pos and not p.is_injured] or \
-                [p for p in lg.free_agents if not p.is_injured]
+        cands = [p for p in pool(lg) if p.position == pos and not p.is_injured] or \
+                [p for p in pool(lg) if not p.is_injured]
         if not cands:
             break
         p = max(cands, key=lambda x: x.ca)
@@ -344,22 +355,14 @@ def ai_poach(lg, team, pos):
     for other in lg.teams.values():
         if other is team:
             continue
-        cands += [p for p in practice_squad(other) if p.position == pos and not p.is_injured]
+        cands += [p for p in practice_squad(other) if p.position == pos and not p.is_injured and not p.waived]
     if not cands:
         return None
     p = max(cands, key=lambda x: x.ca + max(0, x.pa - x.ca) * 0.3)
-    if random.random() > 0.35:
+    if random.random() > POACH_CHANCE:
         return None
-    old = lg.teams[p.team]
-    old.remove_player(p)
-    p.ps = False
-    p.contract = make_contract(int(min_salary(lg.salary_cap) * 1.15), 2, lg.year)
-    team.add_player(p)
-    lg.add_transaction(f"{team.abbr} signed {p.position} {p.name} off the {old.abbr} practice squad")
-    if old.abbr == lg.user_abbr:
-        lg.add_news("Roster", f"{team.full_name} signed {p.position} {p.name} away from your "
-                              f"practice squad.", old.abbr)
-    return p
+    import waivers
+    return p if waivers.raid(lg, team, p)[0] else None
 
 
 def season_end_ps(lg):
