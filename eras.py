@@ -143,13 +143,13 @@ def measure_prestige(league):
 
 def _scarcity(league):
     """+ when a group's starters are well below the long-run norm, - when far above."""
-    from ratings import OVR_ANCHORS
+    from ratings import FIELD_ANCHORS
     out = {}
     for g, poss in GROUPS.items():
         diffs = []
         for t in league.teams.values():
             for pos in poss:
-                mu = OVR_ANCHORS[pos][0]
+                mu = FIELD_ANCHORS[pos][0]
                 n = {"WR": 3, "OT": 2, "IOL": 3, "DT": 2, "EDGE": 2, "LB": 2, "CB": 3, "S": 2}.get(pos, 1)
                 for p in t.lineup(pos, n):
                     diffs.append(mu - p.rating_at(pos))

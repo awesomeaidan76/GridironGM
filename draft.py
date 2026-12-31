@@ -11,7 +11,7 @@ import zlib
 from contracts import rookie_salary, make_contract
 from eras import POS_GROUP
 from player import DEV_GAP, generate_player, random_profile, youth_gap
-from ratings import OVR_ANCHORS, POSITION_VALUE
+from ratings import FIELD_ANCHORS, POSITION_VALUE
 from settings import settings
 
 PA_MEAN = 106.5
@@ -84,7 +84,7 @@ def sleepers(lg, strength=0.0, share=1.0, styles=None):
     out = []
     for _ in range(int(round(SLEEPERS * share * random.uniform(0.75, 1.25)))):
         pos = random.choices(positions, weights=weights, k=1)[0]
-        mu, sd = OVR_ANCHORS[pos]
+        mu, sd = FIELD_ANCHORS[pos]
         pa = mu + sd * random.gauss(*SLEEPER_PA) + strength * 0.5
         pa = int(max(60, min(200, 100 + (pa - 100) * scale)))
         ca = int(max(45, pa - max(8.0, random.gauss(*SLEEPER_GAP))))
