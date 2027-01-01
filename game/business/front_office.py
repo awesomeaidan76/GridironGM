@@ -1347,7 +1347,9 @@ def market_offers(lg, team, rng=random):
                     push = next((x for freed, x, _amount in _restructures(lg, team) if freed + room >= price), None)
                     if push is None:
                         continue
-            b = bidding.offer(team.abbr, p, price * OPENING_BID, deal_length(p, lg.salary_cap), top=price)
+            # sold on his big season, a club opens with its best offer instead of waiting to see what it takes
+            first = OPENING_BID + (1.0 - OPENING_BID) * big_year_pull(lg, team, p, room)
+            b = bidding.offer(team.abbr, p, price * first, deal_length(p, lg.salary_cap), top=price)
             b["most"] = deals
             if old is not None:
                 b["cut"] = old.id
