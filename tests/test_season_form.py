@@ -8,6 +8,7 @@ from collections import Counter
 
 HOME = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HOME)
+import app_paths  # noqa: E402,F401  (puts the game's folders on the import path)
 
 import committee                                 # noqa: E402
 import engine                                    # noqa: E402

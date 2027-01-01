@@ -10,6 +10,7 @@ rosters, home field and luck even out and only the staffs' decisions differ.
 import os, sys, random, time
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import app_paths  # noqa: E402,F401  (puts the game's folders on the import path)
 from calibrate import make_league
 from engine import simulate_game
 import gameday

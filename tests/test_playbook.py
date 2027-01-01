@@ -9,6 +9,7 @@ import sys
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
+import app_paths  # noqa: E402,F401  (puts the game's folders on the import path)
 
 import coach                                                    # noqa: E402
 import defense as dfn                                           # noqa: E402

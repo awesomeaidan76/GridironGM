@@ -13,6 +13,7 @@ import sys
 from collections import Counter
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import app_paths  # noqa: E402,F401  (puts the game's folders on the import path)
 
 NFL_EXP = (8.9, 12.8, 13.1, 12.9, 12.0, 10.4, 9.0, 6.9, 5.0, 3.2, 5.8)     # % of starter seasons, years 0-10+
 NFL_RETAINED = 65.8

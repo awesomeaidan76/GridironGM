@@ -14,6 +14,7 @@ import time
 from collections import Counter, defaultdict
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import app_paths  # noqa: E402,F401  (puts the game's folders on the import path)
 import draft                    # noqa: E402
 import homework as hw           # noqa: E402
 import staff                    # noqa: E402

@@ -9,6 +9,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
+import app_paths  # noqa: E402,F401  (puts the game's folders on the import path)
 
 import pytest  # noqa: E402
 

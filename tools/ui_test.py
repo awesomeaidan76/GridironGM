@@ -14,6 +14,7 @@ import traceback
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "tests", "fakeqt"))
+import app_paths  # noqa: E402,F401  (puts the game's folders on the import path)
 
 from PyQt6 import _core, _impls  # noqa: E402  (fake)
 from PyQt6.QtWidgets import QApplication, QPushButton  # noqa: E402

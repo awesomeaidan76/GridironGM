@@ -1,5 +1,6 @@
 import os, sys, time, random, statistics as st
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import app_paths  # noqa: E402,F401  (puts the game's folders on the import path)
 from worldgen import new_league
 from season import advance
 from collections import Counter

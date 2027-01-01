@@ -10,6 +10,7 @@ import sys
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "tests", "fakeqt"))
+import app_paths  # noqa: E402,F401  (puts the game's folders on the import path)
 
 import pytest                                                   # noqa: E402
 import glossary                                                 # noqa: E402

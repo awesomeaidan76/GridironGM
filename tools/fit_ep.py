@@ -18,6 +18,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import app_paths  # noqa: E402,F401  (puts the game's folders on the import path)
 
 import advanced  # noqa: E402
 import engine  # noqa: E402

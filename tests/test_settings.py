@@ -3,7 +3,6 @@ Settings: every one reaches the game, a career's own stay its own, and the windo
 
     python -m pytest tests/test_settings.py        (~15 s, no PyQt6 needed)
 """
-import glob
 import os
 import re
 import sys
@@ -11,6 +10,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tests", "fakeqt"))
 sys.path.insert(0, ROOT)
+import app_paths  # noqa: E402,F401  (puts the game's folders on the import path)
 
 import pytest  # noqa: E402
 
@@ -54,7 +54,7 @@ def league(made, monkeypatch, tmp_path):
 
 def test_every_setting_is_used_somewhere():
     code = ""
-    for path in glob.glob(os.path.join(ROOT, "*.py")):
+    for path in app_paths.code_files():
         if os.path.basename(path) not in ("settings.py", "glossary.py", "ui_dialogs.py"):
             with open(path, encoding="utf-8") as f:
                 code += f.read()

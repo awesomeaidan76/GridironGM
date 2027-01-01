@@ -12,6 +12,7 @@ import statistics as st
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import app_paths  # noqa: E402,F401  (puts the game's folders on the import path)
 
 import development as dev                        # noqa: E402
 import draft                                     # noqa: E402

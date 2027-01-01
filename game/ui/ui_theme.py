@@ -6,6 +6,7 @@ Text colors must stay at 4.5:1 or better against the panels (tests/test_theme.py
 """
 import os
 
+from app_paths import CODE
 from settings import settings
 
 # Accents: (text and lines on dark, text and lines on light, button fill under white text)
@@ -173,8 +174,8 @@ def fs(delta=0):
 
 # Bundled in assets/fonts (SIL Open Font License): Archivo with Libre Franklin digits for text and
 # tables, the same design set wider for headings (tools/make_fonts.py builds them). Without the files the game uses the system font.
-ICON_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "icons").replace(os.sep, "/")
-FONT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "fonts")
+ICON_DIR = os.path.join(CODE, "assets", "icons").replace(os.sep, "/")
+FONT_DIR = os.path.join(CODE, "assets", "fonts")
 FONT_FILES = ("GridironText-Regular.ttf", "GridironText-Bold.ttf",
               "GridironDisplay-Regular.ttf", "GridironDisplay-Bold.ttf")
 

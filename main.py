@@ -9,6 +9,7 @@ import traceback
 
 from PyQt6.QtWidgets import QApplication, QDialog, QMessageBox
 
+import app_paths  # noqa: F401  (first: puts the game's folders on the import path)
 import save_manager
 import shortcut
 import ui_art

@@ -20,6 +20,7 @@ import time
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
+import app_paths  # noqa: E402,F401  (puts the game's folders on the import path)
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 NAME_COLUMNS = ("Name", "Player", "Team", "Play", "Club", "Home", "Away", "Coach", "Head Coach")

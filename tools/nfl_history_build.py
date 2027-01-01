@@ -200,6 +200,6 @@ if __name__ == "__main__":
     first = int(sys.argv[2]) if len(sys.argv) > 2 else 1999
     last = int(sys.argv[3]) if len(sys.argv) > 3 else 2025
     leaders, league, use = build(folder, first, last)
-    out = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "nfl_history.py")
+    out = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "game", "league", "nfl_history.py")
     write(out, first, last, leaders, league, use)
     print("wrote", out)

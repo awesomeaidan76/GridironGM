@@ -16,6 +16,7 @@ import sys
 from collections import Counter, defaultdict
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import app_paths  # noqa: E402,F401  (puts the game's folders on the import path)
 
 # origin: (serviceable a class, share of the round, players a class who appear in 3+ of 5 seasons)
 NFL = {"R1": (26.9, .84, 30.9), "R2": (20.9, .66, 29.3), "R3": (17.4, .46, 32.9), "R4": (11.8, .31, 29.1),
