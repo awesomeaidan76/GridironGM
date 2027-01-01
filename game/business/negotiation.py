@@ -212,6 +212,8 @@ def demands(lg, team, p, resign, mood=1.0, years=None):
     ask = asking_salary(p, cap, mood)
     if resign:
         ask *= 1.0 - (p.morale - 60) / 400.0          # hometown discount for a happy player
+        import front_office as fo
+        ask *= 1.0 + fo.BIG_YEAR_ASK * fo.big_year(lg, p)      # he had a big season, and some club will pay for it
     else:
         ask *= 1.10 - (team_appeal(lg, team, p) - 0.8) * 0.5
     ag = agent(p)

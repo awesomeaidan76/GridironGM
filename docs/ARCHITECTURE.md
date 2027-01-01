@@ -1241,6 +1241,10 @@ Every CPU club has three decision makers, all plain data plus small functions:
     a body use `free_agency.street`, the best man they can pay;
   - a save from when the draft came first has no `market_year`: on draft day its market opens after the draft, and one in the
     middle of free agency finishes it and goes to camp;
+  - a big last season costs extra (`big_year`, production rank far above ability rank; skill and defensive positions only):
+    `big_year_pull` raises what a club pays by up to `BIG_YEAR_PAY`, most for clubs out of the playoffs with cap room, least for
+    analytics GMs. His agent asks his own club for `BIG_YEAR_ASK` more (`resign_choices`, `negotiation.demands`). His play doesn't
+    change, and motivation in a contract year or a letdown after one is left out on purpose: NFL 2014-25 shows neither;
   - spend factor (plan × owner wallet × GM);
   - star-chasers go after the top names;
   - value hunters chase bargains;

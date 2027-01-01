@@ -467,6 +467,11 @@ CONTRACT_DESC = [
      "guarantees, years, a contender and a starting job all count. If nobody offers enough he waits, but his asking price "
      "drops every round. Your own offer is weighed against the others. If a rival beats it by a little, his agent calls and "
      "you get one chance to raise. After the draft the players still left sign for less."),
+    ("Paying for a big year", "A player whose last season was far above his usual level costs more than his rating says. He asks "
+     "his own club for up to 15% more, so a good team with little cap room may lose him. In free agency clubs that missed the "
+     "playoffs and have room to spend may pay up to 35% too much, while GMs who trust the numbers hardly do. The big season "
+     "doesn't change how good he is, so the deal can look bad a year later. In the NFL pay follows a player's last season "
+     "about four times as much as the one before, but his next season follows it only twice as much."),
     ("Offer sheet", "A contract a restricted or transition-tagged player signs with another club. His own club can match it "
      "and keep him on those terms, or let him go and take the pick his tender was worth. They come in the first two signing "
      "rounds of free agency and are rare, because most are matched. You need your own pick in that round to make one."),

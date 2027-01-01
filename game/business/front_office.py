@@ -1222,6 +1222,36 @@ def spoken_for(lg, team):
     return pool + min_salary(lg.salary_cap) * 4 + cap_reserve(lg, team) / max(1.0, settings["ai_fa_aggression"])
 
 
+# A big season raises a player's price more than it should. NFL 2015-25, 1,025 veteran deals: pay follows last season about
+# four times as much as the one before, while the next season follows it only twice as much. That is 15-25% too much money
+# for a man whose last season was far above his usual level, and the ones who move go to worse clubs than they left.
+BIG_YEAR = (0.10, 0.30, 0.70)     # production rank over ability rank: where it starts, how much more is the full effect; and
+#                                   the lowest production rank that counts as a good season
+BIG_YEAR_PAY = 0.35               # most a club overpays for it
+BIG_YEAR_ASK = 0.15               # ...and what his agent adds when his own club calls
+BIG_YEAR_NEWS = 1.12              # paid this much over his usual price: it makes the news
+BIG_YEAR_OUT = ("K", "P", "FB", "OT", "IOL")      # nobody reads a career year off their numbers
+
+
+def big_year(lg, p):
+    """0-1: how far his last season was above his usual level."""
+    ev = getattr(p, "season_eval", None) or {}
+    if ev.get("year") != lg.year or p.position in BIG_YEAR_OUT or ev["prod_pct"] < BIG_YEAR[2] or p.grade < 68:
+        return 0.0
+    return max(0.0, min(1.0, (ev["prod_pct"] - ev["ca_pct"] - BIG_YEAR[0]) / BIG_YEAR[1]))
+
+
+def big_year_pull(lg, team, p, room):
+    """0-1: how much this club falls for it: clubs that missed the playoffs and have money do, analytics GMs hardly."""
+    b = big_year(lg, p)
+    if not b:
+        return 0.0
+    g = gm_of(team)
+    hungry = 1.0 if lg.playoff_exit.get(team.abbr, -1) < 0 else 0.35
+    money = max(0.0, min(1.0, room / lg.salary_cap / 0.12))
+    return min(1.0, b * hungry * money * (1.25 - g.t("analytics") if g is not None else 0.75))
+
+
 def market_offers(lg, team, rng=random):
     """
     A CPU club's offers for this round of free agency, [(player, offer)], according to its front office: how much
@@ -1283,7 +1313,7 @@ def market_offers(lg, team, rng=random):
         thrifty = g is not None and g.t("cap_disc") >= 0.75 and g.t("stars") < 0.45
 
         def liking(p):
-            v = fa.player_value(p) + fit_ca(team, p) + rng.gauss(0, TASTE)
+            v = fa.player_value(p) + fit_ca(team, p) + rng.gauss(0, TASTE) + 6.0 * big_year_pull(lg, team, p, room)
             return v - fa.asking(lg, p) / lg.salary_cap * 400 if thrifty else v
         tried = 0
         for p in sorted(sorted(pool, key=lambda p: -p.ca)[:14], key=liking, reverse=True):
@@ -1292,6 +1322,7 @@ def market_offers(lg, team, rng=random):
             price = fa.asking(lg, p) * rng.uniform(0.95, 1.12) * (1.0 + need * 0.05) * (1 + 0.2 * (eager - 1))
             if g is not None:
                 price *= 1.0 + (g.t("stars") - 0.5) * 0.12 - (g.t("cap_disc") - 0.5) * 0.10
+            price *= 1.0 + BIG_YEAR_PAY * big_year_pull(lg, team, p, room)
             starts = len(have) < jobs or p.ca > have[jobs - 1].ca
             if not starts:
                 price = min(price, lg.salary_cap * BACKUP_PAY)
@@ -1435,6 +1466,7 @@ def tests_market(lg, team, p, rng=random):
     chance = 0.04 + max(0.0, 1.1 - team_appeal(lg, team, p)) * 0.5 * amb
     if p.morale >= 75:
         chance *= 0.6
+    chance += 0.10 * big_year(lg, p)               # he can cash in on his big season
     g = gm_of(team)
     if g is not None:
         chance *= 1.3 - g.t("loyalty") * 0.6       # loyal GMs find the extra dollar to keep him
@@ -1461,7 +1493,7 @@ def resign_choices(lg, team, rng=random):
     wanted.sort(key=lambda p: -trades.trade_value(p, lg, team))
     keep, walked, tag = [], [], None
     for p in wanted:
-        ask = int(asking_salary(p, lg.salary_cap, 1.0) * rng.uniform(0.92, 1.03))
+        ask = int(asking_salary(p, lg.salary_cap, 1.0) * rng.uniform(0.92, 1.03) * (1.0 + BIG_YEAR_ASK * big_year(lg, p)))
         # A star, or a cheap starter, is worth stretching the budget for (up to the hard cap)
         starter = sorted(team.players_at(p.position, include_inactive=True),
                          key=lambda x: -x.ca).index(p) < STARTERS.get(p.position, 1)

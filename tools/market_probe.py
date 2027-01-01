@@ -19,6 +19,7 @@ import app_paths  # noqa: E402,F401  (puts the game's folders on the import path
 
 import contracts                                # noqa: E402
 import free_agency as fa                        # noqa: E402
+import front_office as fo                       # noqa: E402
 import season                                   # noqa: E402
 import worldgen                                 # noqa: E402
 
@@ -38,7 +39,8 @@ def run(seasons, seed):
         if now is not None:
             cap = lg.salary_cap
             now["signed"].append({"phase": lg.phase, "round": lg.fa_wave, "ovr": p.ovr, "age": p.age, "years": years_,
-                                  "share": salary / cap, "value": contracts.market_value(p, cap) / cap})
+                                  "share": salary / cap, "value": contracts.market_value(p, cap) / cap,
+                                  "big": fo.big_year(lg, p), "out": lg.playoff_exit.get(team.abbr, -1) < 0})
         return real(lg_, team, p, salary, years_, *a, **k)
     fa.sign = sign
     try:
@@ -71,6 +73,11 @@ def report(leagues):
             q = sorted(s["share"] / s["value"] for s in market)
             print(f"      price against market value: 10% {q[len(q) // 10]:.2f}, median {q[len(q) // 2]:.2f}, "
                   f"90% {q[len(q) * 9 // 10]:.2f}")
+    big = [s for y in rows for s in y["signed"] if s.get("big", 0) >= 0.5 and s["phase"] in ("free_agency", "draft")]
+    if big:
+        over = [s for s in big if s["share"] >= s["value"] * fo.BIG_YEAR_NEWS]
+        print(f"  coming off a big year: {len(big) / n:.1f} signed, overpaid by 12%+ {len(over) / n:.1f}"
+              + (f" ({sum(s['out'] for s in over) / len(over):.0%} by clubs that missed the playoffs)" if over else ""))
     deals = [s for y in rows for s in y["signed"] if s["phase"] in ("free_agency", "draft")]
     print("  deals by yearly pay:")
     for name, low, high in BANDS:
