@@ -5,6 +5,15 @@ can later be rebuilt in C# inside Unity. The Python code is the
 working design prototype. Every rule below already exists and is tested
 there, so porting is a matter of translating it, not inventing it.
 
+## Where the files are
+The game's code is sorted into folders only to be easier to find: `game/sim` (the match engine), `game/league`
+(players, teams, seasons, the draft, coaches, records), `game/business` (front offices, trades, free agency, contracts,
+the cap), `game/ui` (every screen) and `game/app` (saving, settings, the app check, the desktop icon). `main.py` and
+`app_paths.py` stay in the top folder. Importing `app_paths` puts the folders on the import path, so every file keeps its
+plain name (`import league`, never `game.league`): saves store those names. A tool or test adds the top folder to
+`sys.path`, then imports `app_paths`; tests that read the source use `app_paths.code_files()` / `code_file(name)`.
+New files go in the folder that fits; `gridiron.spec` already searches every folder.
+
 ## 1. Layers
 
 ```

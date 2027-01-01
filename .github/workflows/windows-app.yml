@@ -27,6 +27,7 @@ jobs:
         run: |
           import sys
           sys.path.insert(0, ".")
+          import app_paths  # puts the game's folders on the import path
           import shortcut
           problem = shortcut.create()
           assert not problem, problem

@@ -12,6 +12,7 @@ import sys
 from collections import Counter, defaultdict
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import app_paths  # noqa: E402,F401  (puts the game's folders on the import path)
 
 import proficiency as pf                                                            # noqa: E402
 from position_fit import STARTERS                                                   # noqa: E402

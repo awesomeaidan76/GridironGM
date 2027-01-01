@@ -15,6 +15,7 @@ import sys
 from collections import Counter, defaultdict
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import app_paths  # noqa: E402,F401  (puts the game's folders on the import path)
 
 GROUPS = {"QB": "QB", "RB": "RB", "FB": "RB", "WR": "WR/TE", "TE": "WR/TE", "OT": "OL", "IOL": "OL",
           "DT": "DL", "EDGE": "DL", "LB": "LB", "CB": "DB", "S": "DB", "K": "K/P", "P": "K/P"}

@@ -4,6 +4,7 @@ import statistics
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import app_paths  # noqa: E402,F401  (puts the game's folders on the import path)
 
 from worldgen import new_league                                                 # noqa: E402
 
@@ -27,7 +28,7 @@ def test_new_leagues_open_at_the_settled_level():
 def test_a_seed_gives_the_same_schedule_every_time_the_game_starts():
     """Python shuffles its sets differently on every start; nothing in the sim may depend on that."""
     import subprocess
-    code = ("import random, sys; sys.path.insert(0, sys.argv[1]); from worldgen import new_league; "
+    code = ("import random, sys; sys.path.insert(0, sys.argv[1]); import app_paths; from worldgen import new_league; "
             "print(new_league(user_abbr='DAL', seed=5).schedule, random.random())")
     home = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     runs = {subprocess.run([sys.executable, "-c", code, home], env=dict(os.environ, PYTHONHASHSEED=h),

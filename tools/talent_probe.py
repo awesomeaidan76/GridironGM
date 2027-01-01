@@ -21,6 +21,7 @@ import time
 from collections import Counter, defaultdict
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import app_paths  # noqa: E402,F401  (puts the game's folders on the import path)
 import ratings                                                                  # noqa: E402
 
 JOBS = {"QB": 1, "RB": 1, "WR": 3, "TE": 1, "OT": 2, "IOL": 3, "DT": 2, "EDGE": 2, "LB": 2, "CB": 3, "S": 2,

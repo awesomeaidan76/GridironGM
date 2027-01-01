@@ -9,6 +9,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "tests", "fakeqt"))
+import app_paths  # noqa: E402,F401  (puts the game's folders on the import path)
 
 import engine  # noqa: E402
 import playbook as pb  # noqa: E402

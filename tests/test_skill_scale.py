@@ -7,6 +7,7 @@ import sys
 
 HOME = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HOME)
+import app_paths  # noqa: E402,F401  (puts the game's folders on the import path)
 
 import position_fit                                                             # noqa: E402
 import skill_scale                                                              # noqa: E402
@@ -40,19 +41,19 @@ def test_the_tables_name_real_positions_and_skills():
 def test_nothing_in_the_sim_reads_the_scale():
     """A reading may be moved without changing a result, so only screens and the export may use it."""
     allowed = {"skill_scale.py", "player.py", "save_manager.py"}
-    for name in os.listdir(HOME):
+    for name in [os.path.basename(p) for p in app_paths.code_files()]:
         if not name.endswith(".py") or name.startswith("ui_") or name in allowed:
             continue
-        text = open(os.path.join(HOME, name), encoding="utf-8").read()
+        text = open(app_paths.code_file(name), encoding="utf-8").read()
         assert "skill_scale" not in text and not re.search(r"\.skill\(", text), name
-    text = open(os.path.join(HOME, "player.py"), encoding="utf-8").read()
+    text = open(app_paths.code_file("player.py"), encoding="utf-8").read()
     assert text.count("skill_scale.skill(") == text.count("skill_scale.s") == 1, "only Player.skill reads the scale"
 
 
 def test_screens_never_show_raw_skills():
-    for name in os.listdir(HOME):
+    for name in [os.path.basename(p) for p in app_paths.code_files()]:
         if name.startswith("ui_") and name.endswith(".py"):
-            text = open(os.path.join(HOME, name), encoding="utf-8").read()
+            text = open(app_paths.code_file(name), encoding="utf-8").read()
             raw = [k for k in re.findall(r"\.attrs(?:\[|\.get\()\"?(\w+)", text) if k != "injury_resistance"]
             raw += re.findall(r"\.a\(['\"](\w+)", text)
             assert not raw, (name, raw)

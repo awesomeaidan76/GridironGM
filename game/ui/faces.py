@@ -11,7 +11,9 @@ import os
 import random
 import zlib
 
-PARTS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "faces", "parts.json")
+from app_paths import CODE
+
+PARTS_FILE = os.path.join(CODE, "assets", "faces", "parts.json")
 # (skin tones, hair colors, share of players)
 LOOKS = [(("#5c3937", "#74453d", "#ad6453"), ("#272421", "#1c1008"), 50),
          (("#f2d6cb", "#ddb7a0"), ("#272421", "#3d2314", "#5a3825", "#2c1608", "#cc9966", "#b55239", "#d7bf91"), 30),

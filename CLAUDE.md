@@ -153,6 +153,9 @@ stay UI-free (see `docs/ARCHITECTURE.md`).
 - End goal: deep enough that one week can take an hour, and still engaging over 100+ seasons.
 
 ## Conventions
+- Code files live in `game/sim`, `game/league`, `game/business`, `game/ui` and `game/app` but import by plain
+  name (`import league`): `app_paths` puts the folders on the path, and saves store the plain names. Tools and
+  tests add the top folder to `sys.path`, then `import app_paths`. `main.py` and `app_paths.py` stay at the top.
 - Plain data tables + small functions for anything the port will need (playbook.py,
   defense.py, specialteams.py, advanced.py, negotiation.py, front_office.py).
 - CPU decisions (trades, draft, free agency, re-signing, hiring/firing) go through

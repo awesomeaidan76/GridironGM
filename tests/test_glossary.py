@@ -12,6 +12,7 @@ from types import SimpleNamespace
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "tests", "fakeqt"))     # ui_stats imports the (fake) PyQt6
+import app_paths  # noqa: E402,F401  (puts the game's folders on the import path)
 
 import glossary as gl                                          # noqa: E402
 from settings import SPEC                                      # noqa: E402
@@ -28,10 +29,10 @@ def _datatable_headers():
     """Every string-literal column label passed to DataTable([...]) or DragTable([...]) in the UI,
     less the ones a table explains itself (its header_tips)."""
     out, own = {}, set()
-    for fn in os.listdir(HERE):
+    for fn in [os.path.basename(p) for p in app_paths.code_files()]:
         if not (fn.startswith("ui_") and fn.endswith(".py")):
             continue
-        tree = ast.parse(open(os.path.join(HERE, fn), encoding="utf-8").read())
+        tree = ast.parse(open(app_paths.code_file(fn), encoding="utf-8").read())
         for node in ast.walk(tree):
             if isinstance(node, ast.Call) and getattr(node.func, "id", "") in ("DataTable", "DragTable") \
                     and node.args and isinstance(node.args[0], (ast.List, ast.BinOp)):

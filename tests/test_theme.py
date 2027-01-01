@@ -12,6 +12,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tests", "fakeqt"))
 sys.path.insert(0, ROOT)
+import app_paths  # noqa: E402,F401  (puts the game's folders on the import path)
 
 import settings as settings_mod  # noqa: E402
 import ui_theme  # noqa: E402
@@ -106,7 +107,7 @@ def test_rating_bands_are_the_owners():
 
 def test_club_colors_never_hide_the_text():
     import re
-    with open(os.path.join(ROOT, "league.py"), encoding="utf-8") as f:
+    with open(app_paths.code_file("league.py"), encoding="utf-8") as f:
         clubs = set(re.findall(r"#[0-9A-Fa-f]{6}", f.read())) | {"#ffffff", "#ffb612", "#000000"}
     data = settings_mod.settings._data
     old = data["theme"]

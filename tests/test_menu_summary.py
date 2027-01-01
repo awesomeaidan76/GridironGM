@@ -14,6 +14,7 @@ import pytest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
+import app_paths  # noqa: E402,F401  (puts the game's folders on the import path)
 
 import menu_summary  # noqa: E402
 import save_manager  # noqa: E402

@@ -1,9 +1,11 @@
 """Club decisions must read Player.grade, never the raised rating the user sees (ratings.shown_from_grade)."""
-import glob
 import os
+import sys
 import re
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+import app_paths  # noqa: E402  (the game's folders)
 SHOWN = re.compile(r"\.(ovr|pot)\b *(>=|<=|>|<|==|[-+*/])|(>=|<=|>|<|==|[-+*/]) *\w+\.(ovr|pot)\b"
                    r"|key=lambda \w+: *-?\w+\.(ovr|pot)\b")
 # files that only show ratings, or define them
@@ -12,7 +14,7 @@ SKIP = re.compile(r"^(ui|glossary|main|player|ratings)")
 
 def test_no_rule_compares_or_sorts_by_the_shown_rating():
     bad = []
-    for path in sorted(glob.glob(os.path.join(ROOT, "*.py"))):
+    for path in app_paths.code_files():
         name = os.path.basename(path)
         if SKIP.match(name):
             continue

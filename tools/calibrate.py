@@ -5,6 +5,7 @@ print league averages vs NFL targets.
 """
 import os, sys, random, time
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import app_paths  # noqa: E402,F401  (puts the game's folders on the import path)
 from league import League, TEAM_DATA
 from team import Team
 from worldgen import build_roster, make_coach, assign_initial_contracts

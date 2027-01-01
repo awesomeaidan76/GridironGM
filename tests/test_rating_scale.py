@@ -6,6 +6,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
+import app_paths  # noqa: E402,F401  (puts the game's folders on the import path)
 import talent_probe                                                             # noqa: E402
 import scheme_ovr                                                               # noqa: E402
 from player import generate_player                                              # noqa: E402
