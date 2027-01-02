@@ -24,7 +24,7 @@ import front_office as fo
 import negotiation as nego
 import roster_rules as rr
 import tenders
-from contracts import fmt_money, min_salary
+from contracts import fmt_money, market_value, min_salary
 from settings import settings
 
 LAST_ROUND = 5
@@ -212,6 +212,10 @@ def _sign(lg, p, b):
     if b.get("push"):
         _freed, x, amount = fo.push_for(lg, team, b["push"])
         fo.restructure(lg, team, x, amount)
+    if team.abbr != lg.user_abbr and fo.big_year(lg, p) >= 0.5 and \
+            b["apy"] >= market_value(p, lg.salary_cap) * fo.BIG_YEAR_NEWS:
+        lg.add_news("Free Agency", f"The {team.name} pay up for a big year: {p.position} {p.name} ({p.age}) gets "
+                                   f"{fmt_money(b['apy'])} a year, more than he was worth before last season.", team.abbr)
     fa.sign(lg, team, p, b["apy"], b["years"], bonus=b["bonus"], guaranteed=b["guaranteed"])
     lg.bids.pop(p.id, None)
     lg.market_log.append((p.id, p.position, p.name, b["club"], b["apy"], b["years"]))
