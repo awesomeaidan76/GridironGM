@@ -11,10 +11,9 @@ the reasons make deals happen, not bad valuations.
 import random
 
 import front_office as fo
-import negotiation as nego
 import roster_rules as rr
 from settings import settings
-from trades import trade_value, execute, is_pick, asset_label
+from trades import trade_value, execute, is_pick, asset_label, bonus_dead, payroll_after
 
 TRADE_TOL = 0.22          # how close the two sides' values must be
 
@@ -51,20 +50,14 @@ def _partner(lg, club, teams, fn=lambda t: 1.0):
 def _agrees(lg, team, gets, gives, slack=0.0):
     """Does this club's GM see the deal as worth it from his side?"""
     vin = _value(lg, gets, team)
-    vout = _value(lg, gives, team)
+    vout = _value(lg, gives, team) + fo.bonus_drag(lg, team, gives)
     return vin >= vout * (fo.demand(team) - slack) - 0.5
 
 
 def _cap_ok(lg, team, incoming, outgoing):
     if not settings["hard_cap"]:
         return True
-    pay = team.payroll + sum(p.salary for p in incoming if not is_pick(p)) \
-        - sum(p.salary for p in outgoing if not is_pick(p))
-    return pay + _left_behind(outgoing) <= team.cap_limit(lg.salary_cap)
-
-
-def _left_behind(assets):
-    return sum(nego.converted(p.contract) for p in assets if not is_pick(p))
+    return payroll_after(lg, team, incoming, outgoing) <= max(team.cap_limit(lg.salary_cap), team.payroll)
 
 
 def _value(lg, assets, team):
@@ -165,7 +158,7 @@ def _contender_buys(lg, teams):
     picks = _balance_with_picks(lg, buyer, _raw_picks_for(lg, seller, want), 0.0)
     if not picks:
         return None
-    if not _cap_ok(lg, buyer, [target], []):
+    if not (_cap_ok(lg, buyer, [target], []) and _cap_ok(lg, seller, [], [target])):
         return None
     if not _agrees(lg, buyer, [target], picks, 0.10):
         return None
@@ -216,7 +209,7 @@ def _blockbuster(lg, teams):
             return None
         picks += extra
     give += picks
-    if not give or not _cap_ok(lg, buyer, [target], [g for g in give if not is_pick(g)]):
+    if not give or not _cap_ok(lg, buyer, [target], give) or not _cap_ok(lg, seller, give, [target]):
         return None
     if not _agrees(lg, buyer, [target], give, 0.20):
         return None
@@ -234,7 +227,7 @@ def _salary_dump(lg, teams):
         return None
     a = _weighted(tight, lambda t: 3.0 if fo.plan_of(t) == "Cap Reset" else 1.0)
     b = _partner(lg, a, roomy, lambda t: 0.5 + fo.activity(t))
-    vets = [p for p in _sellable(a, 65) if p.salary > lg.salary_cap * 0.02 and p.age >= 28]
+    vets = [p for p in _sellable(a, 65) if p.salary - bonus_dead(lg, [p])[0] > lg.salary_cap * 0.015 and p.age >= 28]
     if not vets:
         return None
     p = random.choice(vets)
@@ -243,7 +236,7 @@ def _salary_dump(lg, teams):
         return None
     picks = sorted(rr.tradable_picks(lg, b.abbr), key=lambda k: abs(rr.pick_value(lg, *k) - v))
     pick = [("pick", *picks[0])] if picks and rr.pick_value(lg, *picks[0]) <= v * 1.1 else []
-    if not _cap_ok(lg, b, [p], []):
+    if not (_cap_ok(lg, b, [p], []) and _cap_ok(lg, a, [], [p])):
         return None
     execute(lg, a, b, [p], pick, why=f"A salary dump: the {fo.describe(a)} {a.name} clear cap space.")
     return True
@@ -443,7 +436,7 @@ def maybe_offer_user(lg, chance=0.35):
     give += picks
     if not give:
         return None
-    if not _cap_ok(lg, team, [target], [g for g in give if not is_pick(g)]):
+    if not _cap_ok(lg, team, [target], give):
         return None
     from trades import evaluate
     if not evaluate(lg, user, team, [target], give)[0]:
@@ -519,7 +512,7 @@ def _ai_budget(lg, team, incoming):
 
 def _give_value(lg, team, assets):
     """How the club itself weighs what it gives up (as trades.evaluate does)."""
-    return sum(trade_value(a, lg, team) * 0.5 + trade_value(a, lg, None) * 0.5 for a in assets)
+    return sum(trade_value(a, lg, team) * 0.5 + trade_value(a, lg, None) * 0.5 for a in assets) + fo.bonus_drag(lg, team, assets)
 
 
 def _block_package(lg, team, budget, kind):

@@ -13,10 +13,12 @@ import free_agency as fa
 import coordinators
 import homework
 import inbox
+import market
 import revenue
 import roster_rules as rr
 import negotiation as nego
 import tenders
+import trades
 import waivers
 import menu_summary
 import ui_columns
@@ -160,8 +162,11 @@ def run_inbox_action(main, item, action):
             if OfferDialog(main, p).exec():
                 main.refresh_all()
         return
-    if action == "accept_offer" and not confirm(main, "Accept offer", "Accept this trade?"):
-        return
+    if action == "accept_offer":
+        give, get = market.offer_assets(lg, item["offer"])
+        note = "" if any(a is None for a in give + get) else f"\n\n{trades.cap_note(lg, lg.user_team, give, get)}"
+        if not confirm(main, "Accept offer", f"Accept this trade?{note}"):
+            return
     if action == "tag":
         if p is not None:
             from ui_dialogs import KeepDialog

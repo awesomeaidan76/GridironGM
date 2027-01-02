@@ -112,9 +112,9 @@ def test_restructure_moves_money_but_does_not_lose_any():
     nego.tick(c)
     c["years"] -= 1
     assert c["salary"] == hits[1] and "next_salary" not in c
-    assert abs(nego.converted(c) - x * 3 / 4) < 5
-    left = nego.leave_behind(c)
-    assert abs(left - x * 3 / 4) < 5 and abs(c["salary"] - 20_000_000) < 5 and nego.converted(c) == 0
+    assert abs(nego.bonus_left(c) - (x + 8_000_000) * 3 / 4) < 5
+    nego.leave_behind(c)                              # traded: his new club pays what was never bonus
+    assert abs(c["salary"] - 18_000_000) < 5 and nego.bonus_left(c) == 0
 
 
 def test_june_1_splits_the_dead_money_twice_a_year():

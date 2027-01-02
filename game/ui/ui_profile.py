@@ -22,6 +22,7 @@ import grades
 import homework
 import identity
 import injuries as inj_mod
+import negotiation as nego
 import position_fit as fit
 import proficiency
 import reputation
@@ -498,6 +499,9 @@ class PlayerPage(DetailPage):
                      ("Contract ends", str(capplan.first_season(lg) + max(0, p.contract_years - 1)), "")]
             if p.contract.get("guar_left"):
                 rows.append(("Guaranteed left", money(p.contract["guar_left"]), "Owed to him even if you release him."))
+            if nego.bonus_left(p.contract):
+                rows.append(("Bonus left", money(nego.bonus_left(p.contract)),
+                             "Signing bonus still to be charged. It stays on his club's cap as dead money if it releases or trades him."))
         elif not p.retired:
             rows.append(("Asking", money(asking_salary(p, lg.salary_cap)), column_tip("Asking")))
         rows += [("Market value", money(market_value(p, lg.salary_cap)), column_tip("Market Value")),

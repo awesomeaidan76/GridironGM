@@ -348,6 +348,16 @@ def main():
         shoot(win, "rivals")
         win.trade_with(foe)
         shoot(win, "rivals_trade")
+    if wanted("deal"):
+        # A star with plenty of signing bonus left on his deal for one of theirs: the dead money and room it leaves
+        import negotiation
+        mine = max((p for p in lg.user_team.roster if p.contract), key=lambda p: p.salary)
+        mine.contract = negotiation.make(mine.salary, 4, lg.year, bonus=mine.salary, guaranteed=mine.salary * 2)
+        foe = next(t for t in lg.teams.values() if t is not lg.user_team)
+        theirs = max((p for p in foe.roster if p.contract), key=lambda p: negotiation.bonus_left(p.contract))
+        win.trade_with(foe.abbr)
+        win.screens["trades"].load_deal(foe.abbr, [mine], [theirs])
+        shoot(win, "deal")
     if wanted("history"):
         win.goto("history")
         tabs = win.screens["history"].tabs
