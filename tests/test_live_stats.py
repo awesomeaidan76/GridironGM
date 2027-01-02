@@ -68,6 +68,19 @@ def test_a_touchdown_on_third_or_fourth_down_is_a_conversion():
     assert scores["3rd"] > 10 and scores["4th"] > 0, scores
 
 
+def test_last_play_laterals_count():
+    """The desperation play at the end of a game has words of its own."""
+    from types import SimpleNamespace
+    res = SimpleNamespace(plays=[
+        (4, 0, "BUF", "3rd & 3 at BUF 29", "Lateral after lateral... M. Hopkins is finally dragged down after 6 yards", "play"),
+        (4, 0, "BUF", "3rd & 9 at BUF 40", "Laterals! J. Poe breaks free on a multi-lateral play \u2014 60 yards, TOUCHDOWN", "play")])
+    t = live_stats.start("BUF", "MIA")
+    live_stats.add(t, res, 0)
+    assert (t["BUF"]["rush"], t["BUF"]["pass"], t["BUF"]["third_made"], t["BUF"]["plays"]) == (6, 0, 1, 1)
+    live_stats.add(t, res, 1)
+    assert (t["BUF"]["rush"], t["BUF"]["pass"], t["BUF"]["third_made"], t["BUF"]["plays"]) == (6, 60, 2, 2)
+
+
 def test_yards_shown_beside_a_play():
     assert [live_stats.gain(p[4]) for p in PLAYS] == [None, 6, -5, 12, None, None]
 

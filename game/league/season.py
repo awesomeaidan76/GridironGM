@@ -39,6 +39,7 @@ import waivers
 import revenue
 import crowd
 import rivalry
+import officials
 import homework
 from coach import hire_from_tree, generate_coach
 from development import develop, retirement_chance
@@ -244,10 +245,11 @@ def play_week(lg):
     results = []
     waivers.run(lg)                     # claims and offers for practice-squad players, before the games
     fo.game_week_prep(lg, [a for g in lg.schedule[lg.week] for a in g])
+    officials.ensure(lg)
     for home, away in lg.schedule[lg.week]:
         res = simulate_game(lg.teams[home], lg.teams[away], week=lg.week + 1, season=lg.year,
                             rules=lg.rules, diagrams=lg.user_abbr in (home, away), **_staff_args(lg, home, away),
-                            venue=crowd.venue(lg, home, away))
+                            venue=crowd.venue(lg, home, away), officials=officials.game(officials.crew_for(lg, home)))
         lg.record_game(res)
         _apply_game(lg, res, playoff=False)
         results.append(res)
@@ -262,6 +264,7 @@ def play_week(lg):
 
 def _apply_game(lg, res, playoff):
     rivalry.record(lg, res)
+    officials.count(lg, res)
     for text in records_mod.update_game_records(lg, res)[:2]:
         lg.add_news("Performance", text, None)
     lookup = {}
@@ -539,7 +542,8 @@ def play_playoff_round(lg):
         res = simulate_game(lg.teams[home], lg.teams[away], week=99, season=lg.year,
                             playoff=name, neutral=True, rules=lg.rules,
                             diagrams=lg.user_abbr in (home, away), **_staff_args(lg, home, away),
-                            venue=crowd.venue(lg, home, away, playoff=True, neutral=True))
+                            venue=crowd.venue(lg, home, away, playoff=True, neutral=True),
+                            officials=officials.game(officials.playoff_crew(lg, final=True), playoff=True))
         _apply_game(lg, res, playoff=True)
         fo.end_gameday(lg, [home, away])
         results.append(res)
@@ -574,7 +578,8 @@ def play_playoff_round(lg):
             res = simulate_game(lg.teams[hi], lg.teams[lo], week=90 + lg.playoff_round,
                                 season=lg.year, playoff=name, rules=lg.rules,
                                 diagrams=lg.user_abbr in (hi, lo), **_staff_args(lg, hi, lo),
-                                venue=crowd.venue(lg, hi, lo, playoff=True))
+                                venue=crowd.venue(lg, hi, lo, playoff=True),
+                                officials=officials.game(officials.playoff_crew(lg), playoff=True))
             _apply_game(lg, res, playoff=True)
             results.append(res)
             loser = res.loser
@@ -699,6 +704,8 @@ def end_season(lg):
 
     _update_reputations(lg)
     struggles = coaching.power_struggles(lg)        # broken coach-GM relationships reach the owner
+    for text in officials.season_end(lg):
+        lg.add_news("League", text, None)
     fo.review_trades(lg)                            # GMs look back on their trades
     for abbr, text in rivalry.season_end(lg):
         lg.add_news("Rivalry", text, abbr)

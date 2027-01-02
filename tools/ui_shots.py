@@ -333,6 +333,11 @@ def main():
         win.screens["teams"].tabs.setCurrentIndex(1)
         shoot(win, "teams_offices")
         win.screens["teams"].tabs.setCurrentIndex(0)
+    if wanted("crews"):
+        win.goto("teams")
+        win.screens["teams"].tabs.setCurrentIndex(2)
+        shoot(win, "crews")
+        win.screens["teams"].tabs.setCurrentIndex(0)
     if wanted("rivals"):
         # The user's fiercest rival: its history with everyone, and what its GM asks of the user in a trade
         import rivalry

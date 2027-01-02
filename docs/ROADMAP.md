@@ -120,6 +120,7 @@ The owner set the order of this work in October 2026.
   working relationships and power struggles, your coach's trust in you, coaches who learn and age (`coaching.py`).
 - ✅ **Vacation mode**: your staff runs the club during a multi-week sim, handles trade offers the way you choose and
   tells you what changed (`vacation.py`).
+- ✅ **Officiating crews**: seventeen crews with habits and records of their own, as far apart as the NFL's (`officials.py`).
 - ✅ **Rivalries and memory**: rivalries that grow from close games and playoff meetings, first games against an old club, GMs
   who hold grudges over trades, few trades inside a division (`rivalry.py`, `front_office.deal_ask`).
 - 💡 Emergent storylines: coaching trees, a weekly recap show.

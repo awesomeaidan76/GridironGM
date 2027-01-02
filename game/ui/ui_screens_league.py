@@ -11,6 +11,7 @@ from PyQt6.QtWidgets import (QCheckBox, QComboBox, QFrame, QGridLayout, QHBoxLay
                              QVBoxLayout, QWidget)
 
 import draft_classes
+import officials
 import records
 import ui_columns
 import ui_hover
@@ -493,6 +494,8 @@ class GameCenterScreen(Screen):
         v = getattr(g, "venue", None)
         if v and v.get("label"):
             city += f" · {v['label']} crowd"
+        if getattr(g, "officials", None):
+            city += f" · Referee {g.officials['ref']}"
         col.addWidget(label(f"{city} · {weather.describe(w)}" if w else city, "muted", align=ALIGN_CENTER))
         return col
 
@@ -1087,6 +1090,17 @@ class TeamsScreen(Screen):
         self.fo_table.on_activate = self.main.open_team
         fl.addWidget(self.fo_table, 1)
         self.tabs.addTab(fo_w, "Front Offices")
+        crew_w = QWidget()
+        cl = QVBoxLayout(crew_w)
+        cl.setContentsMargins(0, ROW, 0, 0)
+        self.crew_note = QLabel()
+        self.crew_note.setObjectName("sub")
+        self.crew_note.setWordWrap(True)
+        cl.addWidget(self.crew_note)
+        self.crew_table = DataTable(["Referee", "Yrs Ref", "Crew G", "Flags/G", "Hold/G", "Cover/G", "Rough/G", "Snap/G",
+                                     "This Week", "Known For"], stretch=9)
+        cl.addWidget(self.crew_table, 1)
+        self.tabs.addTab(crew_w, "Officiating Crews")
         self.outer.addWidget(self.tabs, 1)
 
     def refresh(self):
@@ -1105,6 +1119,32 @@ class TeamsScreen(Screen):
             keys.append(t.abbr)
         self.table.set_rows(rows, keys)
         self._front_offices()
+        self._crews()
+
+    def _crews(self):
+        """Every officiating crew's record over the last seasons, and the game it has next."""
+        lg = self.lg
+        officials.ensure(lg)
+        working = {}
+        if lg.phase == "regular" and lg.week < len(lg.schedule):
+            for h, a in lg.schedule[lg.week]:
+                c = officials.crew_for(lg, h)
+                if c:
+                    working[c["id"]] = f"{a} at {h}"
+        rows, keys = [], []
+        for c in sorted(lg.crews, key=lambda c: -officials.record(lg, c)["all"]):
+            r = officials.record(lg, c)
+            on = working.get(c["id"], "")
+            mine = bool(lg.user_abbr) and lg.user_abbr in on.split()
+            known = officials.known_for(lg, c)
+            rows.append([cell(c["name"], bold=mine, color=mine_color(mine)), lg.year - c["since"] + 1, r["games"]]
+                        + [cell(f"{r[k]:.1f}", r[k]) if r["games"] else "" for k in ("all", "holding", "coverage", "rough", "presnap")]
+                        + [cell(on, bold=mine, color=mine_color(mine)), cell(known[:1].upper() + known[1:], tip=known or None)])
+            keys.append(c["id"])
+        self.crew_table.set_rows(rows, keys)
+        self.crew_note.setText(f"Regular-season games of the last {officials.MEMORY} seasons, both teams' flags together. A crew that calls "
+                               "more only costs more to a team that gives it more to call: discipline matters "
+                               "more when a strict one is coming. Every crew lets more go in the playoffs.")
 
     def _front_offices(self):
         import front_office as fo

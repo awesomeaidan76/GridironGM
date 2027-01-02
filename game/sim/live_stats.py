@@ -9,6 +9,7 @@ import re
 _YARDS = re.compile(r" for (-?\d+) yards?")
 _SACK = re.compile(r"SACKED.*? for (-?\d+)")
 _PENALTY = re.compile(r"PENALTY: [^,]+, (\w+)|\(\+\d+ [^,]+, (\w+)\)|PENALTY on (\w+)")
+_LATERALS = re.compile(r"^Laterals!.* (\d+) yards, TOUCHDOWN|^Lateral after lateral.* after (-?\d+) yards")      # a pass, a run
 _EXTRA = re.compile(r"\(\+(\d+) ")
 KEYS = ("rush", "pass", "plays", "turnovers", "penalties", "third", "third_made")
 
@@ -30,7 +31,10 @@ def add(totals, res, j):
     sack, yards = _SACK.search(play), _YARDS.search(play)
     rush = " rush" in play or "scrambles" in play or "kneels" in play
     a_pass = " pass " in play or "throws it away" in play or "spikes" in play or "SACKED" in play
-    if not (rush or a_pass):
+    last = _LATERALS.search(play)         # the last play of a half: a pass if it scores, a run if not
+    if last:
+        yards, a_pass = last if last.group(1) else re.search(r"after (-?\d+) yards", play), bool(last.group(1))
+    elif not (rush or a_pass):
         return
     t["plays"] += 1
     gain = int(sack.group(1)) if sack else -1 if "kneels" in play else int(yards.group(1)) if yards else 0

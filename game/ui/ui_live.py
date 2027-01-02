@@ -1112,6 +1112,8 @@ class LiveGameDialog(QDialog):
         v = getattr(res, "venue", None)
         if v and v.get("label"):
             bits.append(f"{v['label']} crowd")
+        if getattr(res, "officials", None):
+            bits.append(f"Referee {res.officials['ref']}")
         return " · ".join(bits)
 
     def _speed_changed(self, v):
