@@ -56,7 +56,8 @@ stay UI-free (see `docs/ARCHITECTURE.md`).
   [seed] [--save f.json]` (~25 s a season; run seeds in parallel), then `--report f1.json f2.json`; tests
   `python -m pytest tests/test_rivalry.py`. Nothing in it may touch results on the field. Pictures: `tools/ui_shots.py OUT --only home,rivals`.
 - Coaches and executives (job security, in-season firings and interim coaches, buy-in, coach-GM working relationships,
-  power struggles, coach growth, against NFL coaching changes): `python tools/coach_probe.py [seasons] [seed]`
+  power struggles, coach growth, how long coaches and GMs stay, against NFL coaching changes): `python tools/coach_probe.py [seasons] [seed]
+  [--save f.json]`, then `--report f1.json f2.json` (tenures settle only after ~10 seasons: run 16+)
   (~22 s a season); tests `python -m pytest tests/test_coaching.py`.
 - Team identities (what clubs are named for by season, traditions, coaches changing systems, league style):
   `python tools/identity_probe.py [seasons] [seed]` (~30 s a season; run seeds in parallel); tests `python -m pytest tests/test_identity.py`.
