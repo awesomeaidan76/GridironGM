@@ -151,8 +151,8 @@ def test_grudges_fade_and_follow_the_man(lg):
 def test_gms_look_back_on_their_trades(lg):
     me, club = lg.user_team, lg.teams[outsider(lg)]
     lg.trade_log = []
-    star, flop = (min((p for p in t.roster if p.age <= 27 and p.position == "WR"), key=lambda p: p.grade)
-                  for t in (club, me))
+    star, flop = (pick((p for p in t.roster if p.age <= 27 and p.position == "WR"), key=lambda p: p.grade)
+                  for t, pick in ((club, min), (me, max)))          # a flop good enough that his new club keeps him
     trades.execute(lg, me, club, [flop], [star, ("pick", lg.year + 1, 2, club.abbr)])
     assert lg.trade_log[0]["gave"][1][1] == ["pick", lg.year + 1, 2, club.abbr]
     lg.trade_log[0]["gave"][0][0][2] = max(80, flop.grade + 10)                # he was good when they got him

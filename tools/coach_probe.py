@@ -8,8 +8,8 @@ working relationships, power struggles and how coaches grow.
 Prints a season-by-season count of head coach firings (after the season and in it), interim coaches kept,
 retirements, GM firings, power struggles and clubs that change who controls the roster; then head coach and
 GM tenures against the NFL, measured as the NFL's are: completed seasons of the men in the job before a season
-starts, so a new hire counts 0 (NFL_HC, NFL_GM below). A new league starts everyone at 0-6 seasons, so tenures
-are read from season 11 on. Also the spread of buy-in and working relationships, and the league's
+starts, so a new hire counts 0 (NFL_HC, NFL_GM below). New leagues open with such a mix (tenures.py), so the early
+seasons should read like the later ones. Also the spread of buy-in and working relationships, and the league's
 average coach ratings by season (to see that coaching does not drift better or worse on its own).
 """
 import json
@@ -27,7 +27,7 @@ import app_paths  # noqa: E402,F401  (puts the game's folders on the import path
 # (the same and profootballrumors.com), without Jerry Jones and Mike Brown, who own their clubs.
 NFL_HC = "mean 4.2, median 2.5-3, 10 or more seasons 16%"
 NFL_GM = "mean 5.1-6.3, median 3.5-4, 10 or more seasons 17-28%"
-SETTLED = 10                 # seasons before tenures are read
+SETTLED = 0                  # seasons to leave out of the tenures
 
 
 def causes(news):

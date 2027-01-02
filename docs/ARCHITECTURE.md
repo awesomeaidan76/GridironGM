@@ -48,7 +48,7 @@ New files go in the folder that fits; `gridiron.spec` already searches every fol
 ├──────────────────────────────────────────────────────────────┤
 │ Data model                                                   │
 │   player.py, team.py, coach.py, league.py, ratings.py,       │
-│   stats.py, settings.py, names.py, worldgen.py               │
+│   stats.py, settings.py, names.py, worldgen.py, tenures.py   │
 └──────────────────────────────────────────────────────────────┘
 ```
 
@@ -644,6 +644,12 @@ saves. Random numbers for clashes and in-season firings are seeded by season and
   two clashes, 0.3 × (motivation − 10). A coach joins the pool only after his old club has hired, so nobody is
   rehired by the club that let him go. `_user_coach_review`: the user's coach with trust under 35, reputation 45+
   and a season at the club steps down (50%) and the club hires a replacement the user can change.
+- **Stays** (`tenures.py`): a new league opens with coaches and GMs already in their jobs for 0-17 and 0-20 seasons, drawn
+  from tables between the NFL's and where the game's leagues settle (coaches average about 4, GMs about 5, a few at
+  10+). Longer ones lean to better men on better rosters (rank by overall or judgement + 0.6 × roster rank + chance) and
+  come with a winning record (0.47 + 0.01 a season up to 12), an age and a reputation to match. Own random numbers. In the
+  first two seasons of a league owners count the seasons nobody has seen as even (`front_office._judged_pct`), and the
+  carousel's "three years without the playoffs" chances grow by a third with each season on record.
 - **Growth** (`offseason`, from `start_new_season` after ages): under 50, +1 with chance (game management 0.16,
   adaptability 0.14 in his first six seasons as a head coach, else 0.05) × (1 − rating/25); 61+, −1 adaptability 20%,
   motivation 12%, others 5%; fired last season: +1 adaptability 35%. 1-20.
