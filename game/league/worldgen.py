@@ -168,7 +168,7 @@ def make_coach(preset):
     c.set_tendencies()
     c.tendencies["aggression"] = max(0.0, min(1.0, random.gauss(preset["aggression"], 0.15)))
     c.seasons = random.randint(0, 14)
-    c.team_seasons = random.randint(0, min(6, c.seasons))
+    c.team_seasons = random.randint(0, min(6, c.seasons))      # a new league: tenures.seed_coaches
     g = c.seasons * 17
     c.career_wins = int(g * random.uniform(0.38, 0.62))
     c.career_losses = g - c.career_wins
@@ -222,6 +222,8 @@ def new_league(name="Gridiron Football League", user_abbr=None, seed=None, year=
 
     import roster_rules
     import staff as staff_mod
+    import tenures
+    tenures.seed_coaches(lg)
     roster_rules.seed_practice_squads(lg)
     staff_mod.ensure_league(lg)
     if user_abbr:

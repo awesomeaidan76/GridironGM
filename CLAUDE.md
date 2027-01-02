@@ -59,7 +59,8 @@ stay UI-free (see `docs/ARCHITECTURE.md`).
   `python tools/officials_probe.py [seasons] [seed] [--save f.json]` (~25 s a season; run seeds in parallel), then `--report f1.json
   f2.json`; tests `python -m pytest tests/test_officials.py` (~25 s). Pictures: `tools/ui_shots.py OUT --only home,crews`.
 - Coaches and executives (job security, in-season firings and interim coaches, buy-in, coach-GM working relationships,
-  power struggles, coach growth, against NFL coaching changes): `python tools/coach_probe.py [seasons] [seed]`
+  power struggles, coach growth, how long coaches and GMs stay, against NFL coaching changes): `python tools/coach_probe.py [seasons] [seed]
+  [--save f.json]`, then `--report f1.json f2.json`
   (~22 s a season); tests `python -m pytest tests/test_coaching.py`.
 - Team identities (what clubs are named for by season, traditions, coaches changing systems, league style):
   `python tools/identity_probe.py [seasons] [seed]` (~30 s a season; run seeds in parallel); tests `python -m pytest tests/test_identity.py`.
@@ -68,7 +69,7 @@ stay UI-free (see `docs/ARCHITECTURE.md`).
 - Vacation mode (the staff runs the user's club during multi-week sims: injuries, roster, trade offers, against the
   average CPU club): `python tools/vacation_probe.py [seeds] [first seed]` (~1 min for 4 seeds on 4 cores); tests
   `python -m pytest tests/test_vacation.py`.
-- New leagues open at the settled talent level, payrolls under the cap: `python -m pytest tests/test_worldgen.py` (~5 s).
+- New leagues open at the settled talent level, payrolls under the cap, coaches and GMs with NFL-like stays (`tenures.py`): `python -m pytest tests/test_worldgen.py` (~5 s).
 - Usage explorer (play lines against the box score, no effect on results, splits, staff read):
   `python -m pytest tests/test_player_usage.py` (~10 s); pictures: `tools/ui_shots.py OUT --weeks 12 --only usage`.
 - Table columns and hover cards (every column for every kind of player, chooser, saved layouts):

@@ -378,6 +378,7 @@ def ensure(lg):
         lg.gm_pool = []
     if not hasattr(lg, "fo_log") or lg.fo_log is None:
         lg.fo_log = []
+    fresh = []
     for t in lg.teams.values():
         o = getattr(t, "owner", None)
         if o is not None:
@@ -399,9 +400,13 @@ def ensure(lg):
             g.seasons = random.randint(0, 6)
             g.career_seasons = g.seasons + random.randint(0, 6)
             t.gm = g
+            fresh.append(t)
         if getattr(t, "plan", None) is None:
             t.plan = choose_plan(lg, t, initial=True)
             t.youth_boost = PLANS[t.plan["mode"]]["kids"]
+    if len(fresh) > 1:                   # a new league's front offices (not one club gone back to the CPU)
+        import tenures
+        tenures.seed_gms(lg, fresh)
 
 
 def _roll_power(o):
@@ -508,7 +513,7 @@ def hot_seat(lg, team):
     if g is None or g.seasons < 2 or not team.history:
         return 0.0
     o = owner_traits(team.owner)
-    gap = 0.50 + (o.ambition - 10) * 0.012 - _recent_pct(team, 3)
+    gap = 0.50 + (o.ambition - 10) * 0.012 - _judged_pct(team)
     if plan_of(team) in ("Rebuild", "Tank", "Youth Movement") and g.seasons <= 4:
         gap *= 0.5                       # the owner signed off on the rebuild
     return _clamp(gap * 4.0 * (1.45 - o.patience * 0.045))
@@ -1960,6 +1965,13 @@ def _recent_pct(team, n=3):
     return sum(x["w"] + 0.5 * x["t"] for x in h) / g if g else 0.5
 
 
+def _judged_pct(team, n=3):
+    """The last three seasons as an owner weighs them: in a new league the ones nobody has seen count as even,
+    so one bad year doesn't stand for three."""
+    k = min(n, len(team.history))
+    return (_recent_pct(team, n) * k + 0.5 * (n - k)) / n
+
+
 # ── Depth charts: starting a player out of position ───────────────────────────
 # CPU staffs fill their depth charts by position, and cover injuries from other
 # positions on game day (team.lineup). Once a week they also look for a player
@@ -2804,7 +2816,7 @@ def _gm_carousel(lg):
         if g is None:
             continue
         o = owner_traits(t.owner)
-        recent = _recent_pct(t, 3)
+        recent = _judged_pct(t)
         rec = lg.standings[t.abbr]
         apps = sum(1 for h in t.history[-4:] if h["exit"] >= 0)
         titles_recent = sum(1 for h in t.history[-3:] if h["exit"] == 9)
@@ -2812,7 +2824,7 @@ def _gm_carousel(lg):
         p = 0.0
         if g.seasons >= 3 and not titles_recent:
             p = max(0.0, (bar - recent) * 3.0)
-            if apps == 0 and g.seasons >= 5:
+            if apps == 0 and g.seasons >= 5 and len(t.history) >= 3:
                 p += 0.15
             if plan_of(t) in ("Rebuild", "Tank", "Youth Movement") and g.seasons <= 4:
                 p *= 0.5                    # the owner signed off on the rebuild

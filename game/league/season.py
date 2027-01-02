@@ -853,13 +853,14 @@ def _coaching_carousel(lg, struggles=()):
                 lg.coach_pool.append(c)
             continue
         recent_playoffs = sum(1 for h in team.history[-3:] if h["exit"] >= 0)
+        known = min(3, len(team.history)) / 3.0      # a new league: how much of "three years without the playoffs" is known
         p_fire = 0.0
         if rec.pct < 0.30 and c.team_seasons >= 2:
             p_fire = 0.65
         elif rec.pct < 0.42 and c.team_seasons >= 3 and recent_playoffs == 0:
-            p_fire = 0.45
+            p_fire = 0.45 * known
         elif rec.pct < 0.50 and c.team_seasons >= 5 and recent_playoffs == 0:
-            p_fire = 0.30
+            p_fire = 0.30 * known
         p_fire *= hot * fo.owner_coach_patience(team, lg.year) * coaching.fire_chance_mult(lg, team)
         g = fo.gm_of(team)
         new_gm = g is not None and g.seasons == 0 and c.team_seasons >= 1 and random.random() < 0.30 * hot
