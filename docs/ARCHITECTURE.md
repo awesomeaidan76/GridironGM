@@ -1398,9 +1398,13 @@ Rules and prices only; what CPU clubs want is in `front_office.py` (constants ne
 - `split` shares the money: national evenly, gate 66/34, venue kept; local money follows `fan_support`. `fo.wealth` turns a club's
   income into at most 6% more or less free-agent money.
 - Floor: 89% of the caps over each four seasons (`floor_gap`). CPU clubs short of it raise their budgets (`fo.cap_plan`).
-- Restructures (`negotiation.restructure`): `contract["next_salary"]` is the higher charge from next season, `converted` what is still to
-  be charged; `leave_behind` accelerates it to the old club in a trade. CPU: `fo.make_room` (clubs trying to win now, before re-signing)
+- Restructures (`negotiation.restructure`): `contract["next_salary"]` is the higher charge from next season. CPU: `fo.make_room` (clubs trying to win now, before re-signing)
   and `fo.get_under_cap` (restructure, then cap cuts).
+- Trades: signing bonus not yet charged (`negotiation.bonus_left`, restructured money included) stays with the club that trades the
+  player, as in the NFL. `trade_split` gives its dead money now and next season (all now before camp, like a release before June 1),
+  `leave_behind` takes it off the contract, and the new club pays `salary_elsewhere`. Every cap check goes through
+  `trades.payroll_after`, for both clubs. `trade_value` prices a player at `salary_elsewhere` for everybody, since the bonus is paid
+  either way; `fo.bonus_drag` is the cost of being charged early (more for win-now clubs and clubs short of room).
 - Cap casualties (`fo.cap_casualties`, `cut_casualties`, CPU clubs, first thing when the re-signing window closes): a veteran is cut
   when his cap charge is over `CASUALTY_OVER` times his market value (less for a cap-disciplined GM) and what he is still to be paid
   beats the price of a man as good by `CASUALTY_SAVES` of the cap. The bonus left on his deal is charged either way, so it is not

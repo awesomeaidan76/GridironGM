@@ -66,7 +66,8 @@ def trade_value(p, lg, team=None):
     v *= max(0.2, 1.0 - max(0, p.age - AGE_CURVES[p.position][1]) * AGE_DECAY)
     if p.contract:
         hits = [h for h in nego.yearly(p.contract, 3) if h] or [p.salary]
-        sal = sum(hits) / len(hits)
+        # the bonus already paid is charged to his present club wherever he plays, so nobody weighs it as his price
+        sal = sum(hits) / len(hits) - (p.salary - nego.salary_elsewhere(p.contract))
         surplus = (market_value(p, lg.salary_cap) - sal) / lg.salary_cap * 100
         v += surplus * min(3, p.contract["years"]) * 0.6
     if team is not None:
@@ -82,6 +83,32 @@ def trade_value(p, lg, team=None):
     if p.is_injured and p.injury.get("weeks", 0) > 6:
         v *= 0.6
     return max(0.0, v)
+
+
+def after_june(lg):
+    """From training camp on, only this season's share of a traded player's bonus counts now."""
+    return lg.phase in ("preseason", "regular", "playoffs")
+
+
+def bonus_dead(lg, assets):
+    """Dead money these players leave with the club that trades them away: (this season, next season)."""
+    parts = [nego.trade_split(a.contract, after_june(lg)) for a in _players(assets)]
+    return sum(x for x, _ in parts), sum(y for _, y in parts)
+
+
+def payroll_after(lg, team, incoming, outgoing):
+    """A club's payroll once the deal is done, dead money included."""
+    return team.payroll + sum(nego.salary_elsewhere(p.contract) for p in _players(incoming) if p.contract) \
+        - sum(p.salary for p in _players(outgoing)) + bonus_dead(lg, outgoing)[0]
+
+
+def cap_note(lg, team, incoming, outgoing):
+    """What a deal does to a club's cap, in words: the dead money it leaves and the room after it."""
+    now, later = bonus_dead(lg, outgoing)
+    dead = [f"{fmt_money(now)} this season"] * bool(now) + [f"{fmt_money(later)} next season"] * bool(later)
+    room = team.cap_limit(lg.salary_cap) - payroll_after(lg, team, incoming, outgoing)
+    after = f"Your cap space after it: {fmt_money(room)}." if room >= 0 else f"You would still be {fmt_money(-room)} over the cap."
+    return (f"Dead money for you: {' and '.join(dead)}. " if dead else "") + after
 
 
 def _players(assets):
@@ -113,13 +140,13 @@ def evaluate(lg, user_team, ai_team, give, get):
     val_in, val_out = package_values(lg, ai_team, give, get)
     # Cap check for both sides
     if settings["hard_cap"]:
-        user_after = user_team.payroll - sum(p.salary for p in gp) + sum(p.salary for p in tp) \
-            + sum(nego.converted(p.contract) for p in gp)
-        ai_after = ai_team.payroll + sum(p.salary for p in gp) - sum(p.salary for p in tp)
-        if user_after > user_team.cap_limit(lg.salary_cap) and tp:
-            return False, "This trade would put you over the salary cap.", val_in, val_out
-        if ai_after > ai_team.cap_limit(lg.salary_cap) and gp:
-            return False, f"{ai_team.full_name} can't fit the incoming salary under the cap.", \
+        user_after = payroll_after(lg, user_team, get, give)
+        ai_after = payroll_after(lg, ai_team, give, get)
+        if user_after > max(user_team.cap_limit(lg.salary_cap), user_team.payroll):
+            return False, ("The signing bonus that stays with you would put you over the salary cap." if not tp else
+                           "This trade would put you over the salary cap."), val_in, val_out
+        if ai_after > max(ai_team.cap_limit(lg.salary_cap), ai_team.payroll):
+            return False, f"{ai_team.full_name} can't fit this under the cap.", \
                 val_in, val_out
     # Active roster limit for the user (in season)
     if lg.phase in ("regular", "playoffs"):
@@ -165,10 +192,19 @@ def package_values(lg, team, incoming, outgoing):
     val_in = fo.package_in(lg, team, incoming, outgoing, lambda a: trade_value(a, lg, team))
     val_out = sum(trade_value(a, lg, team) for a in outgoing) * 0.5 + \
         sum(trade_value(a, lg, None) for a in outgoing) * 0.5
+    val_out += fo.bonus_drag(lg, team, outgoing)
     if fo.gm_of(team) is not None:
         val_out += fo.lineup_loss(lg, team, _players(incoming), _players(outgoing),
                                   lambda p: talent_value(p.grade, p.position))
     return val_in, val_out
+
+
+def _leave_bonus(lg, team, p):
+    """The signing bonus not yet charged stays with the club that trades him."""
+    now, later = nego.trade_split(p.contract, after_june(lg))
+    team.dead_cap += now
+    team.dead_next += later
+    nego.leave_behind(p.contract)
 
 
 def execute(lg, team_a, team_b, a_gives, b_gives, why=None):
@@ -189,7 +225,7 @@ def execute(lg, team_a, team_b, a_gives, b_gives, why=None):
         if is_pick(a):
             rr.transfer_pick(lg, a[1], a[2], a[3], team_b.abbr)
             continue
-        team_a.dead_cap += nego.leave_behind(a.contract)
+        _leave_bonus(lg, team_a, a)
         team_a.remove_player(a)
         a.ps = False
         a.ir = None
@@ -199,7 +235,7 @@ def execute(lg, team_a, team_b, a_gives, b_gives, why=None):
         if is_pick(a):
             rr.transfer_pick(lg, a[1], a[2], a[3], team_a.abbr)
             continue
-        team_b.dead_cap += nego.leave_behind(a.contract)
+        _leave_bonus(lg, team_b, a)
         team_b.remove_player(a)
         a.ps = False
         a.ir = None

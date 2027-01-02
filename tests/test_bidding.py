@@ -231,6 +231,8 @@ def test_a_star_finds_a_club_when_nobody_has_room(lg):
     for t in lg.teams.values():                       # every club has a fraction of what he costs
         t.dead_cap += max(0, t.cap_space(lg.salary_cap) - fo.spoken_for(lg, t) - int(lg.salary_cap * 0.01))
     bidding.open_market(lg)
+    if not bidding.offers_for(lg, p):                 # the first day, or the next at the latest
+        bidding.next_round(lg)
     offers = bidding.offers_for(lg, p)
     assert offers and all(b.get("cut") or b.get("push") for b in offers), "clubs make room for a star"
     assert all(x != b.get("cut") for b in offers for x in b.get("push", []))

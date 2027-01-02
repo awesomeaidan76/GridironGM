@@ -12,6 +12,7 @@ import draft_classes
 import homework
 import roster_rules as rr
 import staff as staff_mod
+import negotiation as nego
 import tenders
 import bidding
 import free_agency as fa
@@ -683,6 +684,10 @@ class TradeScreen(Screen):
         self.verdict = QLabel("Build a trade, then propose it.")
         self.verdict.setWordWrap(True)
         lay.addWidget(self.verdict)
+        self.cap_lbl = label("", "muted")
+        self.cap_lbl.setWordWrap(True)
+        lay.addWidget(self.cap_lbl)
+        self.cap_lbl.hide()
         row = QHBoxLayout()
         rm = QPushButton("Remove Selected")
         rm.clicked.connect(self._remove)
@@ -820,7 +825,11 @@ class TradeScreen(Screen):
         o = self._offer_selected()
         if o is None:
             return
-        if not confirm(self, "Accept offer", "Accept this trade?"):
+        give, get = market.offer_assets(self.lg, o)           # what they send, what they ask for
+        if any(a is None for a in give + get):
+            info(self, "Trade", "The offer is no longer valid.")
+            return self.refresh()
+        if not confirm(self, "Accept offer", f"Accept this trade?\n\n{trades.cap_note(self.lg, self.user, give, get)}"):
             return
         ok, msg = market.accept_offer(self.lg, o)
         info(self, "Trade", msg)
@@ -902,7 +911,10 @@ class TradeScreen(Screen):
             self.give_lbl.setText("You give")
             self.get_lbl.setText("You get")
             self.verdict.setText("Build a trade, then propose it.")
+            self.cap_lbl.hide()
             return None
+        self.cap_lbl.setText(trades.cap_note(self.lg, self.user, get, give))
+        self.cap_lbl.show()
         ok, msg, vin, vout = trades.evaluate(self.lg, self.user, self.lg.teams[abbr], give, get)
         self.meter.set_values(vin, vout)
         self.give_lbl.setText(f"You give · value {vin:.0f}")
@@ -922,7 +934,7 @@ class TradeScreen(Screen):
             return
         names_out = ", ".join(trades.asset_label(self.lg, a) for a in give) or "nothing"
         names_in = ", ".join(trades.asset_label(self.lg, a) for a in get) or "nothing"
-        if not confirm(self, "Confirm trade", f"Send {names_out} for {names_in}?"):
+        if not confirm(self, "Confirm trade", f"Send {names_out} for {names_in}?\n\n{trades.cap_note(self.lg, self.user, get, give)}"):
             return
         trades.execute(self.lg, self.user, self.lg.teams[abbr], give, get)
         self._clear()
@@ -1006,7 +1018,20 @@ def asset_item(lg, asset):
 def asset_text(lg, asset):
     if trades.is_pick(asset):
         return trades.asset_label(lg, asset)
-    return f"{asset.position} {asset.name} · {ovr_cell(asset.ovr)['text']} · {money(asset.salary)}"
+    return f"{asset.position} {asset.name} · {ovr_cell(asset.ovr)['text']} · {trade_salary(lg, asset)['text']}"
+
+
+def trade_salary(lg, p):
+    """A player's salary as it matters in a trade: what he costs you now, or what he would cost you if you got him."""
+    if not p.contract:
+        return cell(money(p.salary), p.salary)
+    left = nego.bonus_left(p.contract)
+    if p.team == lg.user_abbr:
+        return cell(money(p.salary), p.salary,
+                    tip=f"If you trade him, {money(left)} of his signing bonus stays on your cap as dead money." if left else None)
+    sal = nego.salary_elsewhere(p.contract)
+    return cell(money(sal), sal, tip=f"What he would cost you. The {money(left)} left of his signing bonus stays with his club."
+                if left else None)
 
 
 def fill_asset_table(main, table, team, block=()):
@@ -1017,7 +1042,7 @@ def fill_asset_table(main, table, team, block=()):
         tag = " (PS)" if p.ps else " (IR)" if p.ir else ""
         tag += "  ◆" if p.id in block else ""
         rows.append([cell(p.name + tag, icon=face_icon(p, team)), cell(p.position, POSITIONS.index(p.position)), p.age, ovr_cell(p.ovr),
-                     fit_cell(p, lg.user_team), cell(money(p.salary), p.salary), p.contract_years])
+                     fit_cell(p, lg.user_team), trade_salary(lg, p), p.contract_years])
         keys.append(p.id)
     for y, r, o in rr.tradable_picks(lg, team.abbr):
         on = "  ◆" if ["pick", y, r, o] in [list(b) for b in block if isinstance(b, (list, tuple))] else ""

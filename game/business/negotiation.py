@@ -138,25 +138,44 @@ def restructure(contract, amount):
     contract["length"] = contract["years"]
     contract["guar_left"] = int(max(0, contract.get("guar_left", 0) - amount))
     contract["guaranteed"] = int(max(contract.get("guaranteed", 0), contract["bonus"]))
-    contract["conv"] = contract.get("conv", 0) + share
     return int(amount - share)
 
 
-def converted(contract):
-    """Restructured money still to be charged: it stays with the club that paid it when he is traded."""
-    return int(contract["conv"] * contract["years"]) if contract and contract.get("conv") else 0
+def _bonus_share(contract):
+    """The part of each season's cap charge that is signing bonus (restructured money included)."""
+    return contract.get("bonus", 0) / max(1, contract["length"]) if contract and "length" in contract else 0.0
+
+
+def bonus_left(contract):
+    """Signing bonus still to be charged. The club that paid it keeps it when he is traded."""
+    return int(_bonus_share(contract) * max(0, contract["years"])) if contract else 0
+
+
+def salary_elsewhere(contract):
+    """What he would cost another club's cap this season: his salary without the bonus."""
+    return int(contract["salary"] - _bonus_share(contract))
+
+
+def trade_split(contract, after_june):
+    """His old club's dead money when he is traded: (this season, next season). From training camp on
+    (after_june) only this season's share counts now, like a release after June 1."""
+    left = bonus_left(contract)
+    later = int(min(left, _bonus_share(contract) * max(0, contract["years"] - 1))) if left and after_june else 0
+    return left - later, later
 
 
 def leave_behind(contract):
-    """He is traded: take the restructured money off his contract and return it, for the old club's dead money."""
-    amount = converted(contract)
-    if amount:
-        share = contract.pop("conv")
+    """He is traded: take the signing bonus off his contract, for the old club's dead money."""
+    share = _bonus_share(contract)
+    if share:
         for k in ("salary", "next_salary"):
-            if contract.get(k):
+            # an option year's pay never held any of the bonus
+            if contract.get(k) and not (k == "next_salary" and contract.get("option") == "used"):
                 contract[k] = int(contract[k] - share)
-        contract["bonus"] = int(max(0, contract["bonus"] - share * contract["length"]))
-    return amount
+        contract["guaranteed"] = int(max(0, contract.get("guaranteed", 0) - contract["bonus"]))
+        contract["bonus"] = 0
+    if contract:
+        contract.pop("conv", None)
 
 
 def dead_money(contract, in_season):

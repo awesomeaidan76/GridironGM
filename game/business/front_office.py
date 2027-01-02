@@ -968,6 +968,27 @@ def role(lg, team, p, incoming=(), outgoing=()):
     return "depth"
 
 
+BONUS_DRAG = 0.15         # value a club loses per 1% of the cap in bonus it must charge early to trade a player...
+BONUS_TIGHT = 2.0         # ...and up to this many times more when the charge leaves it no cap room
+
+
+def bonus_drag(lg, team, outgoing):
+    """
+    What it costs a club to be charged now for bonus it had spread over later seasons. The bonus is already paid, so only
+    the timing hurts: most for a club trying to win now or short of room, least for one clearing the books.
+    """
+    import negotiation as nego
+    import trades
+    now = trades.bonus_dead(lg, outgoing)[0] / lg.salary_cap * 100
+    due = sum(p.salary - nego.salary_elsewhere(p.contract) for p in trades._players(outgoing) if p.contract)
+    early = now - due / lg.salary_cap * 100
+    if early <= 0:
+        return 0.0
+    left = (team.cap_limit(lg.salary_cap) - trades.payroll_after(lg, team, [], outgoing)) / lg.salary_cap * 100
+    tight = max(0.0, min(1.0, 1.0 - left / 5.0))
+    return early * BONUS_DRAG * (0.5 + WIN_NOW.get(plan_of(team), 0.4)) * (1.0 + (BONUS_TIGHT - 1.0) * tight)
+
+
 def package_in(lg, team, incoming, outgoing, value):
     """
     What a package is worth to the club receiving it: each player by the role he would have,
