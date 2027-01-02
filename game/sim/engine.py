@@ -105,7 +105,8 @@ EARLY_LEAN = 0.60          # how much a coordinator's 1st and 2nd down habit cou
 BUSY = (0.11, 0.015)        # in a game, extra coverage for each target past six (the second number grows with the square)
 SACK_HELP = 0.35            # in a game, extra help toward a rusher for each sack past his first
 QB_CARRIES = (6, 0.25)      # after this many runs in a game a staff starts sparing its quarterback, by this much a carry
-FIT_FORM = 0.25           # attribute points on the field per point of scheme fit (scheme_ovr.delta: +6 to -10)
+FIT_FORM = 0.25           # attribute points on the field per point of scheme fit (scheme_ovr.delta: +6 to -10), put into the
+                          # skills his system asks for (scheme_ovr.focus)
 WEEKLY_FORM = 0.85         # game-to-game swings; season_form.py carries the rest of a man's ups and downs
 RUN_BASE_MEAN = 2.1        # the sure part of a run's gain before blocking and matchups
 READ_ORDER_SD = 0.9       # how much the play design, not the pecking order, decides the first read
@@ -493,6 +494,7 @@ class GameSim:
             side.conv_edge = _clip((u["OFF"] - v["DEF"]) / 250.0, -0.08, 0.08)
 
         self.form = {}
+        self.fit_pts = {}                 # player id -> {attribute: points} his fit with the system is worth today
         self._build_form(self.home, home_edge=True)
         self._build_form(self.away, home_edge=False)
         # Pre-game strength edge in points (for the win-probability model)
@@ -622,7 +624,6 @@ class GameSim:
             p.form_z = personal / sd if sd > 0 else 0.0
             u = unit["off"] if p.position in OFF_POS else unit["def"] if p.position in DEF_POS else 0.0
             f = personal + season_form.points(p, self.res.season) * self.rand_scale + u + hfa + morale + motivation + lead + room
-            f += self._fit_form(p, team)
             if p.id in line:
                 f += line_f
             if self.playoff:
@@ -630,22 +631,28 @@ class GameSim:
             if p.injury is not None and p.injury.get("play"):
                 f -= sub.HURT_FORM                 # playing through an injury
             self.form[p.id] = f
+            edges = self._fit_edges(p, team)
+            if edges:
+                self.fit_pts[p.id] = edges
             temper = p.hidden.get("temperament", 50)
             steady = (getattr(side, "leadership", 70) - 70) / 100.0 + (chem - 55.0) / 300.0
             self.mom_sens[p.id] = sign * (1.35 - temper / 100.0 * 0.8) * (1.0 - steady * 0.6)
         self.res.starters.update(pl.id for pl in self._starter_list(side))
 
-    def _fit_form(self, p, team):
+    def _fit_edges(self, p, team):
         """
-        Scheme fit on the field: a man whose game suits what his club runs (scheme_ovr.delta, read from
-        whoever runs that side: the coordinator where the head coach hands it over) gets called into the
-        plays he does best, and one who doesn't gets asked for things he does poorly. A share of the
-        staff's fit edge, in attribute points; fit is close to zero on average among starters.
+        Scheme fit on the field: {attribute: points}. A man whose game suits what his club runs
+        (scheme_ovr.delta, read from whoever runs that side: the coordinator where the head coach hands it
+        over) plays up in the skills the system asks for, and one who doesn't is asked for things he does
+        poorly (scheme_ovr.focus). His other skills are his own, so fit shows only on the plays that use the
+        ones the system leans on. Close to zero on average among starters.
         """
         k = FIT_FORM * settings["scheme_fit_strength"]
-        if not k:
-            return 0.0
-        return k * scheme_ovr.delta(p, team)
+        d = scheme_ovr.delta(p, team) if k else 0.0
+        if not d:
+            return None
+        return {a: k * d * share
+                for a, share in scheme_ovr.focus(scheme_ovr.scheme_for(team, p.position), p.position).items()}
 
     def _starter_list(self, side):
         lu = side.lu
@@ -667,9 +674,12 @@ class GameSim:
         return _clip(sum(self.prof(p, k) for k in keys), -cap, cap)
 
     def e(self, p, attr):
-        """Effective attribute for this game (talent + form + momentum - fatigue +/- slot fit)."""
+        """Effective attribute for this game (talent + form + momentum - fatigue +/- system and slot fit)."""
         v = p.attrs.get(attr, 30) + self.form.get(p.id, 0.0) + \
             self.mom_sens.get(p.id, 0.0) * self.mom_pts
+        sys_fit = self.fit_pts.get(p.id)
+        if sys_fit:
+            v += sys_fit.get(attr, 0.0)
         pen = self.fat.get(p.id)
         if pen:
             v -= pen if attr in PHYSICAL else pen * 0.3
@@ -982,12 +992,13 @@ class GameSim:
         if self._tape is not None and key in live_stats.TAPE_PLAYER:
             self._tape.append((len(self.res.plays), p.id, key, line[key]))
 
-    def ts(self, side, key, val=1):
+    def ts(self, side, key, val=1, at=None):
+        """Add to a club's totals. at: the play-by-play line it belongs to (default: the one written next)."""
         line = self.res.team_stats[side.abbr]
         self._journal.append((line, key, line[key], side.abbr))
         line[key] += val
         if self._tape is not None and key in live_stats.TAPE_TEAM:
-            self._tape.append((len(self.res.plays), side.abbr, key, line[key]))
+            self._tape.append((len(self.res.plays) if at is None else at, side.abbr, key, line[key]))
 
     def spot(self, yl=None, side=None):
         yl = self.yl if yl is None else yl
@@ -1748,6 +1759,7 @@ class GameSim:
             self.st(k, "xpa")
             if random.random() < self.fg_probability(k, self.pat_dist) * 0.995:
                 self.st(k, "xpm")
+                self.log(f"{_short(k.name)} extra point is GOOD", "note")     # before the point goes up, like any play
                 side.score += 1
                 if side is self.home:
                     self.res.home_score = side.score
@@ -3486,7 +3498,7 @@ class GameSim:
         out = {"kind": "sack", "yards": -loss, "time": 6, "clock_runs": True,
                "text": f"{_short(qb.name)} SACKED by {who} for -{loss}{beat}"}
         if random.random() < 0.095 * (1.4 - self.e(qb, "ball_security") / 100.0) * self.to_rate:
-            out["text"] = f"{_short(qb.name)} SACKED by {who}"
+            out["text"] = f"{_short(qb.name)} SACKED by {who} for -{loss}"
             return self._fumble(out, qb, sacker)
         if self.yl - loss <= 0:
             out["safety"] = True
@@ -4331,6 +4343,7 @@ class GameSim:
             return
 
         yards = out.get("yards", 0)
+        at = len(self.res.plays)               # the play's own line: a first down counts on it
         self.log(out["text"], "play")
         if kind == "sack":
             self.swing(self.dfn, 0.10)
@@ -4387,9 +4400,9 @@ class GameSim:
         if out.get("td"):
             # a touchdown on third or fourth down moves the chains too (NFL scoring counts it as a conversion)
             if self.down == 3:
-                self.ts(off, "third_conv")
+                self.ts(off, "third_conv", at=at)
             elif self.down == 4:
-                self.ts(off, "fourth_conv")
+                self.ts(off, "fourth_conv", at=at)
             self.run_clock(out["time"], False)
             self._end_drive("Touchdown")
             self.add_score(off, 6, out["text"])
@@ -4402,11 +4415,11 @@ class GameSim:
         if out.get("incomplete"):
             clock_runs = False
         if self.togo <= 0:
-            self._first_down()
+            self._first_down(at=at)
             if self.down == 1 and self.prev_down == 3:
-                self.ts(off, "third_conv")
+                self.ts(off, "third_conv", at=at)
             elif self.down == 1 and self.prev_down == 4:
-                self.ts(off, "fourth_conv")
+                self.ts(off, "fourth_conv", at=at)
         else:
             self.prev_down = self.down
             self.down += 1
@@ -4418,12 +4431,12 @@ class GameSim:
 
     prev_down = 1
 
-    def _first_down(self, penalty=False):
+    def _first_down(self, penalty=False, at=None):
         self.prev_down = self.down
         self.down = 1
         to_goal = 100 - self.yl
         self.togo = min(10, to_goal)
-        self.ts(self.poss, "first_downs")
+        self.ts(self.poss, "first_downs", at=at)
         if penalty:
             self.ts(self.poss, "first_downs_pen")
 

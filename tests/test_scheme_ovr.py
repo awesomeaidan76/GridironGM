@@ -45,6 +45,33 @@ def test_fit_is_centred_and_bounded():
         assert max(d) <= so.MAX_UP and min(d) >= -so.MAX_DOWN
 
 
+def test_fit_says_what_kind_of_player_he_is_not_how_good():
+    """No system marks a position's better players down (or up): speed systems once marked down nine starting backs in ten."""
+    for pos in ("QB", "RB", "WR", "TE", "OT", "IOL", "DT", "EDGE", "LB", "CB", "S"):
+        ps = [p for p in players() if p.position == pos]
+        for s in OFFENSIVE_SCHEMES if pos in so.OFF_POS else DEFENSIVE_SCHEMES:
+            d = [so.delta_for(p, s) for p in ps]
+            if any(d):
+                assert abs(st.correlation([p.ca for p in ps], d)) < 0.35, (pos, s)
+    starters = [t.depth("RB")[0] for t in league().teams.values()]
+    for s in ("Flexbone", "Veer and Shoot"):
+        assert 0.15 < sum(so.delta_for(p, s) < 0 for p in starters) / len(starters) < 0.75, s
+
+
+def test_focus_is_the_skills_a_system_leans_on():
+    air, power = so.focus("Air Raid", "RB"), so.focus("Power Run", "RB")
+    assert {"catching", "short_route_running"} <= set(air) and "break_tackle" not in air
+    assert "break_tackle" in power and "catching" not in power
+    for pos in so.REF:
+        for s in OFFENSIVE_SCHEMES if pos in so.OFF_POS else DEFENSIVE_SCHEMES:
+            f = so.focus(s, pos)
+            assert bool(f) == (so.weights(s, pos) is not None), (pos, s)
+            assert all(0 < v <= so.FOCUS_CAP for v in f.values()) and not so.OFF_FIELD & set(f)
+            if f:
+                usual = so.weights(s, pos)[1]
+                assert sum(usual.get(k, 0.0) * v for k, v in f.items()) < 1.01      # never worth more than the edge
+
+
 def test_receiving_back_fits_air_raid_better_than_power_run():
     rbs = [p for p in players() if p.position == "RB" and p.archetype == "Receiving Back" and p.ovr >= 70]
     assert rbs
@@ -122,34 +149,36 @@ def test_new_leagues_give_running_offenses_more_mobile_quarterbacks():
         t.coach.off_scheme = keep
 
 
+def test_fit_shows_in_the_skills_the_system_asks_for():
+    """A share of the edge reaches the field, only in those skills, read from who runs the side; the slider scales it."""
+    import engine
+    from settings import settings
+    lg = league()
+    t, opp = list(lg.teams.values())[:2]
+    p = max((p for p in t.roster if p.position == "RB" and not p.ps), key=lambda p: abs(so.delta_for(p, "Air Raid")))
+    keep, old = t.coach.off_scheme, settings["scheme_fit_strength"]
+    try:
+        for scheme in ("Power Run", "Air Raid"):
+            t.coach.off_scheme = scheme          # the coordinator's system where he runs the offense
+            sim = engine.GameSim(t, opp)
+            got, want = sim.fit_pts[p.id], so.focus(scheme, "RB")
+            assert set(got) == set(want)
+            for a, share in want.items():
+                assert abs(got[a] - engine.FIT_FORM * so.delta_for(p, scheme) * share) < 1e-9
+        with_fit = {a: sim.e(p, a) for a in ("catching", "break_tackle")}
+        edge = sim.fit_pts.pop(p.id)["catching"]
+        assert abs(with_fit["catching"] - sim.e(p, "catching") - edge) < 1e-9 and edge
+        assert with_fit["break_tackle"] == sim.e(p, "break_tackle")
+        assert sim._fit_edges(next(p for p in t.roster if p.position == "K"), t) is None
+        settings.set("scheme_fit_strength", 0.0)
+        assert sim._fit_edges(p, t) is None
+    finally:
+        settings.set("scheme_fit_strength", old)
+        t.coach.off_scheme = keep
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):
             fn()
             print("ok", name)
-
-
-def test_fit_moves_game_day_form_by_who_runs_the_side():
-    """A share of the fit edge reaches the field, read from the system the club plays, and the slider scales it."""
-    import engine
-    from settings import settings
-    lg = league()
-    t, opp = list(lg.teams.values())[:2]
-    sim = engine.GameSim(t, opp)
-    p = max((p for p in t.roster if p.position == "RB"), key=lambda p: abs(so.delta(p, t)))
-    keep = t.coach.off_scheme
-    try:
-        for scheme in ("Power Run", "Air Raid"):
-            t.coach.off_scheme = scheme          # the coordinator's system where he runs the offense
-            assert abs(sim._fit_form(p, t) - engine.FIT_FORM * so.delta_for(p, scheme)) < 1e-9
-        assert sim._fit_form(p, t) != 0.0
-        old = settings["scheme_fit_strength"]
-        settings.set("scheme_fit_strength", 0.0)
-        try:
-            assert sim._fit_form(p, t) == 0.0
-        finally:
-            settings.set("scheme_fit_strength", old)
-        k = next(p for p in t.roster if p.position == "K")
-        assert sim._fit_form(k, t) == 0.0
-    finally:
-        t.coach.off_scheme = keep

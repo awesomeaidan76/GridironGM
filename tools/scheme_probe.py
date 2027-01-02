@@ -2,12 +2,16 @@
 Scheme overalls over a few seasons (scheme_ovr.py).
 
     python tools/scheme_probe.py [seasons] [seed]
+    python tools/scheme_probe.py --fit [leagues]
 
 Prints, for an all-CPU league: how far scheme OVR sits from OVR on every club (by position, and the
 widest gaps among good players), how many CPU starting jobs the fit decides (a lower-OVR natural
 starting over a higher-OVR one at his own position), the starters' average fit each season (front
 offices that value fit should build rosters that suit their systems), and whether the fit shows up on
 the field: production per play against OVR and fit for backs and receivers.
+
+--fit prints a fresh scheme_ovr.REF: what every attribute usually is for a man of a given ability, from new leagues and
+the same ones three and five seasons on (~2 min a league). Needed when player creation or growth changes a lot.
 """
 import os
 import statistics as st
@@ -87,7 +91,55 @@ def production(lg, acc):
                 acc["QB yards/attempt"].append((p.ovr, d, s["pass_yds"] / s["pass_att"]))
 
 
+def reference(leagues):
+    """{position: (average CA, {attribute: (level there, points it rises per point of CA)})} over rostered players."""
+    out = {}
+    for pos, (_, attrs) in scheme_ovr.REF.items():
+        ps = [p for lg in leagues for t in lg.teams.values() for p in t.roster if p.position == pos]
+        ca = [p.ca for p in ps]
+        mid = round(st.mean(ca))
+        out[pos] = (mid, {})
+        for k in attrs:
+            rise, zero = st.linear_regression(ca, [p.attrs.get(k, 30) for p in ps])
+            out[pos][1][k] = (round(zero + rise * mid, 1), round(rise, 3))
+    return out
+
+
+def print_reference(ref):
+    print("REF = {")
+    for pos, (mid, attrs) in ref.items():
+        line = f'    "{pos}": ({mid}, {{'
+        pad = " " * 11
+        for i, (k, v) in enumerate(attrs.items()):
+            item = f'"{k}": {v}' + ("})," if i == len(attrs) - 1 else ",")
+            if len(line) + len(item) > 116:
+                print(line.rstrip())
+                line = pad
+            line += item + " "
+        print(line.rstrip())
+    print("}")
+
+
+def fit(n):
+    import copy
+    leagues = []
+    for seed in range(1, n + 1):
+        lg = new_league(seed=700 + seed)
+        for year in range(6):
+            while lg.phase != "regular":
+                advance(lg)
+            if year in (0, 3, 5):
+                leagues.append(copy.deepcopy(lg))
+            while lg.phase == "regular" and year < 5:
+                advance(lg)
+    print_reference(reference(leagues))
+
+
 def main():
+    if "--fit" in sys.argv:
+        rest = [a for a in sys.argv[1:] if a != "--fit"]
+        fit(int(rest[0]) if rest else 4)
+        return
     seasons = int(sys.argv[1]) if len(sys.argv) > 1 else 3
     seed = int(sys.argv[2]) if len(sys.argv) > 2 else 5
     lg = new_league(seed=seed)

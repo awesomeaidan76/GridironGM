@@ -1236,7 +1236,7 @@ class LiveGameDialog(QDialog):
             self.newest = None
             sit = before[3]
         self._add_row((q, clock, team, sit, text, kind))
-        if kind == "score":
+        if kind == "score" or "extra point" in text:
             self._update_scoring(j)
         if quiet:
             return
@@ -1270,6 +1270,7 @@ class LiveGameDialog(QDialog):
         """The outcome in a word or two."""
         up = text.upper()
         for key, name in (("TOUCHDOWN", "Touchdown"), ("FIELD GOAL IS GOOD", "Field goal"), ("SAFETY", "Safety"),
+                          ("EXTRA POINT IS GOOD", "Extra point"),
                           ("TWO-POINT", "Two-point try"), ("INTERCEPTED", "Interception"),
                           ("FUMBLE, REC", "Fumble lost"), ("NO GOOD", "No good"), ("BLOCKED", "Blocked"),
                           ("PENALTY", "Penalty"), ("INCOMPLETE", "Incomplete"), ("BROKEN UP", "Incomplete"),
