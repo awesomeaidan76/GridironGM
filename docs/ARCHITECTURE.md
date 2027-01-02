@@ -1062,6 +1062,13 @@ the draft board, and early extensions (`rising`). Roster cuts and signings use `
 `contracts.market_value` adds `UPSIDE_PAY` (25%) of the growth the league expects from the *scouted* range, so an asking
 price never reveals the hidden ceiling, and an ambitious player with a lot of room asks for a 2-3 year deal.
 
+*Which skills grow.* `_weights_for_change` raises a player as a whole: every skill his overall is made of, and the side
+skills of his position (`player.CROSS_SKILLS`: a back's receiving, a corner's hands), grow at the same pace, body slower
+(`GROW_ATHLETIC`, `GROW_STRENGTH`), sense a little faster (`GROW_MENTAL`), a training focus 2.5 times as fast. So a player
+who grew to a rating has the mix of skills `generate_player` gives one made at it, and league stats stay level over decades.
+Never weight growth by `POSITION_WEIGHTS`: that bought rating with the heaviest skills only, and in 20 seasons lifted
+quarterbacks' accuracy by 8 points while defenders' awareness and anticipation fell, so completions and scoring climbed.
+
 *Veterans.* `veteran_swing` gives any player past his growing years a yearly chance of a leap (`VET_LEAP`, x0.80 for
 each year past his prime) or a drop (`VET_DROP`), a lognormal size in CA points (`VET_SIZE`). `season_form`, work rate
 and long injuries decide which is likelier. After changing either, check that the league's mean and its 90+ count hold
