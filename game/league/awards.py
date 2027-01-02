@@ -13,10 +13,11 @@ ALL_PRO_SLOTS = [("QB", 1), ("RB", 1), ("WR", 3), ("TE", 1), ("OT", 2), ("IOL", 
 
 # MVP: how far a player stood above the other starters at his position (in standard
 # deviations), weighted by how much the position drives winning, plus team success.
-# Quarterbacks still win most often, but a dominant season anywhere can take it.
-MVP_POS_W = {"QB": 1.05, "RB": 0.95, "WR": 0.88, "TE": 0.75, "EDGE": 0.85, "DT": 0.7,
+# Quarterbacks win about two in three (NFL 1999-2025: nearly nine in ten, the rest running backs, never a
+# receiver), but a dominant season anywhere can take it.
+MVP_POS_W = {"QB": 1.05, "RB": 0.95, "WR": 0.78, "TE": 0.68, "EDGE": 0.82, "DT": 0.64,
              "LB": 0.64, "CB": 0.72, "S": 0.62}
-MVP_QB_BONUS = 0.55          # about 60% of MVPs go to quarterbacks (it was ~95%)
+MVP_QB_BONUS = 0.75
 # Offensive Player of the Year: the most dominant non-lineman season, with little team weight
 OPOY_POS_W = {"QB": 1.0, "RB": 1.02, "WR": 0.92, "TE": 0.85}
 
