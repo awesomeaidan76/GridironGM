@@ -42,7 +42,7 @@ KIND = {"False start": "presnap", "Delay of game": "presnap", "Illegal formation
         "Unnecessary roughness": "rough", "Roughing the passer": "rough", "Face mask": "rough"}
 
 # A usual game's flags, for the seasons before a league's records begin
-USUAL = {"presnap": 4.5, "holding": 3.1, "coverage": 1.3, "rough": 2.1, "other": 0.1}
+USUAL = {"presnap": 4.7, "holding": 3.1, "coverage": 2.1, "rough": 1.3, "other": 0.1}
 # Games at which the record counts as much as the average: one game's luck against the true spread (NFL, above)
 TRUST = {"presnap": 150, "holding": 36, "coverage": 54, "rough": 32, "all": 40}
 MEMORY = 3                                              # seasons of record people go by
@@ -171,16 +171,12 @@ def game(crew, playoff=False):
 
 # ── What the engine reads (plain functions for the port) ────────────────────
 
-def defense_flags(o, is_pass, deep_miss, dpi_share, rtp_weight):
-    """(how much likelier this crew is to flag the defense on this play, its share of pass interference on a long miss)."""
+def defense_flags(o, is_pass, rtp_weight):
+    """How much likelier this crew is to flag the defense on a play (pass interference downfield is rolled on its own)."""
     cov, rough = o["coverage"], o["rough"]
     if not is_pass:
-        return (2 * rough + cov) / 3.0, 0.0
-    other = (2 * cov + (2 + rtp_weight) * rough) / (4 + rtp_weight)
-    if not deep_miss:
-        return other, 0.0
-    m = dpi_share * cov + (1 - dpi_share) * other
-    return m, dpi_share * cov / m
+        return (2 * rough + cov) / 3.0
+    return (2 * cov + (2 + rtp_weight) * rough) / (4 + rtp_weight)
 
 
 # ── The record ───────────────────────────────────────────────────────────────

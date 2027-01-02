@@ -84,13 +84,28 @@ def test_habits_reach_the_field_and_favour_nobody(lg):
         assert less[kind] < base[kind] < more[kind]
 
 
-def test_defense_flags_split(lg):
+def test_defense_flags(lg):
     even = dict(coverage=1.0, rough=1.0)
-    assert officials.defense_flags(even, True, True, 0.55, 1.0) == (1.0, 0.55)
-    assert officials.defense_flags(even, True, False, 0.55, 1.0) == (1.0, 0.0)
-    assert officials.defense_flags(even, False, False, 0.55, 1.0) == (1.0, 0.0)
-    m, dpi = officials.defense_flags(dict(coverage=1.3, rough=0.8), True, True, 0.55, 1.0)
-    assert m * dpi == pytest.approx(0.55 * 1.3) and 0.8 < m < 1.3
+    assert officials.defense_flags(even, True, 1.0) == officials.defense_flags(even, False, 1.0) == 1.0
+    hard = dict(coverage=1.0, rough=1.5)
+    assert officials.defense_flags(hard, False, 1.0) > officials.defense_flags(hard, True, 1.0) > 1.0
+
+
+def test_pass_interference_at_the_nfls_rate(lg):
+    """About one a game, at the spot of the ball, a first down, and never on a drop, a tipped ball or a Hail Mary."""
+    clubs, flags, calls = list(lg.teams), Counter(), []
+    for i in range(60):
+        random.seed(i)
+        a, b = pickle.loads(pickle.dumps((lg.teams[clubs[i % 32]], lg.teams[clubs[(i + 7) % 32]])))
+        g = engine.simulate_game(a, b)
+        text = [p.text if hasattr(p, "text") else str(p) for p in g.plays]
+        calls += [t for t in text if "PENALTY: Defensive pass interference" in t]
+        flags.update(k for t in text for k in ("Unnecessary roughness", "Face mask") if k in t)
+    assert 0.6 <= len(calls) / 60 <= 1.5                                       # NFL 1.03
+    assert sum(flags.values()) / 60 < 1.4                                      # NFL 0.90
+    for t in calls:
+        assert "automatic first down" in t
+        assert not any(w in t for w in ("DROPPED", "batted", "Hail Mary", "throws it away"))
 
 
 def test_no_crew_plays_the_usual_game(lg):

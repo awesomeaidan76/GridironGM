@@ -87,6 +87,11 @@ TACKLE_ZONE = {
 TACKLE_OUTSIDE = {"EDGE": 1.35, "CB": 1.35, "DT": 0.55, "LB": 0.95}
 INT_LEVEL = 1.15            # interceptions overall (NFL about 0.75 a team a game since 2010)
 INT_SKILL = 60.0            # points between the defender's ball skills and the quarterback's decisions that double the risk
+# Flags on the defense, NFL 2015-2025 a game for both teams: pass interference 1.03 (the ball comes out to the spot,
+# 16 yards on average), unnecessary roughness and face mask together 0.90
+DPI_MISS = 0.122            # chance that a contested incompletion DPI_AIR or more yards downfield was pass interference
+DPI_AIR = 8
+ROUGH_CALLED = 0.49         # share of the defense's roughness and face mask chances that draw a flag
 PD_HELP = 0.22            # share of medium and deep breakups made by the safety help, not the man in coverage
 BATTED_SHARE = 0.035       # share of short and medium incompletions knocked down at the line
 OOB_TACKLE = 0.35         # a man who drives the runner out of bounds is credited with the tackle
@@ -3142,7 +3147,9 @@ class GameSim:
         side = random.choice(["left", "middle", "right"])
         out = {"kind": "pass", "yards": 0, "clock_runs": False, "time": 6,
                "text": f"{_short(qb.name)} pass {depth} {side} to {_short(rec.name)} {why}".replace("  ", " "),
-               "air": air, "ptype": ptype, "incomplete": True, "def": dfnd, "target": rec}
+               "air": air, "ptype": ptype, "incomplete": True, "def": dfnd, "target": rec,
+               # the receiver was kept from it: not a drop, a ball tipped at the line or a heave into a crowd
+               "contested": batter is None and why != "DROPPED" and ptype != "hail"}
         return out
 
     def _qb_aggression(self, qb):
@@ -4430,11 +4437,12 @@ class GameSim:
         yards = out.get("yards", 0)
         hold = self.rx["holding"] * (self.crew["holding"] if self.crew else 1.0)
         is_pass = out["kind"] == "pass"
-        deep_miss = is_pass and out.get("incomplete") and out.get("air", 0) >= 8
-        dpi = 0.55 * self.rx["dpi"]
-        strict = 1.0
-        if self.crew:
-            strict, dpi = officials_mod.defense_flags(self.crew, is_pass, deep_miss, min(1.0, dpi), self.rx["roughing"])
+        strict = officials_mod.defense_flags(self.crew, is_pass, self.rx["roughing"]) if self.crew else 1.0
+        if out.get("contested") and out["air"] >= DPI_AIR and random.random() < \
+                DPI_MISS * self.pen_rate * self.rx["dpi"] * def_disc * (self.crew["coverage"] if self.crew else 1.0):
+            p = out.get("def") or random.choice(self.dfn.lu["CB"][:2])
+            self._defense_flag(out, p, "Defensive pass interference", max(1, min(out["air"], 99 - self.yl)))
+            return True
         if r < rate * off_disc * 0.52 * hold:
             # Offensive holding / OPI — negates the play (declined if the play lost yards)
             if yards <= 0 and out["kind"] != "pass":
@@ -4454,49 +4462,48 @@ class GameSim:
             self.run_clock(out["time"], False)
             return True
         if r < rate * (off_disc * 0.52 * hold + def_disc * 0.48 * strict):
-            if deep_miss and random.random() < dpi:
-                name = "Defensive pass interference"
-                p = out.get("def") or random.choice(self.dfn.lu["CB"][:2])
-                yds = max(1, min(out.get("air", 10), 99 - self.yl))
-                if self.yl + yds >= 100:
-                    yds = max(1, 99 - self.yl)
-            else:
-                cov, rough = (self.crew["coverage"], self.crew["rough"]) if self.crew else (1, 1)
-                name = random.choices(["Defensive holding", "Illegal contact", "Unnecessary roughness",
-                                       "Roughing the passer", "Face mask"],
-                                      weights=[cov, cov, rough, self.rx["roughing"] * rough, rough])[0] if is_pass else \
-                    random.choices(["Face mask", "Unnecessary roughness", "Defensive holding"], weights=[rough, rough, cov])[0]
-                p = random.choice(self.dfn.lu["CB"][:2] + self.dfn.lu["LB"][:2] + self.dfn.lu["EDGE"][:2])
-                p = self._culprit(dunf, dm, p)
-                yds = 5 if name in ("Defensive holding", "Illegal contact") else 15
-                # Declined if the play gained more and moved the chains
-                if yards >= yds and yards >= self.togo and name in ("Defensive holding", "Illegal contact"):
-                    return False
-                if name in ("Unnecessary roughness", "Face mask", "Roughing the passer") \
-                        and not out.get("incomplete") and out["kind"] != "sack":
-                    # Added to the end of the play
-                    if self.yl + yards + yds >= 100:
-                        yds = max(1, (100 - self.yl - yards) // 2)
-                    self._penalty(self.dfn, p, name, yds)
-                    out["text"] += f" (+{yds} {name}, {self.dfn.abbr})"
-                    out["own_yards"], out["own_td"] = yards, bool(out.get("td"))   # the play without the flag
-                    out["yards"] = yards + yds
-                    out["penalty_first"] = True
-                    out["td"] = out.get("td") or self.yl + out["yards"] >= 100
-                    if not out["td"]:
-                        self.togo = min(self.togo, yards + yds)
-                    return False
+            cov, rough = (self.crew["coverage"], self.crew["rough"]) if self.crew else (1, 1)
+            name = random.choices(["Defensive holding", "Illegal contact", "Unnecessary roughness",
+                                   "Roughing the passer", "Face mask"],
+                                  weights=[cov, cov, rough, self.rx["roughing"] * rough, rough])[0] if is_pass else \
+                random.choices(["Face mask", "Unnecessary roughness", "Defensive holding"], weights=[rough, rough, cov])[0]
+            if name in ("Unnecessary roughness", "Face mask") and random.random() >= ROUGH_CALLED:
+                return False
+            p = random.choice(self.dfn.lu["CB"][:2] + self.dfn.lu["LB"][:2] + self.dfn.lu["EDGE"][:2])
+            p = self._culprit(dunf, dm, p)
+            yds = 5 if name in ("Defensive holding", "Illegal contact") else 15
+            # Declined if the play gained more and moved the chains
+            if yards >= yds and yards >= self.togo and name in ("Defensive holding", "Illegal contact"):
+                return False
+            if name in ("Unnecessary roughness", "Face mask", "Roughing the passer") \
+                    and not out.get("incomplete") and out["kind"] != "sack":
+                # Added to the end of the play
+                if self.yl + yards + yds >= 100:
+                    yds = max(1, (100 - self.yl - yards) // 2)
+                self._penalty(self.dfn, p, name, yds)
+                out["text"] += f" (+{yds} {name}, {self.dfn.abbr})"
+                out["own_yards"], out["own_td"] = yards, bool(out.get("td"))   # the play without the flag
+                out["yards"] = yards + yds
+                out["penalty_first"] = True
+                out["td"] = out.get("td") or self.yl + out["yards"] >= 100
+                if not out["td"]:
+                    self.togo = min(self.togo, yards + yds)
+                return False
             if self.yl + yds >= 100:
                 yds = max(1, (100 - self.yl) // 2)
-            self._undo_play_stats(out)
-            self._penalty(self.dfn, p, name, yds)
-            self.log(f"{out['text']} — PENALTY: {name}, {self.dfn.abbr} "
-                     f"({_short(p.name)}), {yds} yards, automatic first down", "play")
-            self.yl += yds
-            self._first_down(penalty=True)
-            self.run_clock(out["time"], False)
+            self._defense_flag(out, p, name, yds)
             return True
         return False
+
+    def _defense_flag(self, out, p, name, yds):
+        """A flag on the defense that wipes out the play: the yards and an automatic first down."""
+        self._undo_play_stats(out)
+        self._penalty(self.dfn, p, name, yds)
+        self.log(f"{out['text']} — PENALTY: {name}, {self.dfn.abbr} "
+                 f"({_short(p.name)}), {yds} yards, automatic first down", "play")
+        self.yl += yds
+        self._first_down(penalty=True)
+        self.run_clock(out["time"], False)
 
     KEPT_ON_NO_PLAY = frozenset(("off_snaps", "def_snaps", "plays", "rz_trips"))
 

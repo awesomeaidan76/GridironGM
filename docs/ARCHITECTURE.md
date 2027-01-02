@@ -1349,7 +1349,8 @@ Rules and prices only; what CPU clubs want is in `front_office.py` (constants ne
   1.0, a small shift each season, and a record of counted flags. `level` evens the seventeen out, so league-wide flags stay where the
   `penalty_rate` setting puts them. Own seeded numbers; old saves get crews with a made-up record of the last three seasons.
 - `season.py` passes `officials.game(crew)` to `simulate_game(officials=...)`; the engine scales its flag chances in `_pre_snap_penalty` and
-  `_post_snap_penalty` (`defense_flags` splits a defensive flag between kinds). A crew never knows who is home or who the clubs are. `None` plays at the
+  `_post_snap_penalty` (`defense_flags` weighs a defensive flag between kinds; pass interference is its own roll of `DPI_MISS` on contested
+  incompletions 8+ yards downfield, never drops, tipped balls or Hail Marys: about 1.0 a game as in the NFL, for the ball's air yards). A crew never knows who is home or who the clubs are. `None` plays at the
   usual rate. `GameResult.officials` and `.flags` (by kind) feed the records (`count`).
 - Playoff games: experienced crews, and every habit times `PLAYOFF` (holding 0.62, coverage 0.77, from 133 NFL playoff games).
 - Spreads are the NFL's 2015-2025 with luck taken out; `tools/officials_probe.py` prints the same sum for the game. What a crew is
