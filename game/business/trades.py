@@ -138,11 +138,14 @@ def evaluate(lg, user_team, ai_team, give, get):
         if n < ROSTER_MINIMUM[pos] - 1:
             return False, f"{ai_team.full_name} won't go that thin at {pos}.", val_in, val_out
     will = max(0.05, settings["ai_trade_willingness"])
-    threshold = val_out * (1.10 / will) * fo.demand(ai_team) + 1.0
+    base = val_out * (1.10 / will) * fo.demand(ai_team) + 1.0
+    threshold = (base - 1.0) * (1.0 + fo.deal_ask(lg, ai_team, user_team)) + 1.0
     if val_in >= threshold:
         return True, f"{ai_team.full_name} accept the trade.", val_in, val_out
     gap = threshold - val_in
-    if gap < val_out * 0.15:
+    if val_in >= base:
+        msg = "They would take this from another club, but they want more from you."
+    elif gap < val_out * 0.15:
         msg = "They're close — add a little more value."
     elif gap < val_out * 0.5:
         msg = "They want significantly more in return."
@@ -171,11 +174,14 @@ def package_values(lg, team, incoming, outgoing):
 def execute(lg, team_a, team_b, a_gives, b_gives, why=None):
     import locker_room
     import coaching
+    import rivalry
+    fo.log_trade(lg, team_a, team_b, a_gives, b_gives)
     for t, gives, gets in ((team_a, a_gives, b_gives), (team_b, b_gives, a_gives)):
         for a in gives:
             if not is_pick(a):
                 coaching.on_departure(lg, t, a, "trading")       # before he leaves: was he a starter?
                 locker_room.on_departure(lg, t, a, "trading")
+                rivalry.note_left(lg, t.abbr, a, "trade")
         for a in gets:
             if not is_pick(a):
                 coaching.on_arrival(lg, t, a)

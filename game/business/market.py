@@ -43,6 +43,11 @@ def _weighted(teams, fn):
     return random.choices(teams, weights=w)[0]
 
 
+def _partner(lg, club, teams, fn=lambda t: 1.0):
+    """Another club to deal with: rarely a division opponent, rarely a GM one of them has a grudge against."""
+    return _weighted([t for t in teams if t is not club], lambda t: fn(t) * fo.deal_odds(lg, club, t))
+
+
 def _agrees(lg, team, gets, gives, slack=0.0):
     """Does this club's GM see the deal as worth it from his side?"""
     vin = _value(lg, gets, team)
@@ -92,7 +97,8 @@ def _sellable(team, min_ovr=0):
 
 def _need_swap(lg, teams):
     """Two teams with complementary holes swap players, picks balance it."""
-    a, b = random.sample(teams, 2)
+    a = random.choice(teams)
+    b = _partner(lg, a, teams)
     na, nb = fo.needs(a), fo.needs(b)
     pa_pos = max(nb, key=nb.get)      # what b wants (from a)
     pb_pos = max(na, key=na.get)      # what a wants (from b)
@@ -143,7 +149,7 @@ def _raw_picks_for(lg, seller, value):
 def _contender_buys(lg, teams):
     """A buyer (contending / all-in club) sends picks to a seller (rebuilding club) for a veteran."""
     buyer = _weighted(teams, lambda t: _buyer_w(lg, t))
-    seller = _weighted([t for t in teams if t is not buyer], lambda t: _seller_w(lg, t))
+    seller = _partner(lg, buyer, teams, lambda t: _seller_w(lg, t)) if buyer is not None else None
     if buyer is None or seller is None:
         return None
     needs = fo.needs(buyer)
@@ -181,7 +187,7 @@ def _blockbuster(lg, teams):
     sellers = [t for t in teams if t is not buyer and fo.plan_of(t) in fo.SELLERS]
     if not sellers:
         return None
-    seller = _weighted(sellers, lambda t: _seller_w(lg, t))
+    seller = _partner(lg, buyer, sellers, lambda t: _seller_w(lg, t))
     stars = [p for p in _sellable(seller, 83) if p.age <= 31]
     if not stars:
         return None
@@ -227,7 +233,7 @@ def _salary_dump(lg, teams):
     if not tight or not roomy:
         return None
     a = _weighted(tight, lambda t: 3.0 if fo.plan_of(t) == "Cap Reset" else 1.0)
-    b = _weighted(roomy, lambda t: 0.5 + fo.activity(t))
+    b = _partner(lg, a, roomy, lambda t: 0.5 + fo.activity(t))
     vets = [p for p in _sellable(a, 65) if p.salary > lg.salary_cap * 0.02 and p.age >= 28]
     if not vets:
         return None
@@ -246,8 +252,7 @@ def _salary_dump(lg, teams):
 def _pick_swap(lg, teams):
     """Teams move up or down in a future draft: gamblers move up, analytics GMs trade down."""
     a = _weighted(teams, lambda t: 0.3 + (fo.gm_of(t).t("risk") if fo.gm_of(t) else 0.5))
-    b = _weighted([t for t in teams if t is not a],
-                  lambda t: 0.3 + (fo.gm_of(t).t("analytics") if fo.gm_of(t) else 0.5))
+    b = _partner(lg, a, teams, lambda t: 0.3 + (fo.gm_of(t).t("analytics") if fo.gm_of(t) else 0.5))
     if a is None or b is None:
         return None
     pa = [k for k in rr.tradable_picks(lg, a.abbr)]
@@ -380,7 +385,7 @@ def draft_day_trade(lg):
         w = 0.3 + (g.t("risk") if g else 0.5)
         if top_qb and rnd == 1 and "Find a franchise QB" in (getattr(t, "plan", None) or {}).get("focus", ()):
             w += 1.5
-        return w
+        return w * fo.deal_odds(lg, lg.teams[owner], t)
     cands = list(later)
     buyer_abbr = random.choices(cands, weights=[jump(a) for a in cands])[0]
     i, r2, o2 = later[buyer_abbr]
@@ -413,7 +418,7 @@ def maybe_offer_user(lg, chance=0.35):
     if len(lg.trade_offers) >= 4:
         return None
     # Buyers and wheeler-dealers pick up the phone
-    team = _weighted(_ai_teams(lg), lambda t: 0.3 + _buyer_w(lg, t) + 0.5 * fo.activity(t))
+    team = _weighted(_ai_teams(lg), lambda t: (0.3 + _buyer_w(lg, t) + 0.5 * fo.activity(t)) * fo.deal_odds(lg, t, user))
     if team is None:
         return None
     needs = fo.needs(team)
@@ -422,7 +427,7 @@ def maybe_offer_user(lg, chance=0.35):
         return None
     target = max(cands, key=lambda p: needs.get(p.position, 0) * 30 + p.grade + random.uniform(0, 8))
     # What he is worth to them, less the margin a GM keeps for himself
-    want = trade_value(target, lg, team) / (1.10 * fo.demand(team)) * random.uniform(0.85, 1.0)
+    want = trade_value(target, lg, team) / (1.10 * fo.demand(team) * (1.0 + fo.deal_ask(lg, team, user))) * random.uniform(0.85, 1.0)
     # Offer a player at a position the user needs, topped up with picks
     un = user.needs()
     give = []
@@ -509,7 +514,7 @@ def _ai_budget(lg, team, incoming):
     """Most value this club would hand over for `incoming` and still say yes (see trades.evaluate)."""
     will = max(0.05, settings["ai_trade_willingness"])
     val_in = fo.package_in(lg, team, incoming, [], lambda a: trade_value(a, lg, team))
-    return max(0.0, (val_in - 1.0) / ((1.10 / will) * fo.demand(team)))
+    return max(0.0, (val_in - 1.0) / ((1.10 / will) * fo.demand(team) * (1.0 + fo.deal_ask(lg, team, lg.user_team))))
 
 
 def _give_value(lg, team, assets):

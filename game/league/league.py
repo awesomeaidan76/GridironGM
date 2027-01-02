@@ -202,6 +202,9 @@ class League:
         self.revenue = {}          # the league's money: television deal, market, interest, history (revenue.py)
         self.cap_year = None       # the season the current cap is for
         self.tag_shares = {}       # position -> [[top-5, top-10 average as a share of the cap]] by season (tenders.py)
+        self.rivals = {}           # (club, club) -> what is between them (rivalry.py)
+        self.rival_since = None    # the season those records begin
+        self.trade_log = []        # recent trades, for GMs to look back on (front_office.review_trades)
         self.offer_sheets = []     # rivals' offers to the user's restricted players, waiting for his answer
         self.negotiations = {}     # contract talks in progress (negotiation.py)
         self.custom_settings = None  # this league's own sim settings (settings.use_league)

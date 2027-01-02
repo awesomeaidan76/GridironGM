@@ -1324,6 +1324,21 @@ Rules and prices only; what CPU clubs want is in `front_office.py` (constants ne
   `CLAIM_GAIN`, `SEASON_GAIN` and `RAID_GAIN`, shifted by the GM's activity, risk and loyalty. `keeps_ps`: promote him or lose him.
 - Offseason releases never touch waivers.
 
+### Rivalries, old clubs and grudges: `rivalry.py`, `front_office.deal_ask`
+- `League.rivals` keeps one entry per pair of clubs that has met: heat (0-100, words in `LEVELS`), the slower `base` under it, the
+  series, playoff series, last result and streak. `season._apply_game` calls `rivalry.record` for every game; `season_end` cools the
+  heat toward the base. Division pairs start with a tradition drawn from its own seeded numbers. Old saves start counting at `rival_since`.
+- Nothing here reaches the engine. NFL 2013-2025: no measurable lift against an old club (+0.2 fantasy points, se 0.3), division games as
+  close as others. A season without trades plays out game for game as it did before the feature.
+- The pace was set by replaying every NFL season since 2002 through the module.
+- `Player.left` (`rivalry.note_left`: trades, releases, expired contracts, offer sheets) drives the "first game against his old
+  club" line on Home (`rivalry.preview`) and the news after it (`after_games`). Head coaches use `Coach.history`.
+- Trading: `front_office.deal_odds` weights who a CPU club deals with (division opponents 0.34, from NFL trades 2002-2026: 3.5% inside a
+  division against 9.7% by chance). `deal_ask` adds 4-12% to what a division opponent wants from the user, and up to about 20% for a grudge.
+- Grudges: `trades.execute` logs each deal (`League.trade_log`, with each man's grade that day); `review_trades` looks back for two
+  seasons after it (`STAR_LEFT`, `FLOP`, `PICK_STAR`) and `tenders.answer` adds offer sheets. Kept on the GM (`GM.memory`), against a
+  person: full strength wherever that man works, 30% against the club once he is gone, fading 30% a season. Check with `tools/rivalry_probe.py`.
+
 ### Home crowds, rest and travel: `crowd.py`
 
 - `Team.crowd` (0-100, shown on the club's page and Staff screen) moves 35% of the way each offseason toward tradition + fan

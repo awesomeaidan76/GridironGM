@@ -333,6 +333,16 @@ def main():
         win.screens["teams"].tabs.setCurrentIndex(1)
         shoot(win, "teams_offices")
         win.screens["teams"].tabs.setCurrentIndex(0)
+    if wanted("rivals"):
+        # The user's fiercest rival: its history with everyone, and what its GM asks of the user in a trade
+        import rivalry
+        foe = rivalry.rivals_of(lg, lg.user_abbr)[0][0]
+        win.goto("teams")
+        win.open_team(foe)
+        win.screens["team"].open_tab("_rivals_tab")
+        shoot(win, "rivals")
+        win.trade_with(foe)
+        shoot(win, "rivals_trade")
     if wanted("history"):
         win.goto("history")
         tabs = win.screens["history"].tabs
