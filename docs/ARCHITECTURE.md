@@ -887,7 +887,7 @@ Tests: `tests/test_proficiency.py`.
    lognormal with sd `READ_ORDER_SD` (0.9), so the third receiver or the second tight end is the primary on
    some plays. **No stat caps:** carries, targets and sacks are never limited by a season count; extremes
    are rare because the mechanisms that produce them (talent, scheme, workload, coverage) are.
-   **Backfield split** (`Side._backfield`): the lead back's lean is `BACKFIELD_BASE` (0.715) − 0.30 × the
+   **Backfield split** (`Side._backfield`): the lead back's lean is `BACKFIELD_BASE` (0.8) − 0.30 × the
    coach's committee + a talent-gap term (smooth, tanh) + stamina + archetype + `REP_CARRY` per point of
    reputation edge − `BACKFIELD_LOAD` (0.012) × his carried-over workload (`Player.load`) × (0.5 + the coach's
    protectiveness), turned into a share by a logistic (`BACKFIELD_SLOPE` 4.4) with no floor or ceiling.
