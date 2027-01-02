@@ -663,6 +663,10 @@ class TradeScreen(Screen):
         self.club_lbl = ShortLabel("", "sub")
         bar.addWidget(self.club_lbl, 1)
         self.outer.addLayout(bar)
+        self.stance_lbl = label("", "sub")              # a rival, or a GM who holds something against the user
+        self.stance_lbl.setWordWrap(True)
+        self.outer.addWidget(self.stance_lbl)
+        self.stance_lbl.hide()
         body = QHBoxLayout()
         body.setSpacing(1)
         self.mine, left = self._side("Your roster", "Add to Offer  →", lambda: self._add(self.mine, self.give))
@@ -777,7 +781,11 @@ class TradeScreen(Screen):
         focus = (getattr(team, "plan", None) or {}).get("focus") or []
         self.club_lbl.set_text(" · ".join(([rec.wlt()] if rec else [])
                                           + [f"{money(team.cap_space(lg.salary_cap))} cap space", front_office.plan_of(team)]
-                                          + [f"wants to {f[0].lower()}{f[1:]}" for f in focus[:2]]))
+                                          + [f"{f[0].lower()}{f[1:]}" if f in ("Cap is tight", "Window is closing", "On the hot seat")
+                                             else f"wants to {f[0].lower()}{f[1:]}" for f in focus[:2]]))
+        lines = front_office.stance(lg, team, self.user)
+        self.stance_lbl.setText(". ".join(lines) + "." if lines else "")
+        self.stance_lbl.setVisible(bool(lines))
 
     def _fill_offers(self):
         import market

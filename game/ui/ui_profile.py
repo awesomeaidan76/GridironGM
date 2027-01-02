@@ -13,6 +13,7 @@ import capplan
 import college
 import coordinators
 import crowd
+import rivalry
 import development as dev
 import draft_classes
 import free_agency as fa
@@ -1193,6 +1194,11 @@ def front_office_html(lg, team):
                                             for f in focus) if focus else "")
             + f"On this plan since {plan.get('since', lg.year)}"
             + (" · earlier: " + ", ".join(f"{m} (until {y})" for y, m in hist[-5:][::-1]) if hist else ""))
+        held = [(w, why, t) for t in lg.teams.values() for w, why, _y in fo.grudges(lg, team, t) if w >= fo.GRUDGE_MIN]
+        if held:
+            parts.append("<h3>He hasn't forgotten</h3>" + "".join(
+                f"&nbsp;&nbsp;• <b>{t.name}</b>: {why}<br>" for _w, why, t in sorted(held, key=lambda x: -x[0])[:5])
+                + f"<span style='color:{T('muted')}'>He asks more of these clubs in trades, and deals with them less.</span>")
     c = team.coach
     parts.append(f"<h3>Head Coach: {c.name}</h3><b>{fo.coach_style(c)}</b> · "
                  f"{c.off_scheme} / {c.def_scheme} · record {c.record_str}")
@@ -1202,7 +1208,7 @@ def front_office_html(lg, team):
 class TeamPage(DetailPage):
     TABS = [("_roster_tab", "Roster"), ("_units_tab", "Unit Ratings"), ("_coach_tab", "Head Coach"),
             ("_office_tab", "Front Office"), ("_room_tab", "Locker Room"),
-            ("_identity_tab", "Identity"), ("_past_tab", "History")]
+            ("_identity_tab", "Identity"), ("_rivals_tab", "Rivals"), ("_past_tab", "History")]
 
     def find(self):
         self.team = self.lg.teams.get(self.key)
@@ -1354,6 +1360,38 @@ class TeamPage(DetailPage):
         rec = {h["year"]: f"{h['w']}-{h['l']}" + (f"-{h['t']}" if h["t"] else "") for h in team.history}
         table.set_rows([[h["year"], h["off"], h["def"], f"{h['off_scheme']} / {h['def_scheme']}", h["coach"],
                          rec.get(h["year"], "")] for h in reversed(team.identity_history or [])])
+        lay.addWidget(table, 1)
+        return w
+
+    def _rivals_tab(self):
+        """Every club this one has history with, the fiercest first."""
+        lg, team = self.lg, self.team
+        w = QWidget()
+        lay = QVBoxLayout(w)
+        note = QLabel(f"Records since {lg.rival_since or lg.year}. Rivalries grow from close games, races for the division and above "
+                      "all playoff meetings, and cool when the games stop mattering. They change how clubs trade with each "
+                      "other, not how they play.")
+        note.setObjectName("sub")
+        note.setWordWrap(True)
+        lay.addWidget(note)
+        table = DataTable(["Club", "Rivalry", "Heat", "Series", "Playoff Series", "Last Meeting", "Streak"], stretch=5)
+        rows, keys = [], []
+        for abbr, r in rivalry.rivals_of(lg, team.abbr):
+            won, lost = r["w"][team.abbr], r["w"][abbr]
+            if not (won + lost + r["t"]) and not rivalry.same_division(lg, team.abbr, abbr):
+                continue
+            opp, po = lg.teams[abbr], r["po"]
+            run = r["streak"]
+            rows.append([cell(opp.full_name, icon=badge_icon(opp)), cell(rivalry.word(lg, team.abbr, abbr), r["heat"]),
+                         round(r["heat"]),
+                         cell(f"{won}-{lost}" + (f"-{r['t']}" if r["t"] else ""), won - lost),
+                         cell(f"{po[team.abbr]}-{po[abbr]}", po[team.abbr] + po[abbr]) if sum(po.values()) else "",
+                         rivalry.last_text(lg, team.abbr, abbr),
+                         cell(f"{'Won' if run[0] == team.abbr else 'Lost'} {run[1]}", run[1] * (1 if run[0] == team.abbr else -1))
+                         if run else ""])
+            keys.append(abbr)
+        table.set_rows(rows, keys)
+        table.on_activate = self.main.open_team
         lay.addWidget(table, 1)
         return w
 

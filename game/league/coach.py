@@ -185,6 +185,7 @@ class Coach:
     club_games = None        # games coached at his current club (coaching.py)
     interim = False          # an interim head coach for the rest of a season
     hired_year = None
+    faced_old = None         # the old club he has already gone back to face (rivalry.coach_back)
     hired_by = None          # name of the GM who hired him, or "user"
     fired_year = None        # season he was last fired
     last_change = None       # [(rating, change)] in his last offseason (coaching.offseason)

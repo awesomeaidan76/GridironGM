@@ -20,6 +20,7 @@ CATEGORIES = {
     "Playoffs": ("Playoffs", "gold", 8),
     "Awards": ("Award", "accent", 7),
     "Trade": ("Trade", "warn", 6),
+    "Rivalry": ("Rivalry", "bad", 5),
     "Performance": ("Big day", "good", 5),
     "Coaching": ("Coaches", "warn", 5),
     "Signing": ("Signing", "good", 5),

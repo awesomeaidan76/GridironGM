@@ -235,6 +235,7 @@ def _clamp(v, lo=0.0, hi=1.0):
 
 class GM:
     club_wins = club_losses = club_ties = 0
+    memory = None                    # [{club, who, year, w, why}] grudges against other GMs (remember)
 
     def __init__(self, archetype=None, rng=random, base=None):
         self.name = names.random_name()
@@ -1778,6 +1779,172 @@ def describe(team):
             "Playoff Push": "playoff-chasing", "Stay the Course": "steady", "Retool": "retooling",
             "Youth Movement": "youth-movement", "Rebuild": "rebuilding", "Tank": "tanking",
             "Cap Reset": "cap-strapped"}[mode]
+
+
+# ── Who a GM deals with: division rivals and old quarrels ────────────────────
+# NFL trades, 2002-2026 (nflverse, 1,662 two-club deals): 3.5% were between division opponents, when 9.7% of all
+# pairs of clubs share a division. CPU clubs pick their trading partners accordingly, and a GM asks the user for
+# more when they share a division or can't stand each other (rivalry.py).
+#
+# GMs also remember (GM.memory): the player who became a star after they let him go, the one who was never the same
+# after they paid for him, the pick that turned into somebody, the restricted player a rival took. The quarrel is
+# with the man in the other chair: it follows him to a new club and mostly ends when he is replaced. It fades every
+# year, and hard bargainers make more of it.
+
+DIVISION_TRADE = 0.34           # how often a CPU club deals with a division opponent, against any other club
+RIVAL_ASK = (0.04, 0.08)        # more value asked of a division opponent, and on top of it at full heat
+OUTSIDE_ASK = 0.05              # ...and of a rival from another division, at full heat
+GRUDGE_ASK = 0.20               # ...and of a man he holds a full (100) grudge against
+MAX_ASK = 0.25
+GRUDGE_FADE = 0.70
+GRUDGE_MIN = 6.0
+STAR_LEFT = (80, 4)             # a player he gave up: at least this good now, and this much better than he was then
+FLOP = (76, 6, 30)              # a player he got: at least this good then, this much worse now, no older than this then
+PICK_STAR = 82                  # a pick he gave up became a player this good
+NO_STARS = ("FB", "K", "P")     # nobody loses sleep over these
+REVIEW_SEASONS = 2              # how long after a trade it can still sting
+
+
+def manager(lg, team):
+    """Whoever runs the club: the GM's name, or "YOU"."""
+    g = gm_of(team)
+    return "YOU" if g is None else g.name
+
+
+def remember(lg, team, other, weight, why):
+    """This club's GM adds a grudge against the other club's GM. The user does his own remembering."""
+    g = gm_of(team)
+    if g is None or team is other:
+        return False
+    g.memory = [m for m in g.memory or [] if m["why"] != why]
+    g.memory.append({"club": other.abbr, "who": manager(lg, other), "year": lg.year, "w": float(weight), "why": why})
+    return True
+
+
+def grudges(lg, team, other):
+    """What this club's GM holds against the other club's: [(weight, why, year)], the worst first."""
+    g = gm_of(team)
+    if g is None or not g.memory or team is other:
+        return []
+    who = manager(lg, other)
+    out = []
+    for m in g.memory:
+        if m["who"] == who:
+            out.append((m["w"], m["why"], m["year"]))
+        elif m["club"] == other.abbr:                 # the man he blamed is gone; the badge still stings a little
+            out.append((m["w"] * 0.3, m["why"], m["year"]))
+    return sorted(out, reverse=True)
+
+
+def grudge(lg, team, other):
+    return min(100.0, sum(w for w, _why, _y in grudges(lg, team, other)))
+
+
+def rival_ask(lg, team, other):
+    """Extra value asked because the two clubs are rivals."""
+    import rivalry
+    h = rivalry.heat(lg, team.abbr, other.abbr) / 100.0
+    if rivalry.same_division(lg, team.abbr, other.abbr):
+        return RIVAL_ASK[0] + RIVAL_ASK[1] * h
+    return OUTSIDE_ASK * h if h * 100 >= rivalry.HEATED else 0.0
+
+
+def deal_ask(lg, team, other):
+    """Extra share of value this club's GM wants from this particular club (0.0 = nothing special)."""
+    g = gm_of(team)
+    if g is None or other is None or team is other:
+        return 0.0
+    return min(MAX_ASK, rival_ask(lg, team, other)
+               + GRUDGE_ASK * grudge(lg, team, other) / 100.0 * (0.6 + 0.8 * g.t("hardness")))
+
+
+def deal_odds(lg, a, b):
+    """How readily two clubs pick up the phone to each other, against any other pair (CPU trade partners)."""
+    import rivalry
+    w = DIVISION_TRADE if rivalry.same_division(lg, a.abbr, b.abbr) else 1.0
+    return w * (1.0 - 0.7 * max(grudge(lg, a, b), grudge(lg, b, a)) / 100.0)
+
+
+def stance(lg, team, other):
+    """What this GM thinks about dealing with the other club, as short lines for the trade screen and club page."""
+    import rivalry
+    if gm_of(team) is None or team is other:
+        return []
+    out = []
+    if rival_ask(lg, team, other) > 0:
+        feel = (rivalry.level(rivalry.heat(lg, team.abbr, other.abbr)) or "Division opponents").lower()
+        out.append(f"{feel[0].upper()}{feel[1:]}, so they want about {round(rival_ask(lg, team, other) * 100)}% more from you")
+    held = grudges(lg, team, other)
+    if held and held[0][0] >= GRUDGE_MIN:
+        out.append(f"GM {gm_of(team).name} hasn't forgotten: {held[0][1]}")
+    return out
+
+
+def log_trade(lg, a, b, a_gives, b_gives):
+    """Keep what both sides gave, to look back on (review_trades)."""
+    def side(assets):
+        return [["pick", x[1], x[2], x[3]] if isinstance(x, tuple) else ["man", x.id, round(x.grade, 1), x.age]
+                for x in assets]
+    lg.trade_log.append({"year": lg.year, "clubs": (a.abbr, b.abbr), "who": (manager(lg, a), manager(lg, b)),
+                         "gave": (side(a_gives), side(b_gives))})
+
+
+def review_trades(lg):
+    """After the season: GMs look back on their deals of the last years, and some of them sting."""
+    for t in lg.teams.values():
+        g = gm_of(t)
+        if g is not None and g.memory:
+            for m in g.memory:
+                m["w"] *= GRUDGE_FADE
+            g.memory = [m for m in g.memory if m["w"] >= GRUDGE_MIN]
+    men = {p.id: p for t in lg.teams.values() for p in t.roster}
+    drafted = {(p.draft["year"], p.draft["round"], p.draft["orig"]): p for p in men.values()
+               if p.draft and p.draft.get("orig")}
+    keep = []
+    for d in lg.trade_log:
+        age = lg.year - d["year"]
+        for i in (0, 1):
+            me, other = lg.teams.get(d["clubs"][i]), lg.teams.get(d["clubs"][1 - i])
+            if age < 1 or me is None or other is None or gm_of(me) is None or manager(lg, me) != d["who"][i] \
+                    or manager(lg, other) != d["who"][1 - i]:
+                continue
+            for x in list(d["gave"][i]):
+                why, w = _stung(x, men, drafted, me, other)
+                if why:
+                    d["gave"][i].remove(x)            # once is enough
+                    _hold(lg, me, other, w, why)
+            for x in list(d["gave"][1 - i]):
+                if x[0] == "man" and age == 1 and x[2] >= FLOP[0] and x[3] <= FLOP[2]:
+                    p = men.get(x[1])
+                    drop = x[2] - (p.grade if p is not None else 60.0)
+                    if drop >= FLOP[1]:
+                        name = f"{p.position} {p.name}" if p is not None else None
+                        if name:
+                            _hold(lg, me, other, min(30.0, 12.0 + 1.5 * (drop - FLOP[1])),
+                                  f"{name} was never the same after they sent him over in {d['year']}")
+        if age < REVIEW_SEASONS:
+            keep.append(d)
+    lg.trade_log = keep
+
+
+def _stung(x, men, drafted, me, other):
+    if x[0] == "man":
+        p = men.get(x[1])
+        if p is not None and p.team != me.abbr and p.position not in NO_STARS and p.grade >= STAR_LEFT[0] and p.grade - x[2] >= STAR_LEFT[1]:
+            return f"{p.position} {p.name} became a star after they let him go to the {other.name}", \
+                min(45.0, 18.0 + 3.0 * (p.grade - x[2] - STAR_LEFT[1]))
+        return None, 0.0
+    p = drafted.get((x[1], x[2], x[3]))
+    if p is not None and p.team != me.abbr and p.position not in NO_STARS and p.grade >= PICK_STAR:
+        return f"the round {x[2]} pick they gave the {other.name} became {p.position} {p.name}", \
+            min(40.0, 20.0 + 2.5 * (p.grade - PICK_STAR))
+    return None, 0.0
+
+
+def _hold(lg, me, other, w, why):
+    if remember(lg, me, other, w, why) and (other.abbr == lg.user_abbr or w >= 30.0):
+        lg.add_news("Front Office", f"{me.full_name} general manager {gm_of(me).name} won't forget a deal with the "
+                                    f"{other.name}: {why}.", other.abbr if other.abbr == lg.user_abbr else me.abbr)
 
 
 def trade_note(seller, buyer):

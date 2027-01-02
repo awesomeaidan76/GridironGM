@@ -52,6 +52,9 @@ stay UI-free (see `docs/ARCHITECTURE.md`).
 - Home crowds, rest and travel (home win rate against the NFL's, edge by atmosphere, byes and time zones adjusted for team
   strength): `python tools/crowd_probe.py [seasons] [seed] [--json f.json]` (~30 s a season; run seeds in parallel), then
   `--report f1.json f2.json` to pool leagues; tests `python -m pytest tests/test_crowd.py`.
+- Rivalries, trades between division opponents, GMs' grudges, games against an old club: `python tools/rivalry_probe.py [seasons]
+  [seed] [--save f.json]` (~25 s a season; run seeds in parallel), then `--report f1.json f2.json`; tests
+  `python -m pytest tests/test_rivalry.py`. Nothing in it may touch results on the field. Pictures: `tools/ui_shots.py OUT --only home,rivals`.
 - Coaches and executives (job security, in-season firings and interim coaches, buy-in, coach-GM working relationships,
   power struggles, coach growth, against NFL coaching changes): `python tools/coach_probe.py [seasons] [seed]`
   (~22 s a season); tests `python -m pytest tests/test_coaching.py`.

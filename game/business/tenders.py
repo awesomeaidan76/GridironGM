@@ -284,9 +284,15 @@ def answer(lg, s, match):
         p.contract = deal
         clear(p)
         lg.add_transaction(f"{own.abbr} matched the {club.abbr} offer to {p.position} {p.name} ({terms})")
+        import front_office as fo
+        fo.remember(lg, own, club, 10.0, f"their offer sheet drove up the price of {p.position} {p.name} in {lg.year}")
         lg.add_news("Free Agency", f"{own.full_name} match the {club.name} offer and keep {p.position} "
                                    f"{p.name} ({terms})", own.abbr)
         return False, f"The {own.name} matched the offer. {p.name} stays ({terms})."
+    import front_office as fo
+    import rivalry
+    rivalry.note_left(lg, own.abbr, p, "sheet")
+    fo.remember(lg, own, club, 22.0, f"they took {p.position} {p.name} with an offer sheet in {lg.year}")
     own.remove_player(p)
     p.contract = deal
     clear(p)

@@ -8,6 +8,7 @@ from contracts import (asking_salary, market_value, make_contract, contract_leng
 from ratings import ROSTER_MINIMUM, ROSTER_TEMPLATE, POSITION_VALUE, POSITIONS
 from settings import settings
 import front_office as fo
+import rivalry
 import roster_rules as rr
 import waivers
 import negotiation as nego
@@ -154,6 +155,7 @@ def release(lg, team, p, quiet=False, june1=False):
     import coaching
     coaching.on_departure(lg, team, p, "releasing")
     locker_room.on_departure(lg, team, p, "releasing")
+    rivalry.note_left(lg, team.abbr, p, "release")
     if p.contract and waivers.subject(lg, p) and not p.ps:
         waivers.place(lg, team, p, p.contract, p.on_rookie_deal, "cut",
                       p.contract.get("guar_left", 0) if "length" in p.contract else 0)
@@ -210,6 +212,7 @@ def ai_resign(lg, team):
             team.remove_player(p)
             p.contract = None
             p.fa_origin = (team.abbr, lg.year)
+            rivalry.note_left(lg, team.abbr, p, "walk")
             lg.free_agents.append(p)
             if p in walked and p.grade >= 80:
                 lg.add_news("Free Agency", f"{p.position} {p.name} ({p.age}) turns down the {team.name} "

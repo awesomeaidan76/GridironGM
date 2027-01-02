@@ -120,8 +120,9 @@ The owner set the order of this work in October 2026.
   working relationships and power struggles, your coach's trust in you, coaches who learn and age (`coaching.py`).
 - ✅ **Vacation mode**: your staff runs the club during a multi-week sim, handles trade offers the way you choose and
   tells you what changed (`vacation.py`).
-- 💡 Emergent storylines: rivalries from close games and playoff rematches, revenge games, coaching
-  trees, a weekly recap show.
+- ✅ **Rivalries and memory**: rivalries that grow from close games and playoff meetings, first games against an old club, GMs
+  who hold grudges over trades, few trades inside a division (`rivalry.py`, `front_office.deal_ask`).
+- 💡 Emergent storylines: coaching trees, a weekly recap show.
 - 💡 Roles beyond GM: play as head coach or coordinator; apply for jobs; coordinators leaving for
   head-coaching jobs (this already happens for the CPU).
 - 💡 Achievements and scenarios ("rebuild this club in 3 years"), owner directives.
@@ -141,7 +142,6 @@ The owner set the order of this work in October 2026.
 - A free-agent bidding market (clubs submit offers, the player chooses), and CPU cap casualties that
   weigh dead money.
 - Goal-driven CPU-to-CPU trades (a contender whose QB is hurt calls the clubs holding one).
-- Trade grudges and partners: GMs remember who fleeced them.
 - An empirical draft-pick value chart fitted from the league's own draft history, which each GM
   blends with the "market" chart according to his analytics and risk traits.
 - Positional value fitted from the engine itself (wins added per OVR point at each position),

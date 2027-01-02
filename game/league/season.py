@@ -38,6 +38,7 @@ import tenders
 import waivers
 import revenue
 import crowd
+import rivalry
 import homework
 from coach import hire_from_tree, generate_coach
 from development import develop, retirement_chance
@@ -260,6 +261,7 @@ def play_week(lg):
 
 
 def _apply_game(lg, res, playoff):
+    rivalry.record(lg, res)
     for text in records_mod.update_game_records(lg, res)[:2]:
         lg.add_news("Performance", text, None)
     lookup = {}
@@ -385,6 +387,7 @@ def _post_week(lg, results):
 
     _position_learning(lg, results)
     _performance_news(lg, results)
+    rivalry.after_games(lg, results)
     records_mod.season_record_news(lg)
     season_form.weekly_news(lg)
     nego.weekly_holdouts(lg)
@@ -541,6 +544,7 @@ def play_playoff_round(lg):
         fo.end_gameday(lg, [home, away])
         results.append(res)
         lg.playoff_results[name] = results
+        rivalry.after_games(lg, results)
         champ = res.winner
         runner = res.loser
         lg.champion = champ
@@ -590,6 +594,7 @@ def play_playoff_round(lg):
     _post_playoff_injuries(lg)              # once per round, not once per conference
     _position_learning(lg, results, [lg.teams[a] for r in results for a in (r.home, r.away)])
     lg.playoff_results[name] = results
+    rivalry.after_games(lg, results)
     if lg.user_abbr:
         for res in results:
             if lg.user_abbr in (res.home, res.away):
@@ -694,6 +699,9 @@ def end_season(lg):
 
     _update_reputations(lg)
     struggles = coaching.power_struggles(lg)        # broken coach-GM relationships reach the owner
+    fo.review_trades(lg)                            # GMs look back on their trades
+    for abbr, text in rivalry.season_end(lg):
+        lg.add_news("Rivalry", text, abbr)
     fo.season_end(lg)
     _coaching_carousel(lg, struggles)
     coaching.power_shifts(lg)                       # the final say over the roster changes hands
@@ -1063,6 +1071,7 @@ def finalize_resign(lg):
                     team.remove_player(p)
                     p.contract = None
                     p.fa_origin = (team.abbr, lg.year)
+                    rivalry.note_left(lg, team.abbr, p, "walk")
                     lg.free_agents.append(p)
                     lg.add_transaction(f"{p.position} {p.name} left {team.abbr} in free agency")
         else:

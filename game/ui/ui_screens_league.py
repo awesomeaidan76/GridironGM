@@ -1594,7 +1594,7 @@ class NewsScreen(Screen):
         chips, get = filter_chips([("mine", "My Club"), ("all", "Everything"), ("Injury", "Injuries"),
                                    ("Signing", "Signings"), ("Trade", "Trades"), ("Draft", "Draft"),
                                    ("Coaching", "Coaching"), ("Positions", "Positions"), ("Awards", "Awards"),
-                                   ("Performance", "Performances")], self._set_cat, "mine", state_key="news")
+                                   ("Performance", "Performances"), ("Rivalry", "Rivalries")], self._set_cat, "mine", state_key="news")
         self.cat = get()
         self.outer.addWidget(chips)
         body = QHBoxLayout()

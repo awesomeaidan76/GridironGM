@@ -8,6 +8,7 @@ from PyQt6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QPushButton, QScro
 
 import free_agency as fa
 import identity
+import rivalry
 import inbox
 import menu_summary
 from season import PHASE_TITLES, continue_label
@@ -144,6 +145,8 @@ class HomeScreen(Screen):
                                   "muted"))
         if identity.known_for(opp):
             bars.addWidget(ShortLabel(identity.known_text(opp) + ".", "muted"))
+        for i, text in enumerate(rivalry.preview(lg, team.abbr, opp.abbr)[:3]):
+            bars.addWidget(ShortLabel(text, "sub" if i == 0 else "muted"))
         row.addLayout(bars, 1)
         lay.addLayout(row)
         if not self.played:

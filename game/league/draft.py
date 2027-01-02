@@ -257,6 +257,8 @@ def make_pick(lg, abbr, player):
         player.draft_report = homework.report(lg, team, player)
     lg.draft_class.remove(player)
     player.draft = {"year": lg.year + 1, "round": rnd, "pick": pick, "team": abbr}
+    if pick not in lg.draft_comp and lg.draft_index < len(lg.draft_orig):
+        player.draft["orig"] = lg.draft_orig[lg.draft_index]       # whose pick it was first (front_office.review_trades)
     player.contract = make_contract(rookie_salary(pick, lg.salary_cap), 4, lg.year)
     player.on_rookie_deal = True
     team.add_player(player)

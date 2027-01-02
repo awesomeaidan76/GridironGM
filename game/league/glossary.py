@@ -530,6 +530,22 @@ GAMEDAY_DESC = [
      "louder crowd is worth more of a home edge than an average one (about two points) and "
      "makes the visiting offense jump or run out the play clock slightly more often; a quiet one is worth less. Shown on "
      "the Staff screen (yours), each club's page, the live game and the box score."),
+    ("Rivalries", "Every pair of clubs has a history, 0-100 on its club page under Rivals: Some history (18+), Rivals (30+), "
+     "Heated rivals (47+) and Bitter rivals (62+). Division opponents start with some of it. Close games, games between two "
+     "good clubs, late races for the division and above all playoff meetings heat it up, and it cools each offseason, so "
+     "two clubs that keep meeting in January can become rivals from different divisions while an old rivalry fades when "
+     "neither side matters. It doesn't make anyone play better: in the NFL, division games are as close and as "
+     "predictable as any other. It changes business. Clubs rarely trade with a division opponent (3-4 in 100 NFL trades), "
+     "and when you ask one, it wants about 4-12% more for the same player."),
+    ("Old club", "The first time a good player meets a club he left in the last two seasons, the Home screen says "
+     "so before your game, and the news does afterwards if he had a big day. The same goes for head coaches. There is no bonus for it: NFL players do not "
+     "play measurably better against their old clubs."),
+    ("Grudge (GM)", "General managers remember. A player who became a star after they let him go, a good player who was never "
+     "the same after they traded for him, a pick that turned into somebody, or a restricted player taken with an offer sheet "
+     "is held against the GM who got the better of them (including you). He asks that man for up to about 20% more in trades and CPU "
+     "clubs call each other less. Hard bargainers make more of it. It fades by about a third each season, follows both men if they change "
+     "clubs, and mostly ends when one of them is out of a job. The Trades screen and each club's Front Office "
+     "page show what he hasn't forgotten."),
     ("Rest and travel", "A club coming off a bye week, or a first-round playoff bye, is a little fresher and better "
      "prepared, worth a little under a point; more under a head coach with high adaptability, less under a low one. The "
      "visitors lose a little for every time zone they cross, but only a little: players travel all the time, and "
@@ -1056,6 +1072,13 @@ COLUMN_DESC = {
     "PF": "Points for.", "PA": "Points against.",
     "Diff": "Point differential: points for minus points against.",
     "Strk": "Current winning or losing streak.",
+    "Rivalry": "What is between the two clubs: Bitter rivals, Heated rivals, Rivals, Some history, or just division opponents.",
+    "Heat": "How fierce the rivalry is, 0-100. Close games, games between good clubs, races for the division and above all "
+            "playoff meetings raise it; it cools in the offseason.",
+    "Series": "This club's wins and losses (and ties) against the other since the league's records began.",
+    "Playoff Series": "Wins and losses against the other club in the playoffs.",
+    "Last Meeting": "Who won the last game between them, and when.",
+    "Streak": "Games in a row won or lost against this club.",
     "Div": "Division. In the standings, the record against division opponents.",
     "Conf": "Conference. In the standings, the record against conference opponents.",
     "Home": "Record at home.", "Away": "Record on the road.",
