@@ -1370,6 +1370,9 @@ def market_offers(lg, team, rng=random):
 
 ROOM_WANTED = 0.10        # share of the cap a club trying to win now wants free before it re-signs its own
 ROOM_MOVES = 2            # deals it will restructure for that in one offseason
+CASUALTY_OVER = (1.25, 0.20)   # a veteran is cut when he costs this many times what his play is worth (less this for a cap-disciplined GM)...
+CASUALTY_SAVES = 0.002    # ...and what he is still to be paid this season is this much (share of the cap) more than a man as good would cost
+CASUALTY_MOST = 5         # cap cuts a club makes before free agency
 
 
 def _restructures(lg, team):
@@ -1399,6 +1402,36 @@ def restructure(lg, team, p, amount):
     freed = nego.restructure(p.contract, amount)
     lg.add_transaction(f"{team.abbr} restructured the contract of {p.position} {p.name} ({fmt_money(freed)} of cap room)")
     return freed
+
+
+def cap_casualties(lg, team):
+    """[(what the cut gains, player)]: veterans paid well beyond what their play would cost to replace, worst deals first."""
+    import negotiation as nego
+    from contracts import market_value
+    from ratings import ROSTER_MINIMUM
+    g = gm_of(team)
+    cap = lg.salary_cap
+    over = CASUALTY_OVER[0] - CASUALTY_OVER[1] * (g.t("cap_disc") if g is not None else 0.5)
+    counts = team.position_counts()
+    out = []
+    for p in team.roster:
+        c = p.contract
+        if not c or c["years"] <= 0 or p.on_rookie_deal or p.tender or p.ps or counts[p.position] <= ROSTER_MINIMUM[p.position]:
+            continue
+        worth = market_value(p, cap)
+        gain = p.salary - nego.dead_split(c, False)[0] - worth      # the rest of his bonus is charged whether he stays or goes
+        if p.salary > worth * over and gain >= cap * CASUALTY_SAVES:
+            out.append((gain, p))
+    return sorted(out, key=lambda o: (-o[0], o[1].id))[:CASUALTY_MOST]
+
+
+def cut_casualties(lg, team):
+    """Before free agency a club releases the veterans whose play no longer fits their pay, and takes the dead money."""
+    import free_agency as fa
+    from ratings import ROSTER_MINIMUM
+    for _gain, p in cap_casualties(lg, team):
+        if team.position_counts()[p.position] > ROSTER_MINIMUM[p.position]:
+            fa.release(lg, team, p)
 
 
 def make_room(lg, team, rng=random):

@@ -447,6 +447,8 @@ CONTRACT_DESC = [
      "trade him, the part not yet charged stays with you as dead money."),
     ("Dead money", "Bonus and guaranteed money that still counts against your cap after a player has gone. "
      "Rebuilding clubs often start a new league with some, left by players from before you arrived."),
+    ("Cap casualty", "A veteran released before free agency because he costs much more than his play is worth now. His club "
+     "takes the dead money to spend the rest elsewhere. Disciplined general managers cut sooner. He goes to the open market."),
     ("Post-June 1 release", "Splits a released player's dead money between this season and the next. Before training camp you "
      "can do it with two players a year. From camp on, every release works this way."),
     ("Unrestricted free agent", "A player with four or more seasons whose deal has run out. He can sign with anyone."),
