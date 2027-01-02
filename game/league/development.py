@@ -33,10 +33,24 @@ from ratings import (POSITION_WEIGHTS, PHYSICAL_ATTRS, MENTAL_ATTRS, ATHLETIC_AT
 from settings import settings
 
 
+# How fast each kind of skill grows, against the football skills of his position. A player grows as a whole: at his
+# best he has the mix of skills `player.generate_player` gives a man of his level, side skills (a back's receiving, a
+# corner's hands) and football sense included. Growth that follows the rating formula instead makes every generation more
+# lopsided: after 20 seasons quarterbacks threw 8 points more accurately and defenders read plays 12 points worse than
+# players of the same overall in a new league, and passing numbers climbed all the way.
+GROW_ATHLETIC = (0.65, 0.20)   # up to 23, after: speed is mostly born
+GROW_STRENGTH = (0.7, 0.35)    # up to 25, after
+GROW_MENTAL = (1.2, 1.5)       # up to 23, after
+GROW_STAMINA = 0.5
+GROW_OTHER_SENSE = 0.55        # football sense his position isn't rated on
+
+
 def _weights_for_change(player, growing):
     from ratings import ATTRIBUTES
+    from player import CROSS_SKILLS
     w = {}
     pos_w = POSITION_WEIGHTS[player.position]
+    side = CROSS_SKILLS.get(player.position, {})
     young = player.years_to_peak() > 0
     focus = getattr(player, "training_focus", None)
     second = getattr(player, "train_pos", None)
@@ -45,17 +59,23 @@ def _weights_for_change(player, growing):
     for attr in player.attrs:
         base = pos_w.get(attr, 0.0)
         if growing:
-            if base <= 0:
+            if base > 0 or attr in side:
+                rate = 1.0
+            elif attr in MENTAL_ATTRS:
+                rate = GROW_OTHER_SENSE
+            else:
                 continue
             if attr in ATHLETIC_ATTRS:
-                base *= 0.9 if player.age <= 23 else 0.25
+                rate *= GROW_ATHLETIC[player.age > 23]
+            elif attr == "stamina":
+                rate *= GROW_STAMINA
             elif attr == "strength":
-                base *= 1.4 if player.age <= 25 else 0.6
+                rate *= GROW_STRENGTH[player.age > 25]
             elif attr in MENTAL_ATTRS:
-                base *= 1.2 if player.age >= 24 else 0.9
+                rate *= GROW_MENTAL[player.age > 23]
             if focus and ATTRIBUTES[attr][2] == focus:
-                base *= 2.5
-            w[attr] = base
+                rate *= 2.5
+            w[attr] = rate
         elif young:
             # a young player who goes backwards loses his technique and confidence, not his body
             if base <= 0 or attr in PHYSICAL_ATTRS or attr in ATHLETIC_ATTRS:
@@ -79,9 +99,11 @@ def _weights_for_change(player, growing):
             w[attr] = (base + 0.4) * mult
     if growing and second:
         # practising a second position builds a little of what it asks for
-        for attr, k in POSITION_WEIGHTS[second].items():
+        asks = POSITION_WEIGHTS[second]
+        usual = sum(asks.values()) / len(asks)
+        for attr, k in asks.items():
             if attr in player.attrs and attr not in pos_w and attr not in ATHLETIC_ATTRS:
-                w[attr] = w.get(attr, 0.0) + k * 0.35
+                w[attr] = w.get(attr, 0.0) + 0.35 * k / usual
     return w
 
 

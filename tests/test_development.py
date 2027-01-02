@@ -154,6 +154,26 @@ def test_a_bad_year_costs_technique_not_speed():
     assert sum(p.attrs.values()) < sum(before.values())
 
 
+def test_grown_players_have_the_same_mix_of_skills_as_new_ones():
+    """Growth must not follow the rating formula: that made every generation more lopsided (a back who can't
+    catch, a quarterback with perfect touch) and passing climbed for 20 seasons."""
+    random.seed(11)
+    for pos, skills in (("QB", ("short_accuracy", "decision_making")), ("RB", ("short_route_running",)),
+                        ("LB", ("awareness", "anticipation"))):
+        made, grown = [], []
+        for _ in range(60):
+            p = prospect(ovr=62, pot=92, pos=pos)
+            for _year in range(5):
+                p.age += 1
+                dev._apply_ca_change(p, p.ca + 6)
+                p.recalc()
+            grown.append(p)
+            made += [generate_player(pos, p.age, p.ca, youth=False) for _ in range(3)]
+        for k in skills:
+            gap = st.mean(p.attrs[k] for p in grown) - st.mean(p.attrs[k] for p in made)
+            assert abs(gap) < 6, (pos, k, round(gap, 1))
+
+
 def test_projection_stays_between_rating_and_ceiling():
     prev = 0
     for rate in (0.5, 1.0, 2.0):
