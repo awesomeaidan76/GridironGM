@@ -19,6 +19,7 @@ import injuries as inj_mod
 from injuries import roll_injury
 import weather as wx
 import crowd as crowd_mod
+import officials as officials_mod
 import committee
 import season_form
 import staff as staff_mod
@@ -142,6 +143,8 @@ class GameResult:
     inactives = None                      # (older saves) {abbr: [player ids]} who didn't dress
     emergency_qb = None                   # (older saves) {abbr: emergency third quarterback id}
     venue = None                          # (older saves) {loud, label, rested}: the crowd and who was off a bye
+    officials = None                      # (older saves) {"ref", "crew"} who worked the game (officials.py)
+    flags = None                          # (older saves) {kind of flag: how many, both sides} (officials.KINDS)
     benched = ()                          # (older saves) (abbr, pulled player id, replacement id) in-game benchings
     wear = None                           # pid -> end-of-game fatigue (read by season, then dropped)
     usage = ()                            # (older saves) no usage-explorer lines
@@ -372,8 +375,11 @@ class Side:
 class GameSim:
     def __init__(self, home, away, week=0, season=0, playoff=None,
                  neutral=False, keep_pbp=True, rules=None, diagrams=False,
-                 user_abbr=None, scouting=None, iq=None, venue=None):
+                 user_abbr=None, scouting=None, iq=None, venue=None, officials=None):
         self.res = GameResult(home.abbr, away.abbr, week, season, playoff)
+        # The crew and its habits (officials.game). None calls everything at the usual rate.
+        self.crew = officials
+        self.res.officials = {"ref": officials["ref"], "crew": officials["crew"]} if officials else None
         # Where and when (crowd.venue): atmosphere, rest and travel. None plays the old flat home edge.
         self.venue = venue
         self.res.venue = {"loud": venue.get("loud"), "label": venue.get("label"),
@@ -2309,7 +2315,8 @@ class GameSim:
             self.turnover_on_spot("Downs")
 
     def _pre_snap_penalty(self):
-        rate = 0.034 * self.pen_rate
+        crew = self.crew["presnap"] if self.crew else 1.0
+        rate = 0.034 * self.pen_rate * crew
         om, ounf = self._flag_odds(self.poss, "off")
         dm, dunf = self._flag_odds(self.dfn, "def")
         off_disc = (1.35 - self.poss.disc / 100.0 * 0.7) * om
@@ -2318,7 +2325,7 @@ class GameSim:
         def_disc = (1.35 - self.dfn.disc / 100.0 * 0.7) * dm
         # Illegal motion / illegal shift: a cost of moving people before the snap
         mov = pb.motion_share(self.poss.plan.get("motion", 0.5))
-        if random.random() < 0.0030 * mov * om * self.pen_rate:
+        if random.random() < 0.0030 * mov * om * self.pen_rate * crew:
             pool = self.poss.lu["WR"][:3] + self.poss.lu["TE"][:1]
             if pool:
                 p = random.choices(pool, weights=[max(5, 105 - self.e(x, "awareness")) for x in pool])[0]
@@ -2359,6 +2366,10 @@ class GameSim:
     def _penalty(self, side, player, name, yards):
         self.ts(side, "penalties")
         self.ts(side, "pen_yds", yards)
+        kind = officials_mod.KIND.get(name)
+        if kind:
+            self.res.flags = self.res.flags or {}
+            self.res.flags[kind] = self.res.flags.get(kind, 0) + 1
         self.st(player, "penalties")
         self.st(player, "pen_yds", yards)
 
@@ -4417,13 +4428,18 @@ class GameSim:
         def_disc = (1.35 - self.dfn.disc / 100.0 * 0.7) * dm
         r = random.random()
         yards = out.get("yards", 0)
-        hold = self.rx["holding"]
+        hold = self.rx["holding"] * (self.crew["holding"] if self.crew else 1.0)
+        is_pass = out["kind"] == "pass"
+        deep_miss = is_pass and out.get("incomplete") and out.get("air", 0) >= 8
+        dpi = 0.55 * self.rx["dpi"]
+        strict = 1.0
+        if self.crew:
+            strict, dpi = officials_mod.defense_flags(self.crew, is_pass, deep_miss, min(1.0, dpi), self.rx["roughing"])
         if r < rate * off_disc * 0.52 * hold:
             # Offensive holding / OPI — negates the play (declined if the play lost yards)
             if yards <= 0 and out["kind"] != "pass":
                 return False
-            is_pass = out["kind"] == "pass"
-            if is_pass and random.random() < 0.25 and out.get("ptype") in ("medium", "deep"):
+            if is_pass and random.random() < 0.25 * (self.crew["coverage"] / self.crew["holding"] if self.crew else 1.0) and out.get("ptype") in ("medium", "deep"):
                 name, p = "Offensive pass interference", out.get("carrier") or self.poss.lu["WR"][0]
             else:
                 name, p = "Offensive holding", random.choice(self.poss.ol + self.poss.lu["TE"][:1])
@@ -4437,20 +4453,19 @@ class GameSim:
             self.togo += yds
             self.run_clock(out["time"], False)
             return True
-        if r < rate * (off_disc * 0.52 * hold + def_disc * 0.48):
-            is_pass = out["kind"] == "pass"
-            if is_pass and out.get("incomplete") and out.get("air", 0) >= 8 and \
-                    random.random() < 0.55 * self.rx["dpi"]:
+        if r < rate * (off_disc * 0.52 * hold + def_disc * 0.48 * strict):
+            if deep_miss and random.random() < dpi:
                 name = "Defensive pass interference"
                 p = out.get("def") or random.choice(self.dfn.lu["CB"][:2])
                 yds = max(1, min(out.get("air", 10), 99 - self.yl))
                 if self.yl + yds >= 100:
                     yds = max(1, 99 - self.yl)
             else:
+                cov, rough = (self.crew["coverage"], self.crew["rough"]) if self.crew else (1, 1)
                 name = random.choices(["Defensive holding", "Illegal contact", "Unnecessary roughness",
                                        "Roughing the passer", "Face mask"],
-                                      weights=[1, 1, 1, self.rx["roughing"], 1])[0] if is_pass else \
-                    random.choice(["Face mask", "Unnecessary roughness", "Defensive holding"])
+                                      weights=[cov, cov, rough, self.rx["roughing"] * rough, rough])[0] if is_pass else \
+                    random.choices(["Face mask", "Unnecessary roughness", "Defensive holding"], weights=[rough, rough, cov])[0]
                 p = random.choice(self.dfn.lu["CB"][:2] + self.dfn.lu["LB"][:2] + self.dfn.lu["EDGE"][:2])
                 p = self._culprit(dunf, dm, p)
                 yds = 5 if name in ("Defensive holding", "Illegal contact") else 15
@@ -4602,11 +4617,12 @@ class GameSim:
 
 
 def simulate_game(home, away, week=0, season=0, playoff=None, neutral=False,
-                  keep_pbp=True, rules=None, diagrams=False, user_abbr=None, scouting=None, iq=None, venue=None):
+                  keep_pbp=True, rules=None, diagrams=False, user_abbr=None, scouting=None, iq=None, venue=None,
+                  officials=None):
     """
     user_abbr: the user's club (its staff works at the realistic baseline);
     scouting: {abbr: that club's games so far this season} (the film both staffs study); iq: CPU intelligence
     (a number, or {abbr: number}; default the league setting).
     """
     return GameSim(home, away, week, season, playoff, neutral, keep_pbp, rules, diagrams,
-                   user_abbr=user_abbr, scouting=scouting, iq=iq, venue=venue).play()
+                   user_abbr=user_abbr, scouting=scouting, iq=iq, venue=venue, officials=officials).play()

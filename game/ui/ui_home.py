@@ -9,6 +9,7 @@ from PyQt6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QPushButton, QScro
 import free_agency as fa
 import identity
 import rivalry
+import officials
 import inbox
 import menu_summary
 from season import PHASE_TITLES, continue_label
@@ -141,12 +142,13 @@ class HomeScreen(Screen):
         bars.setSpacing(4)
         bars.addWidget(Versus("Your offense vs their defense", lg.team_rating(team, "OFF"), lg.team_rating(opp, "DEF")))
         bars.addWidget(Versus("Your defense vs their offense", lg.team_rating(team, "DEF"), lg.team_rating(opp, "OFF")))
-        bars.addWidget(ShortLabel(f"They run {opp.coach.off_scheme} on offense and {opp.coach.def_scheme} on defense.",
-                                  "muted"))
-        if identity.known_for(opp):
-            bars.addWidget(ShortLabel(identity.known_text(opp) + ".", "muted"))
+        bars.addWidget(ShortLabel(f"They run {opp.coach.off_scheme} on offense and {opp.coach.def_scheme} on defense."
+                                  + (f" {identity.known_text(opp)}." if identity.known_for(opp) else ""), "muted"))
         for i, text in enumerate(rivalry.preview(lg, team.abbr, opp.abbr)[:3]):
             bars.addWidget(ShortLabel(text, "sub" if i == 0 else "muted"))
+        crew = officials.preview(lg, home)
+        if crew:
+            bars.addWidget(ShortLabel(crew, "muted"))
         row.addLayout(bars, 1)
         lay.addLayout(row)
         if not self.played:

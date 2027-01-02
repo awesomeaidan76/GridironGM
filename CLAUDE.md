@@ -55,6 +55,9 @@ stay UI-free (see `docs/ARCHITECTURE.md`).
 - Rivalries, trades between division opponents, GMs' grudges, games against an old club: `python tools/rivalry_probe.py [seasons]
   [seed] [--save f.json]` (~25 s a season; run seeds in parallel), then `--report f1.json f2.json`; tests
   `python -m pytest tests/test_rivalry.py`. Nothing in it may touch results on the field. Pictures: `tools/ui_shots.py OUT --only home,rivals`.
+- Officiating crews (true spread between crews by kind of flag against the NFL's, playoffs, home margin and points by crew):
+  `python tools/officials_probe.py [seasons] [seed] [--save f.json]` (~25 s a season; run seeds in parallel), then `--report f1.json
+  f2.json`; tests `python -m pytest tests/test_officials.py` (~25 s). Pictures: `tools/ui_shots.py OUT --only home,crews`.
 - Coaches and executives (job security, in-season firings and interim coaches, buy-in, coach-GM working relationships,
   power struggles, coach growth, how long coaches and GMs stay, against NFL coaching changes): `python tools/coach_probe.py [seasons] [seed]
   [--save f.json]`, then `--report f1.json f2.json`

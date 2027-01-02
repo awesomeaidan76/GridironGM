@@ -1330,6 +1330,17 @@ Rules and prices only; what CPU clubs want is in `front_office.py` (constants ne
   `CLAIM_GAIN`, `SEASON_GAIN` and `RAID_GAIN`, shifted by the GM's activity, risk and loyalty. `keeps_ps`: promote him or lose him.
 - Offseason releases never touch waivers.
 
+### Officiating crews: `officials.py`
+- `League.crews`: seventeen crews, each a referee with four lasting habits (pre-snap, holding, coverage, roughness) as multipliers around
+  1.0, a small shift each season, and a record of counted flags. `level` evens the seventeen out, so league-wide flags stay where the
+  `penalty_rate` setting puts them. Own seeded numbers; old saves get crews with a made-up record of the last three seasons.
+- `season.py` passes `officials.game(crew)` to `simulate_game(officials=...)`; the engine scales its flag chances in `_pre_snap_penalty` and
+  `_post_snap_penalty` (`defense_flags` splits a defensive flag between kinds). A crew never knows who is home or who the clubs are. `None` plays at the
+  usual rate. `GameResult.officials` and `.flags` (by kind) feed the records (`count`).
+- Playoff games: experienced crews, and every habit times `PLAYOFF` (holding 0.62, coverage 0.77, from 133 NFL playoff games).
+- Spreads are the NFL's 2015-2025 with luck taken out; `tools/officials_probe.py` prints the same sum for the game. What a crew is
+  "known for" is read from its record (`read`), not its habits.
+
 ### Rivalries, old clubs and grudges: `rivalry.py`, `front_office.deal_ask`
 - `League.rivals` keeps one entry per pair of clubs that has met: heat (0-100, words in `LEVELS`), the slower `base` under it, the
   series, playoff series, last result and streak. `season._apply_game` calls `rivalry.record` for every game; `season_end` cools the

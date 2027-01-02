@@ -1902,7 +1902,7 @@ def review_trades(lg):
             for m in g.memory:
                 m["w"] *= GRUDGE_FADE
             g.memory = [m for m in g.memory if m["w"] >= GRUDGE_MIN]
-    men = {p.id: p for t in lg.teams.values() for p in t.roster}
+    men = {p.id: p for p in lg.all_players()}        # a man cut since then counts too
     drafted = {(p.draft["year"], p.draft["round"], p.draft["orig"]): p for p in men.values()
                if p.draft and p.draft.get("orig")}
     keep = []
@@ -1935,12 +1935,12 @@ def review_trades(lg):
 def _stung(x, men, drafted, me, other):
     if x[0] == "man":
         p = men.get(x[1])
-        if p is not None and p.team != me.abbr and p.position not in NO_STARS and p.grade >= STAR_LEFT[0] and p.grade - x[2] >= STAR_LEFT[1]:
+        if p is not None and p.team not in (None, me.abbr) and p.position not in NO_STARS and p.grade >= STAR_LEFT[0] and p.grade - x[2] >= STAR_LEFT[1]:
             return f"{p.position} {p.name} became a star after they let him go to the {other.name}", \
                 min(45.0, 18.0 + 3.0 * (p.grade - x[2] - STAR_LEFT[1]))
         return None, 0.0
     p = drafted.get((x[1], x[2], x[3]))
-    if p is not None and p.team != me.abbr and p.position not in NO_STARS and p.grade >= PICK_STAR:
+    if p is not None and p.team not in (None, me.abbr) and p.position not in NO_STARS and p.grade >= PICK_STAR:
         return f"the round {x[2]} pick they gave the {other.name} became {p.position} {p.name}", \
             min(40.0, 20.0 + 2.5 * (p.grade - PICK_STAR))
     return None, 0.0
