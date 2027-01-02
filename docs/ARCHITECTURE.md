@@ -1401,6 +1401,10 @@ Rules and prices only; what CPU clubs want is in `front_office.py` (constants ne
 - Restructures (`negotiation.restructure`): `contract["next_salary"]` is the higher charge from next season, `converted` what is still to
   be charged; `leave_behind` accelerates it to the old club in a trade. CPU: `fo.make_room` (clubs trying to win now, before re-signing)
   and `fo.get_under_cap` (restructure, then cap cuts).
+- Cap casualties (`fo.cap_casualties`, `cut_casualties`, CPU clubs, first thing when the re-signing window closes): a veteran is cut
+  when his cap charge is over `CASUALTY_OVER` times his market value (less for a cap-disciplined GM) and what he is still to be paid
+  beats the price of a man as good by `CASUALTY_SAVES` of the cap. The bonus left on his deal is charged either way, so it is not
+  counted; guaranteed salary is. At most `CASUALTY_MOST` a club, never rookies, tagged players or a position at its minimum.
 - Releases: `fa.release_cost` gives dead money now and next season. Two post-June 1 releases a year before camp, all of them after.
 - `capplan.money_options` and `run_option` are what the user's window shows and does.
 

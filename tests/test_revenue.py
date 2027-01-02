@@ -149,6 +149,30 @@ def test_options_and_cpu_compliance():
                if pos != "FB")
 
 
+def test_clubs_cut_veterans_who_cost_far_more_than_they_give():
+    from contracts import market_value
+    lg = league()
+    t = next(t for t in lg.teams.values() if t is not lg.user_team)
+    lg.phase = "resign"
+    safe = {p.id for p in t.roster if p.on_rookie_deal}
+    vet = min((p for p in t.players_at("WR") if p.id not in safe), key=lambda p: p.ca)
+    pay = int(lg.salary_cap * 0.08)
+    vet.contract = nego.make(pay, 3, lg.year, bonus=int(pay * 0.4), guaranteed=int(pay * 0.6))
+    vet.contract["guar_left"] = 0
+    kid = next(p for p in t.roster if p.id in safe and p.contract["years"] > 0)
+    kid.contract["salary"] = pay
+    picked = [p for _gain, p in fo.cap_casualties(lg, t)]
+    assert vet in picked and kid not in picked
+    assert all(p.salary > market_value(p, lg.salary_cap) for p in picked) and len(picked) <= fo.CASUALTY_MOST
+    dead, payroll = t.dead_cap, t.payroll
+    fo.cut_casualties(lg, t)
+    assert vet in lg.free_agents and t.dead_cap > dead and t.payroll < payroll
+    assert not fo.cap_casualties(lg, t)
+    vet = min((p for p in t.players_at("OT") if not p.on_rookie_deal), key=lambda p: p.ca)
+    vet.contract = nego.make(pay, 3, lg.year, bonus=0, guaranteed=pay)
+    assert vet not in [p for _gain, p in fo.cap_casualties(lg, t)]          # this season is guaranteed: nothing to save
+
+
 def test_old_saves():
     lg = league()
     for k in ("revenue", "cap_year"):

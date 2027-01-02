@@ -1085,6 +1085,7 @@ def finalize_resign(lg):
                     lg.free_agents.append(p)
                     lg.add_transaction(f"{p.position} {p.name} left {team.abbr} in free agency")
         else:
+            fo.cut_casualties(lg, team)
             fo.make_room(lg, team)
             tenders.ai_tenders(lg, team)
             fa.ai_resign(lg, team)
