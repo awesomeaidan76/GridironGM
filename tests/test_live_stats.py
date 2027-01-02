@@ -81,6 +81,31 @@ def test_last_play_laterals_count():
     assert (t["BUF"]["rush"], t["BUF"]["pass"], t["BUF"]["third_made"], t["BUF"]["plays"]) == (6, 60, 2, 2)
 
 
+def test_sack_fumbles_kneels_and_extra_points():
+    """A sack keeps its yards when the ball comes out, a kneel is no third-down try, every extra point has a line."""
+    import random
+    import engine
+    from worldgen import new_league
+    lg = new_league(user_abbr="NOL", seed=4)
+    teams = list(lg.teams.values())
+    random.seed(9)
+    fumbled = made = 0
+    for k in range(30):
+        res = engine.simulate_game(teams[k % 32], teams[(k + 7) % 32], rules=lg.rules)
+        live = live_stats.start(res.home, res.away)
+        for j, (_q, _c, _club, _sit, text, _kind) in enumerate(res.plays):
+            live_stats.add(live, res, j)
+            if "SACKED" in text and ("fumbled" in text or "FUMBLE" in text):
+                fumbled += 1
+                assert live_stats.gain(text) < 1, text
+        made += sum("extra point is GOOD" in p[4] for p in res.plays)
+        made -= sum(line["xpm"] for line in res.player_stats.values())
+        official = live_stats.final(res)
+        for club, totals in live.items():
+            assert all(totals[key] == official[club][key] for key in ("pass", "third", "third_made")), (k, club)
+    assert fumbled and made == 0
+
+
 def test_yards_shown_beside_a_play():
     assert [live_stats.gain(p[4]) for p in PLAYS] == [None, 6, -5, 12, None, None]
 
@@ -104,6 +129,13 @@ def test_box_score_at_any_play():
     for club in (res.home, res.away):
         assert all(res.team_stats[club][k] == clubs[club][k]
                    for k in live_stats.TAPE_TEAM | {"total_yds", "rz_td"}), club
+    live = live_stats.start(res.home, res.away)
+    for j in range(len(res.plays)):             # the totals under the score and the box score never disagree
+        live_stats.add(live, res, j)
+        box = live_stats.box_at(res, j + 1)[1]
+        for club in box:
+            assert (live[club]["third"], live[club]["third_made"]) == (box[club]["third_att"], box[club]["third_conv"]), j
+            assert live[club]["pass"] == box[club]["pass_yds"] - box[club]["sack_yds"], res.plays[j]
     runs = 0
     for j, (_q, _c, club, _sit, text, kind) in enumerate(res.plays):
         if kind == "play" and " rush " in text and "PENALTY" not in text and "kneels" not in text:

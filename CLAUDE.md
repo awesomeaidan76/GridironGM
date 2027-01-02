@@ -115,7 +115,8 @@ stay UI-free (see `docs/ARCHITECTURE.md`).
   `python -m pytest tests/test_season_form.py` (~20 s). Aim: league averages within a few percent of the NFL's, big seasons
   a little above it. Leagues differ a lot, so judge big seasons on 48+ seasons.
 - Scheme overalls (fit spread by position, starting jobs fit decides, starters' fit by season, production vs fit):
-  `python tools/scheme_probe.py [seasons] [seed]` (~25 s a season); tests `python -m pytest tests/test_scheme_ovr.py`.
+  `python tools/scheme_probe.py [seasons] [seed]` (~25 s a season), or `--fit [leagues]` to refit `scheme_ovr.REF`
+  after player creation or growth changes; tests `python -m pytest tests/test_scheme_ovr.py`.
 - Offensive system identity (pass rate, depth, personnel, shotgun, QB runs, motion per system): `python tools/schemes.py`.
 - Situational proficiency (strengths and weaknesses read from existing ratings, zero on average, small edges in the
   engine): `python -m pytest tests/test_proficiency.py` (~4 s); spread and examples, or a refit of `proficiency.REF`:

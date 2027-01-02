@@ -431,18 +431,22 @@ attributes judged by what one club's system asks for:
   (`player.ARCHETYPES`) times `WANT` (3.0) for wanted roles and `WASTE` (0.2) for wasted ones.
 - `weights` mixes the role weight vectors (`ratings._role_weights`) by that demand, and by the usual frequencies
   for comparison. His edge is the difference of the two weight vectors applied to his attributes measured
-  from the typical level at his position (`REF_ATTRS`, from fresh leagues, so a system never marks a whole
-  position down), in CA, times `STRENGTH` (7.0), converted to OVR points and softly limited (`tanh`, about
+  from what is usual for a man of his ability at the position (`REF`: a level and a rise per point of CA for every attribute,
+  fitted on new and settled leagues by `tools/scheme_probe.py --fit`), in CA, times `STRENGTH` (7.0), converted to OVR points and softly limited (`tanh`, about
   +6 / -10); `scheme_ovr(p, team) = OVR + edge` (the edge is added to the grade, then shown on the OVR scale). A good receiving back reads about 4 lower in Power Run and
   6 higher in Air Raid; about one player in ten is 4+ below his OVR in his own club's system.
 - Positions a system names no roles at, and K/P, read their OVR. The edge is cached per scheme in
   `Player._fit_cache` (cleared by `recalc`), so it is cheap to call every week.
-- On the field (`engine.GameSim._fit_form`): a share of the edge goes into his game-day form, `FIT_FORM` 0.25
-  attribute points per point of edge (about +1.5 for a perfect fit, -2.5 for the worst), times the
-  `scheme_fit_strength` setting (0 turns it off). The system is whoever runs that side (`scheme_for` reads
+- Fit says what kind of player he is, never how good: measured from a flat level it marked down nine starting backs
+  in ten in the systems that lean on speed (Flexbone, Veer and Shoot), because good backs stand out by skill, not speed.
+- On the field (`engine.GameSim._fit_edges`, added in `e()`): a share of the edge goes into the skills the system asks for
+  and no others (`scheme_ovr.focus`: the attributes its weights lean on more than the usual ones), `FIT_FORM` 0.25
+  attribute points per point of edge times each skill's share (at most `FOCUS_CAP` 2.5), times the
+  `scheme_fit_strength` setting (0 turns it off). Since every play reads its own attributes, fit shows on the plays
+  that suit him: a receiving back in an Air Raid gains as a receiver and not on inside runs. The system is whoever runs that side (`scheme_for` reads
   `Coach.off_scheme` / `def_scheme`, the coordinator's system where the head coach hands it over). Starters' fit
-  averages near zero (+0.0 to +0.3 over a league's first seasons), so league rates do not move: against main over
-  16 leagues x 3 seasons every league rate stayed within 0.5% and every count of big seasons within its noise.
+  averages near zero (about +0.3), so league rates barely move: over 36 paired seasons against the version that lifted every
+  skill alike, points were 1% lower, sacks 2% higher and every other rate within 1%.
   No familiarity or learning-the-system effect (that is separate). It also feeds:
   CPU depth charts (`Team.depth_score`, `SCHEME_DEPTH` 0.5 of the edge at his own position, CPU clubs only),
   trade value (`front_office.player_mult`), free-agent shortlists (`front_office.market_offers`) and the

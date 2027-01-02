@@ -139,8 +139,11 @@ RATING_DESC = [
      "offense and a 94 in an Air Raid. A good fit adds at most about 6 points, a poor fit costs at most about 10, "
      "and positions a system has no special demands at (and kickers) read their usual OVR. It is the staff's "
      "opinion of fit from his real attributes, and part of it shows on the field: a man who suits the system is "
-     "called into the plays he does best and plays a little above himself, a poor fit a little below (about a "
-     "third of the gap the number shows, set by the Scheme fit on the field slider). CPU coaches lean on it when they order the depth chart, and front "
+     "called into the plays he does best and plays a little above himself on them, a poor fit a little below. Only "
+     "the skills the system leans on move: a receiving back in an Air Raid gets more out of his catching and "
+     "routes, and is the same man as ever on a run up the middle. All told it is worth up to about a third of the "
+     "gap the number shows, set by the Scheme fit on the field slider. The gap says what kind of player he is, not "
+     "how good, so a star and a backup of the same type fit a system alike. CPU coaches lean on it when they order the depth chart, and front "
      "offices when they value trades, free agents and draft prospects (most of all where the coach runs football "
      "operations). It changes whenever he moves clubs or his club hires a coach with a different system."),
     ("Playing out of position", "Anyone can be put at any slot on the depth chart. His rating there (Slot OVR) "
@@ -1075,8 +1078,9 @@ COLUMN_DESC = {
                "more than others (a power-run offense wants backs who break tackles, an Air Raid wants backs who "
                "catch), so the same player rates higher where his game fits and lower where it doesn't, often "
                "by up to 6 points either way and rarely by more than 10. It moves when he changes clubs or his "
-               "club changes coach. It is the staff's view: on the field he plays his real attributes, but CPU "
-               "coaches lean on it for the depth chart and front offices for trades, signings and the draft.",
+               "club changes coach. Part of it shows on the field: a good fit plays a little better in the skills "
+               "his system leans on, a poor fit a little worse. CPU coaches also lean on it for the depth chart "
+               "and front offices for trades, signings and the draft.",
     "Your Sch": "His scheme overall in your club's system: what he would rate for you (see Sch OVR).",
     "Lock": "Locked players keep their place when the depth chart is auto sorted.",
     "Busts": "Blown assignments: missed blocks, blown coverages and wrong routes by a player learning a position.",
@@ -1368,8 +1372,8 @@ SETTING_DESC = {
     "home_field_strength": "Crowd noise, travel and familiarity. 1 is about the NFL's real edge, about two "
         "points in an average stadium (more in a loud one, less in a quiet one); 0 removes it, 2 doubles it.",
     "scheme_fit_strength": "How much a player's fit with his club's system (his scheme overall against his overall) "
-        "changes how he plays: a man who suits the system is called into the plays he does best. 1 gives about a "
-        "quarter of an attribute point per point of fit; 0 makes fit only the staff's opinion.",
+        "changes how he plays: a man who suits the system is called into the plays he does best, and is better in the "
+        "skills those plays need. 1 gives up to about a third of the gap his scheme overall shows; 0 makes fit only the staff's opinion.",
     "game_randomness": "How far players and units stray from their usual level on the day. Higher means more upsets, lower "
         "lets the stronger roster win more often.",
     "momentum": "How much big plays and scores lift one sideline and rattle the other for the next few plays. 0 turns "

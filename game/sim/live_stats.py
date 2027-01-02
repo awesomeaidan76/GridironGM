@@ -43,7 +43,7 @@ def add(totals, res, j):
     lost = "INTERCEPTED" in play or "FUMBLE, recovered by" in play or "FUMBLE recovered by" in play
     if lost:
         t["turnovers"] += 1
-    if situation.startswith("3rd") and "spikes" not in play:
+    if situation.startswith("3rd") and "spikes" not in play and "kneels" not in play:
         t["third"] += 1
         togo = situation.split("& ")[1].split(" ")[0]
         need = int(togo) if togo.isdigit() else 100
