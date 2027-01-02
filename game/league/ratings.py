@@ -404,12 +404,13 @@ OVR_SPREAD = 8.7    # rating points per standard deviation among starters
 
 
 # Two scales come from the same ability. The *grade* is the one clubs decide by (trades, cuts,
-# re-signings, who gets the ball), with 74 an average starter. OVR is what the user reads: the same
-# number from SHOWN_TOP up, and higher the further below it a player is, since everyone in the league
-# is a professional (an average starter reads 77, a depth player around 70). Order never changes.
-# Keep decisions on the grade, so the look of the scale can't move the sim.
-SHOWN_TOP = 90.0            # a 90 is a 90 on both scales
-SHOWN_ELITE = (93.0, 94.0)  # above it the elite read half a point to a point higher: a 93 grade reads 94
+# re-signings, who gets the ball), with 74 an average starter. OVR is what the user reads: 99 is 99 on both
+# scales, a 90 takes a grade of ELITE_GRADE, and below that a player reads higher than his grade the further
+# down he is, since everyone in the league is a professional (an average starter reads 77, a depth player
+# around 70). Order never changes. Keep decisions on the grade, so the look of the scale can't move the sim.
+SHOWN_TOP = 90.0            # elite...
+ELITE_GRADE = 91.5          # ...is this grade: about 45 to 60 players a season (at a grade of 90 it was 57 to 80)
+SHOWN_ELITE = (94.5, 95.0)  # a grade of 94.5 reads 95, and from there a straight line to 99
 SHOWN_KNEE = (70.0, 74.0)   # a 70 grade (a fringe starter) reads 74; straight line from here to the top
 SHOWN_LOW = 0.47            # below the knee: shown points per point of ability
 
@@ -471,13 +472,13 @@ def play_grade_from_ca(ca, position):
 def shown_from_grade(g):
     """A grade on the OVR scale the user reads."""
     knee, at_knee = SHOWN_KNEE
-    if g >= SHOWN_TOP:
+    if g >= ELITE_GRADE:
         mid, at_mid = SHOWN_ELITE
         if g < mid:
-            return SHOWN_TOP + (g - SHOWN_TOP) * (at_mid - SHOWN_TOP) / (mid - SHOWN_TOP)
+            return SHOWN_TOP + (g - ELITE_GRADE) * (at_mid - SHOWN_TOP) / (mid - ELITE_GRADE)
         return min(99.0, 99.0 - (99.0 - g) * (99.0 - at_mid) / (99.0 - mid))
     if g >= knee:
-        return SHOWN_TOP - (SHOWN_TOP - g) * (SHOWN_TOP - at_knee) / (SHOWN_TOP - knee)
+        return SHOWN_TOP - (ELITE_GRADE - g) * (SHOWN_TOP - at_knee) / (ELITE_GRADE - knee)
     if g < SOFT_FLOOR:
         g = SOFT_FLOOR - (SOFT_FLOOR - g) / FLOOR_SQUEEZE
     return at_knee - (knee - g) * SHOWN_LOW
@@ -489,10 +490,10 @@ def grade_from_shown(v):
     if v >= SHOWN_TOP:
         mid, at_mid = SHOWN_ELITE
         if v < at_mid:
-            return SHOWN_TOP + (v - SHOWN_TOP) * (mid - SHOWN_TOP) / (at_mid - SHOWN_TOP)
+            return ELITE_GRADE + (v - SHOWN_TOP) * (mid - ELITE_GRADE) / (at_mid - SHOWN_TOP)
         return 99.0 - (99.0 - v) * (99.0 - mid) / (99.0 - at_mid)
     if v >= at_knee:
-        return SHOWN_TOP - (SHOWN_TOP - v) * (SHOWN_TOP - knee) / (SHOWN_TOP - at_knee)
+        return ELITE_GRADE - (SHOWN_TOP - v) * (ELITE_GRADE - knee) / (SHOWN_TOP - at_knee)
     g = knee - (at_knee - v) / SHOWN_LOW
     return g if g >= SOFT_FLOOR else SOFT_FLOOR - (SOFT_FLOOR - g) * FLOOR_SQUEEZE
 
