@@ -1236,6 +1236,13 @@ Every CPU club has three decision makers, all plain data plus small functions:
     raises (`submit`, signed at once if it wins) or the next round ends;
   - asking prices fall by round (`free_agency.MOOD`), then `late_market` runs three more rounds after the draft (`MOOD_LATE`).
     From round 3 a club may cut a starter for a much better free agent, and in the late market restructure a deal for one;
+  - stars (`front_office.STAR`: grade 84+ and far better than a club's starter) are a need from the first day, more so the bigger
+    the step up. Clubs without the room find it (`_make_way`: cut the man he replaces, restructure up to `STAR_PUSH` deals;
+    rebuilders don't borrow for anyone over 28), ask the agent what it takes (`STAR_RAISE`) and bid each other up to
+    `STAR_LATE` of his full value late in the market, so nobody gets one for a fraction of it;
+  - `camp_market` (from `season.start_new_season`, before the final cuts): clubs bid for unsigned players who improved by
+    `CAMP_RISE` or more over the summer to `CAMP_GRADE`. Without these two rules about one star a season was still unsigned in
+    week 1, now and then a 99 quarterback;
   - clubs keep room for their draft class while it is still to come (`spoken_for`);
   - deal lengths follow pay (`contracts.DEAL_YEARS`, NFL signings), then age. Nobody good signs for the minimum: clubs short of
     a body use `free_agency.street`, the best man they can pay;

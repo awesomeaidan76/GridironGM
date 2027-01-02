@@ -31,6 +31,7 @@ LAST_ROUND = 5
 ROUNDS = ["Day 1", "Day 2", "Week 1", "Week 2", "April"]
 WAITS = 0.99             # a player signs nothing worth less than this share of what he wants this round
 BLOWN_AWAY = 1.08        # an offer this far above every rival's best is signed on the spot
+CAMP_GRADE, CAMP_RISE = 78, 4    # a man on the street this good after improving by this much gets calls when camp opens
 CALL_BACK = 0.85         # outbid by no more than this: the agent gives the user a chance to answer
 
 
@@ -163,15 +164,16 @@ def open_market(lg):
     collect(lg)
 
 
-def collect(lg):
-    """The CPU clubs' offers for the round that is starting. Offers a called-back player is weighing stand."""
+def collect(lg, only=None):
+    """The CPU clubs' offers for the round that is starting. Offers a called-back player is weighing stand.
+    only: the free agents clubs look at (default: all of them)."""
     kept = {p.id: list(offers_for(lg, p)) for p, b in user_offers(lg) if b.get("called") is not None}
     mine = {p.id: b for p, b in user_offers(lg)}
     lg.bids = {pid: kept.get(pid, [b]) for pid, b in mine.items()}
     clubs = [t for t in lg.teams.values() if t.abbr != lg.user_abbr]
     random.shuffle(clubs)
     for team in clubs:
-        for p, b in fo.market_offers(lg, team):
+        for p, b in fo.market_offers(lg, team, only=only):
             if p.id not in kept:
                 lg.bids.setdefault(p.id, []).append(b)
 
@@ -186,6 +188,13 @@ def held(lg, abbr, but=None):
     return sum(r["apy"] for p, r in waiting(lg) if r["club"] == abbr and p is not but)
 
 
+def _pushes(lg, team, b):
+    """[(room, player, amount)]: the deals a club would restructure to fit this offer in."""
+    ids = b.get("push") or []
+    ids = ids if isinstance(ids, list) else [ids]           # one id in a save from before clubs could do two
+    return [x for x in (fo.push_for(lg, team, pid) for pid in ids) if x]
+
+
 def _can_sign(lg, b, p=None):
     team = lg.teams[b["club"]]
     if fa.active_count(team) >= fa.roster_limit(lg) and not b.get("cut"):
@@ -196,8 +205,7 @@ def _can_sign(lg, b, p=None):
         if old is None or old.team != team.abbr:
             return False
         room += old.salary - fa.release_cost(lg, team, old, june1=True)[0]
-    if b.get("push"):
-        room += (fo.push_for(lg, team, b["push"]) or (0,))[0]
+    room += sum(freed for freed, _p, _amount in _pushes(lg, team, b))
     if b["club"] == lg.user_abbr:
         return not settings["hard_cap"] or b["apy"] <= room
     return b["apy"] <= room - fo.spoken_for(lg, team) - held(lg, b["club"], but=p)
@@ -209,9 +217,9 @@ def _sign(lg, p, b):
         old = lg.find_player(b["cut"])
         fa.release(lg, team, old, quiet=True, june1=True)
         lg.add_transaction(f"{team.abbr} released {old.position} {old.name} to make room for {p.name}")
-    if b.get("push"):
-        _freed, x, amount = fo.push_for(lg, team, b["push"])
-        fo.restructure(lg, team, x, amount)
+    for _freed, x, amount in _pushes(lg, team, b):
+        if b["apy"] > team.cap_space(lg.salary_cap) - fo.spoken_for(lg, team):
+            fo.restructure(lg, team, x, amount)
     if team.abbr != lg.user_abbr and fo.big_year(lg, p) >= 0.5 and \
             b["apy"] >= market_value(p, lg.salary_cap) * fo.BIG_YEAR_NEWS:
         lg.add_news("Free Agency", f"The {team.name} pay up for a big year: {p.position} {p.name} ({p.age}) gets "
@@ -302,5 +310,25 @@ def late_market(lg):
         lg.bids = {}
         collect(lg)
         n += resolve(lg)
+    lg.bids, lg.market_log = {}, []
+    return n
+
+
+def camp_market(lg, before):
+    """
+    Camp has opened and some men on the street look far better than they did in spring: clubs they would clearly
+    help bid for them before the final cuts. before: {player id: front-office grade when the market closed}.
+    """
+    risers = [p for p in lg.free_agents if not p.waived and not p.is_injured and p.grade >= CAMP_GRADE
+              and p.grade >= before.get(p.id, p.grade) + CAMP_RISE]
+    if not risers:
+        return 0
+    lg.fa_wave = LAST_ROUND + len(fa.MOOD_LATE)
+    lg.bids = {}
+    collect(lg, risers)
+    n = resolve(lg)
+    for _pid, pos, name, club, apy, years in lg.market_log:
+        lg.add_news("Free Agency", f"{pos} {name}, unsigned all spring, turned heads in summer workouts: the "
+                                   f"{lg.teams[club].full_name} sign him ({years} yr, {fmt_money(apy)}/yr).", club)
     lg.bids, lg.market_log = {}, []
     return n

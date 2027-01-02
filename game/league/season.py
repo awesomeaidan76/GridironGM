@@ -100,6 +100,7 @@ def start_new_season(lg, first=False):
                     lg.add_news("Development", f"{p.name} {'added' if gained > 0 else 'dropped'} "
                                                f"{abs(gained)} lb this offseason for his move to "
                                                f"{p.position} (now {p.weight} lb).", team.abbr)
+        spring = {p.id: p.grade for p in lg.free_agents}
         for p in lg.free_agents:
             p.age += 1
             develop(p, None, last_season=last)
@@ -113,6 +114,7 @@ def start_new_season(lg, first=False):
         identity.offseason(lg)              # some coaches move to a new system for the roster they have
         # CPU staffs move players to new positions before camp
         fo.offseason_conversions(lg)
+        bidding.camp_market(lg, spring)     # free agents who got a lot better over the summer
         # AI rosters must be legal
         for team in lg.teams.values():
             if team.abbr == lg.user_abbr:

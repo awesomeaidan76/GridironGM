@@ -12,6 +12,7 @@ import pytest                                   # noqa: E402
 import bidding                                  # noqa: E402
 import contracts                                # noqa: E402
 import free_agency as fa                        # noqa: E402
+import front_office as fo                       # noqa: E402
 import inbox                                    # noqa: E402
 import roster_rules as rr                       # noqa: E402
 import season                                   # noqa: E402
@@ -212,3 +213,47 @@ def test_setting_moves_the_market(lg):
     base = total()
     settings.set("ai_fa_aggression", 0.4)
     assert total() < base
+
+
+def _star(lg, pos="DT"):
+    """A healthy star on the street, far better than any club's second starter."""
+    p = max((q for q in lg.free_agents if q.position == pos and q.age <= 29 and not q.is_injured), key=lambda q: q.ca)
+    for k in p.attrs:
+        p.attrs[k] = max(p.attrs[k], 92)
+    p.recalc()
+    p.pa = max(p.pa, p.ca)
+    assert p.grade >= fo.STAR
+    return p
+
+
+def test_a_star_finds_a_club_when_nobody_has_room(lg):
+    p = _star(lg)
+    for t in lg.teams.values():                       # every club has a fraction of what he costs
+        t.dead_cap += max(0, t.cap_space(lg.salary_cap) - fo.spoken_for(lg, t) - int(lg.salary_cap * 0.01))
+    bidding.open_market(lg)
+    offers = bidding.offers_for(lg, p)
+    assert offers and all(b.get("cut") or b.get("push") for b in offers), "clubs make room for a star"
+    assert all(x != b.get("cut") for b in offers for x in b.get("push", []))
+    while bidding.is_open(lg) and p.team is None:
+        bidding.next_round(lg)
+    assert p.team and lg.teams[p.team].cap_space(lg.salary_cap) >= 0
+    assert p.salary >= 0.6 * contracts.market_value(p, lg.salary_cap)
+
+
+def test_one_restructure_from_an_old_save_still_works(lg):
+    t = next(t for t in lg.teams.values() if fo._restructures(lg, t))
+    pid = fo._restructures(lg, t)[0][1].id
+    assert [x[1].id for x in bidding._pushes(lg, t, {"push": pid})] == [pid]
+    assert [x[1].id for x in bidding._pushes(lg, t, {"push": [pid]})] == [pid] and not bidding._pushes(lg, t, {})
+
+
+def test_clubs_call_a_man_who_got_much_better_over_the_summer(lg):
+    for p in list(lg.free_agents):
+        p.waived = None
+    spring = {p.id: p.grade for p in lg.free_agents}
+    p = _star(lg, "CB")
+    n = len(lg.free_agents)
+    lg.phase = "preseason"
+    assert bidding.camp_market(lg, spring) == 1 and p.team and len(lg.free_agents) == n - 1, "and nobody else signs"
+    assert any("turned heads" in x[3] and p.name in x[3] for x in lg.news)
+    assert bidding.camp_market(lg, {q.id: q.grade for q in lg.free_agents}) == 0 and not lg.bids
