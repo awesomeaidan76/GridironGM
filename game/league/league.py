@@ -204,6 +204,8 @@ class League:
         self.tag_shares = {}       # position -> [[top-5, top-10 average as a share of the cap]] by season (tenders.py)
         self.rivals = {}           # (club, club) -> what is between them (rivalry.py)
         self.rival_since = None    # the season those records begin
+        self.crews = []            # the seventeen officiating crews and their records (officials.py)
+        self.crew_plan = None      # who works which game: {"year", "weeks": [{home club: crew id}], "playoffs"}
         self.trade_log = []        # recent trades, for GMs to look back on (front_office.review_trades)
         self.offer_sheets = []     # rivals' offers to the user's restricted players, waiting for his answer
         self.negotiations = {}     # contract talks in progress (negotiation.py)

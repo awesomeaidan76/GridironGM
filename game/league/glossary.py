@@ -530,6 +530,13 @@ GAMEDAY_DESC = [
      "louder crowd is worth more of a home edge than an average one (about two points) and "
      "makes the visiting offense jump or run out the play clock slightly more often; a quiet one is worth less. Shown on "
      "the Staff screen (yours), each club's page, the live game and the box score."),
+    ("Officiating crews", "Seventeen crews share the games, each led by a referee with habits of his own: how much holding he "
+     "calls, how tight he is on pass coverage and how quick he is to flag rough hits. Before the snap they are nearly all the same. "
+     "The differences are as big as in the NFL: the strictest crew on holding calls about half as much again as the loosest, but for all "
+     "flags together it is only about two a game. No crew leans toward the home team or either side; a strict one simply costs more to an "
+     "undisciplined team. In the playoffs every crew lets more go, holding above all. Teams > Officiating Crews shows their records, "
+     "Home shows who has your next game, and the box score who had the last one. Referees retire, and new ones take a season or two "
+     "to get to know."),
     ("Rivalries", "Every pair of clubs has a history, 0-100 on its club page under Rivals: Some history (18+), Rivals (30+), "
      "Heated rivals (47+) and Bitter rivals (62+). Division opponents start with some of it. Close games, games between two "
      "good clubs, late races for the division and above all playoff meetings heat it up, and it cools each offseason, so "
@@ -1079,6 +1086,16 @@ COLUMN_DESC = {
     "Playoff Series": "Wins and losses against the other club in the playoffs.",
     "Last Meeting": "Who won the last game between them, and when.",
     "Streak": "Games in a row won or lost against this club.",
+    "Referee": "The referee who leads the officiating crew.",
+    "Yrs Ref": "Seasons he has led a crew.",
+    "Crew G": "Regular-season games in this record (the last three seasons).",
+    "Flags/G": "Accepted penalties a game on both teams together.",
+    "Hold/G": "Offensive holding calls a game, both teams.",
+    "Cover/G": "Pass interference (offense and defense), defensive holding and illegal contact calls a game, both teams.",
+    "Rough/G": "Roughing the passer, unnecessary roughness and face mask calls a game, both teams.",
+    "Snap/G": "False starts, offside, delays and illegal motion a game, both teams.",
+    "This Week": "The game the crew works this week.",
+    "Known For": "What the record says it calls more or less than other crews. A short record can mislead.",
     "Div": "Division. In the standings, the record against division opponents.",
     "Conf": "Conference. In the standings, the record against conference opponents.",
     "Home": "Record at home.", "Away": "Record on the road.",
