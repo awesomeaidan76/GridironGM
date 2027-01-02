@@ -180,9 +180,10 @@ the formulas tuned on how players perform (target shares, expected game grades, 
 
 Two scales come from that number. `Player.grade` is what clubs decide by (trade value, cuts, re-signings,
 inactives, target shares): 74 is an average starter, and below 62 it falls 0.62 points per point. `Player.ovr` is
-what the user reads: equal to the grade at 90 (`SHOWN_TOP`), half a point to a point higher above it
-(`SHOWN_ELITE`), a straight line from 90 down to 74 at a grade of 70 (`SHOWN_KNEE`), then `SHOWN_LOW` (0.47) points
-per point of ability. Grades of 93, 82, 74, 64 and 55 read 94, 84, 77, 71 and 65. It was set by comparing whole 53-man
+what the user reads: 90 takes a grade of 91.5 (`ELITE_GRADE`, so a settled league has about 45 to 60 players at 90 or
+more; at a grade of 90 it had 57 to 80), above that a grade of 94.5 reads 95 and 99 reads 99 (`SHOWN_ELITE`), below it a straight line
+from 90 down to 74 at a grade of 70 (`SHOWN_KNEE`), then `SHOWN_LOW` (0.47) points
+per point of ability. Grades of 95, 92, 82, 74, 64 and 55 read 95, 91, 83, 77, 71 and 65. It was set by comparing whole 53-man
 rosters, rank by rank, with published NFL player ratings, which run higher in
 the middle and at the bottom. Order never changes. New CPU rules must use `grade`, so the look of the scale can never
 move the sim. Team ratings are not raised (74 is still the average club).
@@ -202,7 +203,7 @@ the ability is on target. A 92 receiver's hands read anywhere from the high 70s 
 what they have; new leagues and new draft classes have the variety.
 
 **A new league** (`worldgen.py`) opens at the talent level leagues settle at after about five seasons (mean shown
-overall 71, about 66 players at 90+, one or two at 99), so the first season plays like the tenth. `SLOT_MEANS` (by
+overall 71, about 44 players at 90+, one or two at 99), so the first season plays like the tenth. `SLOT_MEANS` (by
 place in a club's depth), `SLOT_SD` and `AGE_EDGE` (players of 26 and up are better than their slot, younger ones a
 little worse) were fitted to settled leagues rank by rank; 300 free agents are on the market. Payrolls start at about
 89% of the cap; a club with a cheap roster opens with slightly generous deals and dead money (`OPENING_*`), or its empty room

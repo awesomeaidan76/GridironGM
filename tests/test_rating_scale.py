@@ -1,4 +1,4 @@
-"""The OVR scale users read: the elite up a touch, everyone else raised, never reordering players."""
+"""The OVR scale users read: 90+ kept for the truly elite, everyone below the stars raised, never reordering players."""
 import os
 import random
 import sys
@@ -10,21 +10,22 @@ import app_paths  # noqa: E402,F401  (puts the game's folders on the import path
 import talent_probe                                                             # noqa: E402
 import scheme_ovr                                                               # noqa: E402
 from player import generate_player                                              # noqa: E402
-from ratings import (FIELD_ANCHORS, OVR_ANCHORS, SHOWN_TOP, ca_from_ovr, grade_from_ca, play_grade_from_ca,   # noqa: E402
+from ratings import (ELITE_GRADE, FIELD_ANCHORS, OVR_ANCHORS, SHOWN_TOP, ca_from_ovr, grade_from_ca, play_grade_from_ca,   # noqa: E402
                      grade_from_shown, ovr_from_ca, shown_from_grade)
 
 
-def test_nobody_reads_lower_and_the_elite_at_most_a_point_higher():
+def test_only_the_elite_read_90_and_players_below_the_stars_read_higher_than_their_grade():
     for pos in OVR_ANCHORS:
         for ca in range(1, 201):
             g, v = grade_from_ca(ca, pos), ovr_from_ca(ca, pos)
-            assert g <= v <= g + 1 if g >= SHOWN_TOP else g <= v <= SHOWN_TOP, (pos, ca, g, v)
+            assert g - 2 <= v <= g + 1 if g >= 86 else g <= v, (pos, ca, g, v)
+            assert (v < SHOWN_TOP) if g < ELITE_GRADE - 1 else (v >= SHOWN_TOP or g <= ELITE_GRADE + 0.5)
             assert 1 <= v <= 99
 
 
 def test_the_landmarks():
     show = lambda g: round(shown_from_grade(g))
-    assert [show(g) for g in (97, 93, 90, 82, 74, 64, 55)] == [97, 94, 90, 84, 77, 71, 65]
+    assert [show(g) for g in (99, 97, 95, 92, 82, 74, 64, 55)] == [99, 97, 95, 91, 83, 77, 71, 65]
 
 
 def test_order_never_changes():
@@ -87,6 +88,6 @@ def test_scheme_edge_moves_depth_players_on_the_same_slope():
         assert scheme_ovr.scheme_ovr(p, None) == p.ovr
         scheme_ovr.delta = lambda player, team: -6.0
         assert -6 < scheme_ovr.scheme_ovr(p, None, 60) - 60 < 0
-        assert scheme_ovr.scheme_ovr(p, None, 97) == 91
+        assert scheme_ovr.scheme_ovr(p, None, 97) == 89
     finally:
         scheme_ovr.delta = old
