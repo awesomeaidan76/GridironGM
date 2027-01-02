@@ -1215,6 +1215,11 @@ OPENING_BID = 0.92           # first offer against the most it would pay
 TASTE = 6.0                  # how much clubs' views of the same free agent differ (CA points)
 CUT_ROUND, CUT_EDGE = 2, 8   # from this round on a starter this much (CA) worse than a free agent can be cut for him
 LEFT_OVER = (78, 12, 0.3)    # a player this good (grade) who beats a starter by this much (CA) counts as this big a need
+STAR = 84                    # a star (grade) who would be that much better than a starter is a need from day one, and clubs...
+STAR_NEED = 50               # ...want him more the bigger the step up (CA points above LEFT_OVER for a full point of need)
+STAR_PUSH = 2                # ...restructure up to this many deals, or cut the man he replaces, to fit him in
+STAR_RAISE = 1.12            # ...pay this much more than planned if his agent asks for it
+STAR_LATE = 0.8              # ...and bid each other up to this share of his full value, however low his price has fallen
 REBUILDING = ("Rebuild", "Tank", "Youth Movement", "Cap Reset")
 BACKUP_ROUND = 3             # from this round on clubs also shop for the first man off the bench...
 BACKUP_PAY = 0.028           # ...at no more than this share of the cap
@@ -1258,16 +1263,43 @@ def big_year_pull(lg, team, p, room):
     return min(1.0, b * hungry * money * (1.25 - g.t("analytics") if g is not None else 0.75))
 
 
-def market_offers(lg, team, rng=random):
+def _make_way(lg, team, p, price, room, old):
+    """
+    How a club fits a star it has no room for: cutting the starter he replaces (old, or None), then restructuring
+    deals. Returns (player to cut or None, [ids of players to restructure]), or None if that isn't enough.
+    """
+    import free_agency as fa
+    cut = None
+    if old is not None and not (old.tender or old.on_rookie_deal):
+        saves = old.salary - fa.release_cost(lg, team, old, june1=True)[0]
+        if saves > 0:
+            cut, room = old, room + saves
+    if price <= room:
+        return cut, []
+    if plan_of(team) in REBUILDING and p.age > 28:
+        return None                                 # no borrowing from later years for a short-term fix
+    push = []
+    for freed, x, _amount in _restructures(lg, team):
+        if x is cut or len(push) >= STAR_PUSH:
+            continue
+        push.append(x.id)
+        room += freed
+        if price <= room:
+            return cut, push
+    return None
+
+
+def market_offers(lg, team, rng=random, only=None):
     """
     A CPU club's offers for this round of free agency, [(player, offer)], according to its front office: how much
     the plan and owner let it spend, whether the GM chases stars or bargains, whether a rebuilding club looks at
     anyone over 28, and whether an analytics GM passes on mid-priced veterans to protect compensatory picks.
+    only: the free agents to consider (default: all of them).
     """
     import bidding
     import free_agency as fa
     import revenue
-    from contracts import deal_length
+    from contracts import deal_length, market_value
     from settings import settings
     g = gm_of(team)
     mode = plan_of(team)
@@ -1280,15 +1312,21 @@ def market_offers(lg, team, rng=random):
     hungry = min(1.4, 0.55 + spend * 0.45) * eager
     most, deals = max(1, round(BIDS[rnd] * hungry)), max(1, round(DEALS[rnd] * hungry))
     room = team.cap_space(lg.salary_cap) - spoken_for(lg, team) - bidding.held(lg, team.abbr)
-    street = fa.pool(lg)
+    street = fa.pool(lg) if only is None else only
     wants = dict(needs(team))
-    if rnd >= 1:
-        for p in street:                 # still there? A big upgrade on your starter is a need
-            if p.grade >= LEFT_OVER[0] and wants.get(p.position, 0) < LEFT_OVER[2]:
-                have = sorted((x.ca for x in team.players_at(p.position)), reverse=True)
-                jobs = STARTERS.get(p.position, 1)
-                if len(have) < jobs or p.ca >= have[jobs - 1] + LEFT_OVER[1]:
-                    wants[p.position] = LEFT_OVER[2]
+    stars = set()
+    for p in street:                     # a big upgrade on your starter is a need: a star at once, others if still there
+        if p.grade < (LEFT_OVER[0] if rnd >= 1 else STAR):
+            continue
+        have = sorted((x.ca for x in team.players_at(p.position)), reverse=True)
+        jobs = STARTERS.get(p.position, 1)
+        gain = p.ca - have[jobs - 1] if len(have) >= jobs else 99
+        if gain >= LEFT_OVER[1]:
+            want = LEFT_OVER[2]
+            if p.grade >= STAR:
+                stars.add(p.id)
+                want += min(1.0, (gain - LEFT_OVER[1]) / STAR_NEED)
+            wants[p.position] = max(wants.get(p.position, 0), want)
     ranked = sorted(wants.items(), key=lambda kv: -kv[1])
     # Star-chasers (and clubs out to land a star) look at the best names first, whatever the depth chart says
     if g is not None and (g.t("stars") >= 0.72 or "Land a star" in focus_of(team)) and rnd <= 1 and spend >= 0.9:
@@ -1314,7 +1352,8 @@ def market_offers(lg, team, rng=random):
             # protect compensatory picks: skip mid-priced veterans who left another club
             pool = [p for p in pool if not (p.fa_origin and p.fa_origin[0] != team.abbr
                                             and 72 <= p.grade < 82 and rng.random() < 0.6)]
-        if not pool or rng.random() > (0.80 + (activity(team) - 0.5) * 0.4) * aggr:
+        if not pool or (rng.random() > (0.80 + (activity(team) - 0.5) * 0.4) * aggr
+                        and not any(p.id in stars for p in pool)):
             continue
         thrifty = g is not None and g.t("cap_disc") >= 0.75 and g.t("stars") < 0.45
 
@@ -1325,18 +1364,32 @@ def market_offers(lg, team, rng=random):
         for p in sorted(sorted(pool, key=lambda p: -p.ca)[:14], key=liking, reverse=True):
             if tried >= 2 or len(out) >= most:
                 break
-            price = fa.asking(lg, p) * rng.uniform(0.95, 1.12) * (1.0 + need * 0.05) * (1 + 0.2 * (eager - 1))
+            price = fa.asking(lg, p) * rng.uniform(0.95, 1.12) * (1.0 + min(need, 0.5) * 0.05) * (1 + 0.2 * (eager - 1))
             if g is not None:
                 price *= 1.0 + (g.t("stars") - 0.5) * 0.12 - (g.t("cap_disc") - 0.5) * 0.10
             price *= 1.0 + BIG_YEAR_PAY * big_year_pull(lg, team, p, room)
             starts = len(have) < jobs or p.ca > have[jobs - 1].ca
             if not starts:
                 price = min(price, lg.salary_cap * BACKUP_PAY)
-            old = push = None
+            star = starts and p.id in stars
+            years = deal_length(p, lg.salary_cap)
+            top = price
+            if star:                                # his agent says what it takes, and nobody lets a star go cheap
+                seen = bidding.standing(lg, p, bidding.offer(team.abbr, p, price, years))
+                price = max(price, min(price * STAR_RAISE, price / max(0.5, seen) * 1.01))
+                top = max(price, market_value(p, lg.salary_cap) * STAR_LATE)
+            old, push = None, []
             share = spend * eager
             if starts and p.grade >= LEFT_OVER[0]:
-                share = max(share, 0.8)          # careful clubs still find the money for a star
-            if price > room * min(1.0, share):
+                share = max(share, 1.0 if star else 0.8)         # careful clubs still find the money for a star
+            if star and price > room:
+                way = None if cut else _make_way(lg, team, p, price, room, have[jobs - 1] if len(have) >= jobs else None)
+                if way is None:
+                    continue
+                cut = True
+                old, push = way
+                top = price
+            elif price > room * min(1.0, share):
                 # no room as things stand, but a clearly better player can take an expensive starter's place, and
                 # late in the market a deal can be restructured for him
                 if cut or not starts or rnd < CUT_ROUND:
@@ -1350,17 +1403,19 @@ def market_offers(lg, team, rng=random):
                 if old is None:
                     if lg.phase != "draft" or p.grade < LEFT_OVER[0] - 3 or mode in REBUILDING:
                         continue
-                    push = next((x for freed, x, _amount in _restructures(lg, team) if freed + room >= price), None)
+                    push = next(([x.id] for freed, x, _amount in _restructures(lg, team) if freed + room >= price), None)
                     if push is None:
                         continue
+            else:
+                top = max(price, min(top, room))
             # sold on his big season, a club opens with its best offer instead of waiting to see what it takes
             first = OPENING_BID + (1.0 - OPENING_BID) * big_year_pull(lg, team, p, room)
-            b = bidding.offer(team.abbr, p, price * first, deal_length(p, lg.salary_cap), top=price)
+            b = bidding.offer(team.abbr, p, price * first, years, top=top)
             b["most"] = deals
             if old is not None:
                 b["cut"] = old.id
-            if push is not None:
-                b["push"] = push.id
+            if push:
+                b["push"] = push
             out.append((p, b))
             tried += 1
     return out

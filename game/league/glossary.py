@@ -466,7 +466,9 @@ CONTRACT_DESC = [
      "April. Clubs put their offers in when a round starts, and each player picks the best one for him when it ends: money, "
      "guarantees, years, a contender and a starting job all count. If nobody offers enough he waits, but his asking price "
      "drops every round. Your own offer is weighed against the others. If a rival beats it by a little, his agent calls and "
-     "you get one chance to raise. After the draft the players still left sign for less."),
+     "you get one chance to raise. After the draft the players still left sign for less. A star rarely waits long: clubs he "
+     "would clearly make better cut the starter he replaces or move other players' money into later years to fit him in, and "
+     "bid each other up. A free agent who improves a lot over the summer gets calls when camp opens."),
     ("Paying for a big year", "A player whose last season was far above his usual level costs more than his rating says. He asks "
      "his own club for up to 15% more, so a good team with little cap room may lose him. In free agency clubs that missed the "
      "playoffs and have room to spend may pay up to 35% too much, while GMs who trust the numbers hardly do. The big season "
